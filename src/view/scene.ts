@@ -8,6 +8,7 @@ import { Detail } from './detail';
 import { Frontier } from './frontier';
 import { parting, who } from './paint';
 import { scuffs } from './scuffs';
+import { slice } from './slice';
 import type { Stage } from './stage';
 import { SEA, Sunport } from './sunport';
 import { PropsView, starShape } from './props';
@@ -312,6 +313,7 @@ export class SceneView {
       }),
     );
     s.add(this.beam);
+    if (hub) slice(s, new THREE.Vector3(18, 44, 22));
     if ('hats' in level) this.props = new PropsView(s, level as HubLevel);
 
     // The landing marker. A true drop shadow, because the sun's shadow can't show where you'll land.
@@ -577,7 +579,7 @@ export class Effects {
   }
 
   update(dt: number, centre: THREE.Vector3, fast: number, cam: THREE.Camera) {
-    const D = this.dummy;
+    const D = this.dummy; let live = 0;
     this.data.forEach((d, i) => {
       d.life = Math.max(0, d.life - dt);
       d.v.multiplyScalar(Math.exp(-5 * dt));
@@ -587,8 +589,9 @@ export class Effects {
       D.position.copy(d.p);
       D.scale.setScalar(t > 0 ? d.size * Math.sin(Math.min(1, (1 - t) * 4) * 1.57) * t : 0);
       D.updateMatrix();
-      this.puffs.setMatrixAt(i, D.matrix);
+      this.puffs.setMatrixAt(i, D.matrix); if (t > 0) live = i + 1;
     });
+    this.puffs.count = live; this.puffs.visible = live > 0;
     this.puffs.instanceMatrix.needsUpdate = true;
     if (this.stars?.m.count) {
       const s = this.stars; let any = false;

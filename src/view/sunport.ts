@@ -166,8 +166,9 @@ export function surface() {
         base = mix(${glsl(0x9a8a86)}, ${glsl(0xc4b3a0)}, smoothstep(.38, .62, n)) * (.93 + t * .13); base *= 1. - max(stripe(c.x, .07), stripe(c.y, .1)) * .22 * (1. - smoothstep(.3, 1.2, fw));
         // Puddles, holding on to some sky.
         float wet = smoothstep(.69, .71, soft(p * .16 + 40.) * .7 + soft(p * .7) * .3); base = mix(base, mix(${glsl(0x347fa3)}, ${glsl(0xd98a62)}, .42), wet * .75);
-        float x = abs(abs(p.x) - 47.), z = p.y > 40. ? abs(p.y - 64.) : abs(p.y + 38.), e = min(x, abs(p.x) < 47. ? z : 99.); bool inRow = abs(p.x) < 48.4;
-        if (inRow && e < 1.4) { float l = x < z ? p.y : p.x; base = mix(base, mix(WOOD * 1.15, PALE * .7, .3) * (1. - stripe(l / .8, .16) * .3), .85); base = mix(base, STEEL * .85, step(abs(e - .8), .09)); }
+        // One loop, with bends a wagon could get round.
+        vec2 rq = abs(p - vec2(0., 13.)) - vec2(38., 42.); float e = abs(length(max(rq, 0.)) + min(max(rq.x, rq.y), 0.) - 9.); bool inRow = max(rq.x, rq.y) > 0.;
+        if (inRow && e < 1.4) { float l = rq.x > 0. && rq.y > 0. ? atan(rq.y, rq.x) * 9. : rq.x > rq.y ? p.y : p.x; base = mix(base, mix(WOOD * 1.15, PALE * .7, .3) * (1. - stripe(l / .8, .16) * .3), .85); base = mix(base, STEEL * .85, step(abs(e - .8), .09)); }
       } else {
         // Big stone, green where the tide reaches.
         vec2 w = vec2(along / 2.2 + floor(vP.y / 1.1) * .5, vP.y / 1.1); base = concrete(vec2(along, vP.y), 3.) * (.9 + h2(floor(w)) * .1); base *= 1. - max(stripe(w.x, .015), stripe(w.y, .03)) * .35; float tide = -14.4 + (soft(vec2(along * .4, 2.)) - .5) * 1.4; base = mix(base, mix(TURQ, SHADE, .35), smoothstep(tide + .1, tide - .1, vP.y) * .8);
@@ -268,10 +269,11 @@ export class Sunport implements Stage {
         vec3 lowc = mix(${glsl(0x1f4f80)}, ${glsl(0x2a7a94)}, smoothstep(.3, .7, deep)), mid = mix(${glsl(0x3a80ac)}, ${glsl(0x48a4ac)}, smoothstep(.3, .7, deep));
         vec3 c = mix(lowc, mid, smoothstep(.42, .45, w)); c = mix(c, ${glsl(0x7cc6c8)}, smoothstep(.62, .64, w)); c *= 1. - .1 * smoothstep(.02, .0, abs(w - .36)) * near;
         // Lace on the crests, close to.
-        float lace = abs(soft(p * 4.1 + b) - .5) + abs(soft(p * 1.3 - uT * .04) - .5) * .5; c = mix(c, ${glsl(0xfff0dc)}, step(lace, .028) * step(.45, a) * near * .75);
+        if (near > 0.) { float lace = abs(soft(p * 4.1 + b) - .5) + abs(soft(p * 1.3 - uT * .04) - .5) * .5; c = mix(c, ${glsl(0xfff0dc)}, step(lace, .028) * step(.45, a) * near * .75); }
         // The sun, broken up into a road of glints towards it.
         float road = pow(max(0., dot(d / max(dist, .01), normalize(vec2(.343, .42)))), 7.), spark = h2(floor(vP.xz * vec2(.8, 2.2)) + floor(uT * 3.));
-        c = mix(c, ${glsl(0xffe6c0)}, max(step(.992, spark) * (1. - far) * .9, step(.8 - .1 * road, soft(vP.xz * vec2(.9, 2.6) + vec2(uT * .5, a * 6.)) * .7 + b * .3) * smoothstep(.1, .5, road) * .85));
+        if (dist < 105. || road > .1) { float gl = soft(vP.xz * vec2(.9, 2.6) + vec2(uT * .5, a * 6.)) * .7 + b * .3, fw = clamp(dist * .0016, .01, .2);
+        c = mix(c, ${glsl(0xffe6c0)}, max(step(.992, spark) * smoothstep(105., 45., dist) * .8, smoothstep(.79 - .1 * road - fw, .79 - .1 * road + fw, gl) * smoothstep(.1, .5, road) * .85)); }
         // The sky lies down on it, further out.
         diffuseColor.rgb = mix(c, mix(${glsl(0xcf8a6a)}, ${glsl(0xffc48a)}, road * .6), far * .6);`); };
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2).translate(0, SEA, 0), m); this.root.add(sea); this.sea = sea;
@@ -426,7 +428,11 @@ export class Sunport implements Stage {
     for (const [x, z, a, l] of [[-72, 20, 0, 46], [73, 74, Math.PI, 40]]) { const g = at(x, SEA, z, a), w = 13, sh = new THREE.Shape(); sh.moveTo(-w / 2, -l / 2); sh.lineTo(w / 2, -l / 2); sh.lineTo(w / 2, l * 0.28); sh.quadraticCurveTo(w * 0.42, l * 0.44, 0, l * 0.58); sh.quadraticCurveTo(-w * 0.42, l * 0.44, -w / 2, l * 0.28); sh.closePath();
       const hull = (h: number, y: number, m: THREE.Material, k: number) => put(new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false }).rotateX(-E).scale(k, 1, -k), m, 0, y, 0, 0, 0, 0, g); hull(2.2, -1, red, 0.97); hull(5.4, 1.2, dark, 1); hull(0.7, 6.4, cream, 1.02);
       put(B(10, 5, 8), cream, 0, 9.6, -l * 0.36, 0, 0, 0, g); put(B(8, 3.4, 6), cream, 0, 13.8, -l * 0.36, 0, 0, 0, g); put(B(8.2, 1.2, 6.2), dark, 0, 14.2, -l * 0.36, 0, 0, 0, g); put(C(1.5, 1.8, 7, 12), red, 0, 18, -l * 0.38, 0, 0.12, 0, g); put(C(1.6, 1.6, 1.2, 12), cream, 0, 19, -l * 0.385, 0, 0.12, 0, g);
-      for (let i = 0; i < 6; i++) put(B(5, 2.8, 5.6), [turq, yellow, red, steel][i % 4], (i % 2) * 5.4 - 2.7, 8.6 + (i > 3 ? 2.8 : 0), -l * 0.1 + Math.floor((i % 4) / 2) * 6.2, 0, 0, 0, g); put(C(0.2, 0.3, 11, 6), steel, 0, 12, l * 0.3, 0, 0, 0, g); }
+      for (let i = 0; i < 6; i++) { const m = [turq, yellow, red, steel][i % 4], X = (i % 2) * 5.4 - 2.7, Y = 8.6 + (i > 3 ? 2.85 : 0), Z = -l * 0.1 + Math.floor((i % 4) / 2) * 6.2; put(B(5, 2.8, 5.6), m, X, Y, Z, 0, 0, 0, g); for (const s of [-1, 1]) { for (let u = -2.4; u < 2.5; u += 0.6) { put(B(0.14, 2.5, 0.24), m, X + s * 2.52, Y, Z + u, 0, 0, 0, g); if (Math.abs(u) < 2.2) put(B(0.24, 2.5, 0.14), m, X + u, Y, Z + s * 2.82, 0, 0, 0, g); } for (const e of [-1, 1]) { put(B(0.34, 2.86, 0.34), dark, X + s * 2.4, Y, Z + e * 2.7, 0, 0, 0, g); put(B(5.1, 0.2, 0.2), dark, X, Y + e * 1.34, Z + s * 2.76, 0, 0, 0, g); put(B(0.2, 0.2, 5.6), dark, X + s * 2.46, Y + e * 1.34, Z, 0, 0, 0, g); } } }
+      // Planked deck, a hatch, rails, portholes that have wept rust, tyres over the side.
+      for (let u = -l * 0.2; u < l * 0.3; u += 0.9) put(B(w * 0.94, 0.03, 0.06), wood, 0, 7.12, u, 0, 0, 0, g); put(B(5, 0.6, 4), dark, 0, 7.3, l * 0.2, 0, 0, 0, g); put(B(5.4, 0.14, 4.4), steel, 0, 7.65, l * 0.2, 0, 0, 0, g);
+      for (const s of [-1, 1]) { const X = (s * w) / 2; for (let z = -l / 2 + 1; z < l * 0.27; z += 2.4) put(B(0.09, 1.1, 0.09), cream, X * 0.98, 7.6, z, 0, 0, 0, g); for (const y of [7.7, 8.15]) put(B(0.08, 0.08, l * 0.76), cream, X * 0.98, y, -l * 0.115, 0, 0, 0, g); for (let z = -l / 2 + 3, i = 0; z < l * 0.24; z += 3.4, i++) { put(C(0.42, 0.42, 0.1, 14).rotateZ(E), brass, X * 1.005, 5, z, 0, 0, 0, g); put(C(0.28, 0.28, 0.12, 12).rotateZ(E), i % 3 ? screen : glow, X * 1.01, 5, z, 0, 0, 0, g); if (i % 2) put(B(0.04, 1.3 + (i % 3) * 0.5, 0.2), wood, X * 1.003, 3.9 - (i % 3) * 0.25, z + 0.1, 0, 0, 0, g); else put(new THREE.TorusGeometry(0.55, 0.2, 7, 12).rotateY(E), dark, X * 1.03, 3, z + 1.5, 0, 0, 0, g); } put(B(0.06, 0.3, l * 0.76), cream, X * 1.004, 6, -l * 0.115, 0, 0, 0, g); }
+      for (let i = 0; i < 4; i++) for (const s of [-1, 1]) { put(B(0.9, 0.7, 0.1), screen, i * 2.2 - 3.3, 14.3, -l * 0.36 + s * 3.12, 0, 0, 0, g); put(C(0.32, 0.32, 0.1, 12).rotateX(E), screen, i * 2.4 - 3.6, 10, -l * 0.36 + s * 4.02, 0, 0, 0, g); } put(C(0.2, 0.3, 11, 6), steel, 0, 12, l * 0.3, 0, 0, 0, g); }
     fuse(still, true); still.traverse((o) => { o.receiveShadow = true; });
     for (let i = 0; i < 7; i++) { const g = new THREE.Group(), big = i < 2, l = big ? 34 : 9; put(B(l * 0.26, l * 0.12, l), big ? red : [turq, cream, wood][i % 3], 0, l * 0.05, 0, 0, 0, 0, g); put(new THREE.ConeGeometry(l * 0.13, l * 0.22, 4).rotateX(E).rotateZ(Math.PI / 4), big ? red : [turq, cream, wood][i % 3], 0, l * 0.05, l * 0.58, 0, 0, 0, g); put(B(l * 0.2, l * 0.18, l * 0.18), cream, 0, l * 0.2, -l * 0.32, 0, 0, 0, g); if (big) for (let k = 0; k < 8; k++) put(B(3.6, 3, 5.4), [red, turq, yellow, steel][(k + i) % 4], (k % 2) * 4 - 2, 5 + Math.floor(k / 6) * 3, (k % 3) * 6 - 4, 0, 0, 0, g); else put(C(0.1, 0.14, 5, 5), dark, 0, 3, 1, 0, 0, 0, g); fuse(g, true); this.boats.push(g); root.add(g); }
   }

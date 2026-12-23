@@ -280,6 +280,17 @@ THREE.ShaderLib.toon.fragmentShader = THREE.ShaderLib.toon.fragmentShader
     #include <fog_fragment>
   #endif`);
 
+let blots: THREE.Material | null = null;
+/** The dark under something that stands on the ground: solid beneath it, fading out a little way past its edges. */
+export function blot(w: number, d: number, y = 0.025) {
+  if (!blots) {
+    const N = 64, px = new Uint8Array(N * N * 4); for (let i = 0; i < N * N; i++) { const x = Math.abs((i % N) + 0.5 - N / 2) / (N / 2), z = Math.abs(Math.floor(i / N) + 0.5 - N / 2) / (N / 2), k = Math.min(1, Math.hypot(Math.max(0, x - 0.62), Math.max(0, z - 0.62)) / 0.37); px.set([255, 255, 255, 255 * (1 - k) ** 1.6], i * 4); }
+    const map = new THREE.DataTexture(px, N, N); map.magFilter = map.minFilter = THREE.LinearFilter; map.needsUpdate = true;
+    blots = new THREE.MeshBasicMaterial({ color: 0x2a1430, map, transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  }
+  const o = new THREE.Mesh(new THREE.PlaneGeometry(w / 0.72, d / 0.72).rotateX(-Math.PI / 2), blots); o.position.y = y; o.renderOrder = -2; return o;
+}
+
 /** Marks a material that does its own edges. */
 export const flag = (m: THREE.Material) => { (m as THREE.ShaderMaterial).defines = { ...(m as THREE.ShaderMaterial).defines, PAINTED: '' }; };
 

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { HubLevel } from '../sim/adventure';
 import { SKIN } from '../sim/hubs/kit';
 import { dice } from '../sim/hubs/crag';
+import { floor } from '../sim/hubs/canyon';
 import { cel } from './paint';
 
 /**
@@ -17,10 +18,16 @@ interface Spot { x: number; y: number; z: number; wall: number; skin: number }
 class Tops {
   private cells = new Map<string, number[]>(); private p: THREE.BufferAttribute; private skin: THREE.BufferAttribute; private static C = 6;
   total = 0; areas: { i: number; sum: number }[] = [];
-  constructor(g: THREE.BufferGeometry) {
-    const p = this.p = g.getAttribute('position') as THREE.BufferAttribute, n = g.getAttribute('normal'); this.skin = g.getAttribute('ext') as THREE.BufferAttribute;
+  constructor(g: THREE.BufferGeometry, extra?: THREE.BufferGeometry) {
+    let p = g.getAttribute('position') as THREE.BufferAttribute, n = g.getAttribute('normal') as THREE.BufferAttribute, e = g.getAttribute('ext') as THREE.BufferAttribute;
+    if (extra) {
+      // Ground that is drawn some other way, but still ground.
+      extra.computeVertexNormals(); const q = extra.getAttribute('position'), both = (a: THREE.BufferAttribute, b: ArrayLike<number>, w: number) => { const o = new Float32Array(a.count * w + b.length); for (let i = 0; i < a.count; i++) for (let k = 0; k < w; k++) o[i * w + k] = a.getComponent(i, k); o.set(b, a.count * w); return new THREE.BufferAttribute(o, w); }, ext = new Float32Array(q.count * 4).fill(SKIN.clear);
+      [p, n, e] = [both(p, q.array, 3), both(n, extra.getAttribute('normal').array, 3), both(e, ext, 4)];
+    }
+    this.p = p; this.skin = e;
     for (let i = 0; i < p.count; i += 3) {
-      if (n.getY(i) < 0.7 || this.skin.getW(i) === SKIN.clear) continue;
+      if (n.getY(i) < 0.7) continue;
       const x = [0, 1, 2].map((k) => p.getX(i + k)), z = [0, 1, 2].map((k) => p.getZ(i + k)), C = Tops.C;
       this.total += Math.abs((x[1] - x[0]) * (z[2] - z[0]) - (x[2] - x[0]) * (z[1] - z[0])) / 2; this.areas.push({ i, sum: this.total });
       for (let u = Math.floor(Math.min(...x) / C); u <= Math.floor(Math.max(...x) / C); u++) for (let v = Math.floor(Math.min(...z) / C); v <= Math.floor(Math.max(...z) / C); v++) {
@@ -40,7 +47,7 @@ class Tops {
   }
   near(x: number, y: number, z: number, by = 0.12) { return this.at(x, z).find(([h]) => Math.abs(h - y) < by) ?? null; }
   /** Nothing solid between the ground here and head height. */
-  open(x: number, y: number, z: number) { return !this.at(x, z).some(([h]) => h > y + 0.2 && h < y + 3); }
+  open(x: number, y: number, z: number, room = 3) { return !this.at(x, z).some(([h]) => h > y + 0.2 && h < y + room); }
   any(r: number, u: number, v: number): Spot {
     const at = r * this.total; let lo = 0, hi = this.areas.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (this.areas[m].sum < at) lo = m + 1; else hi = m; }
     const i = this.areas[lo].i, p = this.p; if (u + v > 1) { u = 1 - u; v = 1 - v; } const w = 1 - u - v, f = (a: number, b: number, c: number) => a * u + b * v + c * w;
@@ -50,9 +57,9 @@ class Tops {
 
 /** Where every wall meets a floor, cut into short lengths. With `sea`, where every wall meets the water instead. */
 function seams(g: THREE.BufferGeometry, tops: Tops, sea?: number): Seam[] {
-  const p = g.getAttribute('position'), nn = g.getAttribute('normal'), out: Seam[] = [], P = [0, 1, 2].map(() => new THREE.Vector3());
+  const p = g.getAttribute('position'), nn = g.getAttribute('normal'), ext = g.getAttribute('ext'), out: Seam[] = [], P = [0, 1, 2].map(() => new THREE.Vector3());
   for (let i = 0; i < p.count; i += 3) {
-    const ny = nn.getY(i); if (Math.abs(ny) > 0.55) continue;
+    const ny = nn.getY(i); if (ny < -0.55 || ny > (ext.getW(i) === SKIN.rock ? 0.72 : 0.55)) continue;
     P.forEach((v, k) => v.fromBufferAttribute(p, i + k)); const lo = Math.min(P[0].y, P[1].y, P[2].y), hi = Math.max(P[0].y, P[1].y, P[2].y), l = Math.hypot(nn.getX(i), nn.getZ(i)); if (l < 0.1) continue;
     const n: V2 = [nn.getX(i) / l, nn.getZ(i) / l], along: V2 = [-n[1], n[0]], s = P.map((v) => v.x * along[0] + v.z * along[1]), s0 = Math.min(...s), s1 = Math.max(...s), mid = P.reduce((q, v) => q + v.x * n[0] + v.z * n[1], 0) / 3, ym = (lo + hi) / 2, slope = -ny / l;
     // This wall at height y stands this far out along its normal.
@@ -110,8 +117,8 @@ function surf(all: Seam[], sea: number, clock: { value: number }) {
     vertexShader: 'varying vec2 u; varying float d; void main(){ u = uv; vec4 q = modelViewMatrix * vec4(position, 1.); d = -q.z; gl_Position = projectionMatrix * q; }',
     fragmentShader: `varying vec2 u; varying float d; uniform float t;
       void main(){ float w = sin(u.x * 1.9 + t * .9) * .09 + sin(u.x * 4.3 - t * 1.3) * .06, k = u.y + w;
-        float a = step(k, .2 + .05 * sin(t * 1.1)), r = fract(t * .16 + sin(u.x * .7) * .12) * 1.05, l = step(abs(k - r), .045 * (1. - r)) * (1. - r); a = max(a * .9, l * .75);
-        if (a < .02) discard; gl_FragColor = vec4(1., .96, .88, a * smoothstep(190., 90., d));
+        float f = max(fwidth(u.y), .01), a = smoothstep(f, -f, k - .2 - .05 * sin(t * 1.1)), r = fract(t * .16 + sin(u.x * .7) * .12) * 1.05, l = smoothstep(f, -f, abs(k - r) - .045 * (1. - r)) * (1. - r); a = max(a * .9, l * .75);
+        if (a < .02) discard; gl_FragColor = vec4(1., .96, .88, a * smoothstep(130., 60., d));
         #include <colorspace_fragment>
       }` }));
   o.renderOrder = -1; return o;
@@ -148,8 +155,8 @@ const S = SKIN;
 /** What you'd find lying about, and where. */
 const LITTER: { count: number; kinds: Kind[]; crease: number; depth: number }[] = [
   { count: 1500, crease: 0x4a1c30, depth: 0.5, kinds: [
-    { make: gravel([0xd08a50, 0xa85a34, 0xe8b884, 0x7a3e30]), share: 0.36, on: [S.rock, S.road] }, { make: tuft([0xd8b45a, 0xc09040, 0xe8cc80]), share: 0.3, wall: true, on: [S.rock, S.road] }, { make: sage, share: 0.12, on: [S.rock], scale: [0.8, 1.5] }, { make: barrel, share: 0.04, on: [S.rock], scale: [0.7, 1.3] },
-    { make: twig, share: 0.06, on: [S.rock, S.road] }, { make: bone, share: 0.03, on: [S.rock, S.road] }, { make: shoe, share: 0.025, on: [S.rock, S.road, S.timber] }, { make: bottle(0x5a8a5a), share: 0.03, wall: true, on: [S.rock, S.road, S.timber] }, { make: board, share: 0.035, wall: true, on: [S.rock, S.road] } ] },
+    { make: gravel([0xd08a50, 0xa85a34, 0xe8b884, 0x7a3e30]), share: 0.36, on: [S.rock, S.road, S.clear] }, { make: tuft([0xd8b45a, 0xc09040, 0xe8cc80]), share: 0.3, wall: true, on: [S.rock, S.road, S.clear] }, { make: sage, share: 0.12, on: [S.rock, S.clear], scale: [0.55, 1.8] }, { make: barrel, share: 0.04, on: [S.rock, S.clear], scale: [0.7, 1.3] },
+    { make: twig, share: 0.06, on: [S.rock, S.road, S.clear] }, { make: bone, share: 0.03, on: [S.rock, S.road, S.clear] }, { make: shoe, share: 0.025, on: [S.rock, S.road, S.timber, S.clear] }, { make: bottle(0x5a8a5a), share: 0.03, wall: true, on: [S.rock, S.road, S.timber, S.clear] }, { make: board, share: 0.035, wall: true, on: [S.rock, S.road, S.clear] } ] },
   { count: 1250, crease: 0x2a1e48, depth: 0.5, kinds: [
     { make: tuft([0x6a9a62, 0x88b070, 0x4f8060], 0.4, 6), share: 0.36, wall: true, on: [S.deck, S.quay, S.pier] }, { make: gravel([0xc8beaa, 0x9a94a0, 0xe4dcc8, 0x7e7888]), share: 0.26, on: [S.deck, S.quay, S.pier] }, { make: coil, share: 0.04, wall: true, on: [S.quay, S.deck], scale: [0.9, 1.4] }, { make: tin(0xc84a3a), share: 0.05, on: [S.deck, S.quay] },
     { make: tin(0x3a8a88), share: 0.04, wall: true, on: [S.deck, S.quay] }, { make: paper, share: 0.09, on: [S.deck, S.quay] }, { make: bottle(0x3f7a6a), share: 0.05, wall: true, on: [S.deck, S.quay] }, { make: star, share: 0.04, on: [S.quay], scale: [0.9, 1.5] }, { make: board, share: 0.05, wall: true, on: [S.quay, S.deck] } ] },
@@ -160,22 +167,22 @@ const LITTER: { count: number; kinds: Kind[]; crease: number; depth: number }[] 
 
 export class Detail {
   root = new THREE.Group();
-  private cells: { mesh: THREE.Mesh; x: number; z: number }[] = [];
+  private cells: { mesh: THREE.Mesh; x: number; z: number; far: number }[] = [];
   private clock = { value: 0 };
 
   constructor(level: HubLevel, private paint: THREE.Material, sea?: number) {
-    const g = level.groundGeometry, tops = new Tops(g), all = seams(g, tops), set = LITTER[level.index];
+    const g = level.groundGeometry, tops = new Tops(g, level.index === 0 ? floor() : undefined), all = seams(g, tops), set = LITTER[level.index];
     this.root.add(creases(all, tops, set.crease, set.depth));
     if (sea !== undefined) this.root.add(surf(seams(g, tops, sea), sea, this.clock));
-    this.litter(level, tops, all, set.kinds, set.count); this.frames(g);
+    if (level.index === 0) { this.litter(level, tops, all, set.kinds, 1300, -6, 99); this.litter(level, tops, all, set.kinds, 2400, -60, -6); } else this.litter(level, tops, all, set.kinds, set.count); this.frames(g);
   }
 
   /** Freight gets real corners and boards, standing a little proud, in the paint of whatever it's nailed to. */
   private frames(g: THREE.BufferGeometry) {
-    const box = g.getAttribute('box'), ext = g.getAttribute('ext'), nor = g.getAttribute('normal'), seen = new Map<number, { i: number; square: boolean }>(), out: Record<string, number[]> = { position: [], normal: [], box: [], ext: [] };
+    const box = g.getAttribute('box'), ext = g.getAttribute('ext'), nor = g.getAttribute('normal'), seen = new Map<number, { i: number; square: boolean }>(), lots = new Map<string, Record<string, number[]>>();
     for (let i = 0; i < ext.count; i++) { const s = ext.getW(i); if (s !== SKIN.crate && s !== SKIN.cargo) continue; const id = ext.getZ(i), e = seen.get(id) ?? { i, square: true }; if (Math.max(Math.abs(nor.getX(i)), Math.abs(nor.getY(i)), Math.abs(nor.getZ(i))) < 0.99) e.square = false; seen.set(id, e); }
     for (const { i, square } of seen.values()) {
-      if (!square) continue; const x = box.getX(i), y1 = box.getY(i), z = box.getZ(i), hx = box.getW(i), hz = ext.getX(i), h = ext.getY(i), y0 = y1 - h, steel = ext.getW(i) === SKIN.cargo, w = Math.min(steel ? 0.2 : 0.3, Math.min(hx, hz, h) * 0.28), e = 0.05;
+      if (!square) continue; const x = box.getX(i), y1 = box.getY(i), z = box.getZ(i), key = `${Math.round(x / 40)},${Math.round(z / 40)}`, out = lots.get(key) ?? { position: [], normal: [], box: [], ext: [] }; lots.set(key, out); const hx = box.getW(i), hz = ext.getX(i), h = ext.getY(i), y0 = y1 - h, steel = ext.getW(i) === SKIN.cargo, w = Math.min(steel ? 0.2 : 0.3, Math.min(hx, hz, h) * 0.28), e = 0.05;
       const bar = (cx: number, cy: number, cz: number, a: number, b: number, c: number) => { const q = B(a, b, c).toNonIndexed().translate(cx, cy, cz), p = q.getAttribute('position'), n = q.getAttribute('normal'); for (let k = 0; k < p.count; k++) { out.position.push(p.getX(k), p.getY(k), p.getZ(k)); out.normal.push(n.getX(k), n.getY(k), n.getZ(k)); out.box.push(box.getX(i), box.getY(i), box.getZ(i), box.getW(i)); out.ext.push(ext.getX(i), ext.getY(i), ext.getZ(i), ext.getW(i)); } q.dispose(); };
       const m = (y0 + y1) / 2;
       for (const s of [-1, 1]) {
@@ -186,21 +193,24 @@ export class Detail {
         if (steel && h > 1.5) { const wide = hx < hz, half = wide ? hx : hz; for (const u of [-0.62, -0.22, 0.22, 0.62]) { if (wide) { bar(x + u * half, m, z + s * (hz + 0.05), 0.07, h - 0.1, 0.07); bar(x + u * half + 0.12, y0 + h * 0.4, z + s * (hz + 0.08), 0.3, 0.07, 0.05); } else { bar(x + s * (hx + 0.05), m, z + u * half, 0.07, h - 0.1, 0.07); bar(x + s * (hx + 0.08), y0 + h * 0.4, z + u * half + 0.12, 0.05, 0.07, 0.3); } } }
       }
     }
-    if (!out.position.length) return; const q = new THREE.BufferGeometry(); for (const [k, n] of [['position', 3], ['normal', 3], ['box', 4], ['ext', 4]] as const) q.setAttribute(k, new THREE.Float32BufferAttribute(out[k], n));
-    const o = new THREE.Mesh(q, this.paint); o.castShadow = o.receiveShadow = true; o.matrixAutoUpdate = false; this.root.add(o);
+    for (const [key, out] of lots) {
+      const q = new THREE.BufferGeometry(); for (const [k, n] of [['position', 3], ['normal', 3], ['box', 4], ['ext', 4]] as const) q.setAttribute(k, new THREE.Float32BufferAttribute(out[k], n));
+      const o = new THREE.Mesh(q, this.paint), [x, z] = key.split(',').map(Number); o.receiveShadow = true; o.matrixAutoUpdate = false; this.root.add(o); this.cells.push({ mesh: o, x: x * 40, z: z * 40, far: 95 });
+    }
   }
 
   /** Scattered by the roll of a die that always falls the same way, with grass and rubbish gathering along the walls. */
-  private litter(level: HubLevel, tops: Tops, all: Seam[], kinds: Kind[], count: number) {
-    const r = dice(4243 + level.index), CELL = 44, lots = new Map<string, { bits: Bit[]; x: number; z: number }>(), v = new THREE.Vector3(), low = all.filter((s) => s.up > 0.5);
+  private litter(level: HubLevel, tops: Tops, all: Seam[], kinds: Kind[], count: number, lo = -60, hi = 99) {
+    const r = dice(4243 + level.index), CELL = 44, lots = new Map<string, { bits: Bit[]; x: number; z: number }>(), v = new THREE.Vector3(), low = all.filter((s) => s.up > 0.5 && s.y0 > lo && s.y0 <= hi); let last: Spot | null = null, run = 0;
     // Clear of anything you're meant to look at or step on.
     const keep = [...level.hats.map((h) => h.pos), ...level.stakes.map((s) => s.pos), ...level.springs.map((s) => s.pos), ...level.launchers.map((s) => s.pos), ...level.vents.map((s) => s.pos), ...level.props.filter((q) => q.kind !== 'hat').map((q) => q.pos)], clear = (x: number, y: number, z: number) => !keep.some((k) => Math.abs(k.y - y) < 4 && (k.x - x) ** 2 + (k.z - z) ** 2 < 3.2) && Math.hypot(x - level.arena.pos.x, z - level.arena.pos.z) > level.arena.radius + 1;
     let made = 0; const total = kinds.reduce((q, k) => q + k.share, 0);
-    for (let i = 0; i < count * 9 && made < count; i++) {
+    for (let i = 0; i < count * 14 && made < count; i++) {
       let pick = r() * total; const kind = kinds.find((k) => (pick -= k.share) < 0) ?? kinds[0]; let at: Spot;
       if (kind.wall && low.length) { const s = low[Math.floor(r() * low.length)], k = r(), m = 0.12 + r() * 0.3; if (Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]) < r()) continue; const x = s.a[0] + (s.b[0] - s.a[0]) * k + s.n[0] * m, z = s.a[1] + (s.b[1] - s.a[1]) * k + s.n[1] * m, t = tops.near(x, s.y0, z, 0.4); if (!t) continue; at = { x, y: t[0], z, wall: Math.atan2(s.n[0], s.n[1]), skin: t[1] }; }
-      else at = tops.any(r(), r(), r());
-      if (kind.on && !kind.on.includes(at.skin)) continue; if (at.y < -60 || !tops.open(at.x, at.y, at.z) || !clear(at.x, at.y, at.z)) continue;
+      else if (last && run > 0) { run--; const x = last.x + (r() - 0.5) * 3, z = last.z + (r() - 0.5) * 3, t = tops.near(x, last.y, z, 0.5); if (!t) continue; at = { x, y: t[0], z, wall: -1, skin: t[1] }; }
+      else { at = tops.any(r(), r(), r()); last = at; run = r() < 0.4 ? 2 + Math.floor(r() * 3) : 0; }
+      if (kind.on && !kind.on.includes(at.skin)) continue; if (at.y <= lo || at.y > hi || (level.index === 0 && Math.abs(at.y) < 1 && Math.abs(at.x) < 2.2 && at.z > -38 && at.z < 40 && r() < 0.85) || !tops.open(at.x, at.y, at.z, at.skin === SKIN.clear ? 99 : 3) || !clear(at.x, at.y, at.z)) continue;
       // All of it on the ground, not hanging off the edge.
       if ([[0.35, 0], [-0.35, 0], [0, 0.35], [0, -0.35]].some(([a, b]) => at.wall < 0 && !tops.near(at.x + a, at.y, at.z + b, 0.3))) continue;
       const k = kind.scale ? kind.scale[0] + r() * (kind.scale[1] - kind.scale[0]) : 0.85 + r() * 0.4, turn = r() * 6.283, id = `${Math.floor(at.x / CELL)},${Math.floor(at.z / CELL)}`;
@@ -219,13 +229,13 @@ export class Detail {
         b.g.dispose();
       }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true)); g.setAttribute('color', new THREE.BufferAttribute(col, 3, true)); g.setAttribute('sway', new THREE.BufferAttribute(sway, 1));
-      const mesh = new THREE.Mesh(g, mat); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; this.root.add(mesh); this.cells.push({ mesh, x, z });
+      const mesh = new THREE.Mesh(g, mat); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; this.root.add(mesh); this.cells.push({ mesh, x, z, far: 64 });
     }
   }
 
   update(t: number, cam: THREE.Vector3) {
     this.clock.value = t;
     // Too small to see from further off.
-    for (const c of this.cells) c.mesh.visible = Math.hypot(c.x - cam.x, c.z - cam.z) < 78;
+    for (const c of this.cells) c.mesh.visible = Math.hypot(c.x - cam.x, c.z - cam.z) < c.far;
   }
 }

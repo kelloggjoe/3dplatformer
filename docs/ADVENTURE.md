@@ -137,6 +137,10 @@ A short wordless film plays the first time you reach a hub, and again from the p
 
 Every hub is dressed without touching what you collide with. `HubKit.paint()` records what each block is made of, and each hub's own `Stage` in `src/view/` (`frontier.ts`, `sunport.ts`, `city.ts`) has one shader that paints it, plus a sky, a light and everything that is only scenery. The bosses are built and posed in `bull.ts`, `outlaw.ts` and `vulture.ts`. Shared brushes and pictures live in `paint.ts`, rocks in `crag.ts`. Signs are pictures: nothing in the world is announced in words.
 
+`src/view/detail.ts` adds the small things: soft dark lines where walls meet floors, foam where anything meets the sea, frames on crates and containers, and each hub's litter (gravel, sage and horseshoes; rope, cans and weeds; cards, chips and bottles). It is all decoration, never solid. Litter is merged into 44 m squares and only drawn near the camera.
+
+`src/view/slice.ts` keeps shadows cheap: only the part of each large mesh that can reach the shadow box is drawn into the shadow map. If frames still run late, `steady()` in `src/main.ts` lowers the resolution a step.
+
 ## Boss rules
 
 Three hearts, in boss fights only. One mistake costs one heart, even if it knocks you off the edge. Lose them and the fight restarts at once in the same place. Every attack is shown on the floor, in the pose and in the sound before it can hurt. Aimed attacks lead a moving target, so running in circles is not an answer.
@@ -157,7 +161,7 @@ Two themes a hub, one for walking about and one for the boss (`src/music.ts`). E
 
 ## Gates
 
-Every boss gate needs five hats, in free play too. With the fifth, `openGate` in `src/main.ts` runs the same short film in every hub: the hats light up over the gate one at a time, two bolts let go, and it opens. `Adventure.held` keeps the gate shut until the camera is there, and skipping the film opens it at once.
+Every boss gate needs five hats from its own hub, in free play too, and even if that boss has been beaten before. With the fifth, `openGate` in `src/main.ts` runs the same short film in every hub: the hats light up over the gate one at a time, two bolts let go, and it opens. `Adventure.held` keeps the gate shut until the camera is there, and skipping the film opens it at once.
 
 The bosses' sounds, and what they do to you, are recordings in `src/sfx/`, unpacked once when the sound comes on. Everything else is made on the spot in `src/audio.ts`.
 

@@ -4,7 +4,7 @@ import type { Prop } from '../sim/adventure';
 import { facet, join } from '../sim/hubs/crag';
 import { SEA } from '../sim/hubs/hub2b';
 import { PITCH } from '../sim/hubs/well';
-import { canvas, cel, fuse, taper } from './paint';
+import { canvas, cel, fuse, taper, blot } from './paint';
 
 type V3 = [number, number, number];
 interface Drawn { root: THREE.Object3D; sync?: (p: Prop, t: number, dt: number, cam: THREE.Camera) => void }
@@ -140,6 +140,7 @@ export const EXTRA: Record<string, (q: Prop) => Drawn> = {
     const tub = kit.hull; root.add(tub);
     const hood = part(...kit.HOOD, 2.5, 13, 3, 7); hood.add(kit.hood); const cab = part(...kit.CAB, -3, 9, -2, 3); cab.add(kit.cab);
     kit.fins.forEach((f, i) => { const e = i ? 1 : -1; part(...kit.fin(e), e * 5, 7, -4, 6 * e).add(f); }); kit.wheels.forEach((w, i) => { const e = i % 2 ? 1 : -1, z = i < 2 ? -1.6 : 1.6; part(...kit.wheel(i), e * 7, 5 + z, z * 2.4, 9 * e).add(w); });
+    fuse(root); root.add(blot(2.5, 5.5));
     const puffs = Array.from({ length: 22 }, (_, i) => { const m = new THREE.MeshBasicMaterial({ color: [0xb8a8c4, 0xe0d0e4, 0x8a78a0][i % 3], transparent: true, depthWrite: false }), o = put(root, new THREE.IcosahedronGeometry(0.6, 1), m); o.castShadow = false; return { o, m }; });
     return { root, sync: (p, t) => {
       // Before, it shakes. After, it's all over the street.
@@ -186,9 +187,14 @@ export const EXTRA: Record<string, (q: Prop) => Drawn> = {
   skiff() {
     const root = new THREE.Group(), hull = cel(0xb54435), deck = cel(0xd9b98a), dark = cel(0x4a3340);
     const sh = new THREE.Shape(); sh.moveTo(-1.2, -1.9); sh.lineTo(1.2, -1.9); sh.lineTo(1.65, -0.6); sh.lineTo(1.5, 1.1); sh.lineTo(0, 2.6); sh.lineTo(-1.5, 1.1); sh.lineTo(-1.65, -0.6); sh.closePath();
-    put(root, new THREE.ExtrudeGeometry(sh, { depth: 1.1, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, -1.2, 0), hull); put(root, new THREE.ExtrudeGeometry(sh, { depth: 0.14, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, -0.12, 0), deck); for (const z of [-1, 0, 1]) put(root, B(3, 0.03, 0.08), dark, [0, 0.03, z]);
-    fuse(root); const drips = put(root, new THREE.RingGeometry(1.9, 2.2, 28).rotateX(-Math.PI / 2), ringMat(0xe8fff4, 0.5)); drips.castShadow = false;
-    return { root, sync: (p, t) => { const lvl = SEA + 0.08 - p.pos.y; drips.position.y = lvl; drips.scale.setScalar(1 + (t * 0.6 + p.yaw) % 1 * 0.35); root.rotation.z = Math.sin(t * 1.1 + p.yaw * 3) * 0.03; } };
+    const slab = (y: number, h: number, k: number, m: THREE.Material) => put(root, new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false }).rotateX(-Math.PI / 2).scale(k, 1, k).translate(0, y, 0), m);
+    slab(-2.4, 2.3, 1, hull); slab(-0.34, 0.12, 1.03, cel(0xf0dcc0)); slab(-0.14, 0.14, 1.04, dark); slab(-0.12, 0.14, 0.97, deck); for (let z = -1.5; z < 2; z += 0.5) put(root, B(Math.min(3, (2.5 - z) * 2), 0.03, 0.05), dark, [0, 0.03, z]);
+    for (const s of [-1, 1]) for (const z of [-1, 0.5]) put(root, new THREE.TorusGeometry(0.22, 0.09, 6, 12).rotateY(Math.PI / 2), dark, [s * 1.62, -0.42, z]); put(root, B(0.5, 0.7, 0.4), dark, [0, 0.1, -2.05]);
+    // Wet up to here, and the sea turning over against it.
+    const wet = slab(0, 0.34, 1.015, cel(0x5e2430)); wet.name = 'wet'; const hole = new THREE.Path(sh.getPoints().map((q) => q.clone().multiplyScalar(0.98))), rim = new THREE.Shape(sh.getPoints().map((q) => q.clone().multiplyScalar(1.16))); rim.holes.push(hole);
+    fuse(root, false, [wet]); const foam = put(root, new THREE.ShapeGeometry(rim).rotateX(-Math.PI / 2), ringMat(0xfff4e4, 0.85)); foam.castShadow = false;
+    const drips = put(root, new THREE.RingGeometry(2.5, 2.7, 32).rotateX(-Math.PI / 2), ringMat(0xe8fff4, 0.5)); drips.castShadow = false;
+    return { root, sync: (p, t) => { const lvl = SEA + 0.08 - p.pos.y; drips.position.y = lvl; foam.position.y = lvl + 0.02; wet.position.y = lvl; foam.scale.setScalar(1 + Math.sin(t * 1.4 + p.yaw * 5) * 0.035); drips.scale.setScalar(1 + (t * 0.6 + p.yaw) % 1 * 0.35); root.rotation.z = Math.sin(t * 1.1 + p.yaw * 3) * 0.03; } };
   },
   /** The line you go back to. */
   chalk(q) { const root = new THREE.Group(); for (let i = 0; i < 8; i++) for (const j of [0, 1]) if ((i + j) % 2) put(root, new THREE.PlaneGeometry(0.6, q.size / 4).rotateX(-Math.PI / 2), cel(0xe5dfce), [j * 0.6, 0.03, -q.size + (i + 0.5) * (q.size / 4)]).castShadow = false; return { root }; },

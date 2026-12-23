@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { cel } from './paint';
+import { cel, blot } from './paint';
 
 type V3 = [number, number, number];
 const put = (to: THREE.Object3D, g: THREE.BufferGeometry, m: THREE.Material, p: V3 = [0, 0, 0], r: V3 = [0, 0, 0]) => { const o = new THREE.Mesh(g, m); o.position.set(...p); o.rotation.set(...r); o.castShadow = o.receiveShadow = true; to.add(o); return o; };
@@ -12,7 +12,7 @@ const arch = (at: number, r: number): [number, number][] => [0, 1, 2, 3, 4, 5, 6
 
 /** A big old finned cruiser, 2.2 by 5.2, sat on the ground at the origin with its nose down +z. In pieces, so one can come apart. */
 export function cruiser(paint: THREE.Material, trim: THREE.Material, lamp: THREE.Material, tail: THREE.Material, open = false) {
-  const chrome = cel(0xcfc6e0, { emissive: 0x2a2440 }), dark = cel(0x1c1430), glass = cel(0x4aa2b0, { emissive: 0x124a56 }), wall = cel(0xf2e6d4);
+  const chrome = cel(0xcfc6e0, { emissive: 0x2a2440 }), dark = cel(0x1c1430), glass = cel(0x4aa2b0, { emissive: 0x124a56 }), wall = cel(0xf2e6d4), shine = cel(0x8fd6d8, { emissive: 0x2a5a60 });
   const hull = new THREE.Group(), hood = new THREE.Group(), cab = new THREE.Group();
   // The flanks, with wheel arches cut out of them, over a dark floor.
   put(hull, slab([[-2.5, 0.42], ...arch(-1.6, 0.56), ...arch(1.6, 0.56), [2.42, 0.4], [2.52, 0.62], [2.44, 0.92], [0.9, 1.06], [-1.3, 1.06], [-2.3, 1.0], [-2.54, 0.8]], 2.16, 0.09), paint);
@@ -33,6 +33,8 @@ export function cruiser(paint: THREE.Material, trim: THREE.Material, lamp: THREE
   // A bubble to sit under: screen, roof and a pillar at each corner.
   put(cab, slab([[-1.12, 0], [1.02, 0], [0.62, 0.62], [0.3, 0.72], [-0.66, 0.72]], 1.72, 0.1), glass); put(cab, slab([[-0.86, 0.66], [0.42, 0.66], [0.3, 0.78], [-0.66, 0.8]], 1.7, 0.05), paint);
   for (const s of [-1, 1]) { put(cab, new THREE.BoxGeometry(0.07, 0.76, 0.09), paint, [s * 0.83, 0.34, 0.84], [-0.56, 0, 0]); put(cab, new THREE.BoxGeometry(0.07, 0.7, 0.16), paint, [s * 0.84, 0.36, -0.32]); put(cab, new THREE.BoxGeometry(0.07, 0.84, 0.16), paint, [s * 0.83, 0.34, -0.98], [0.62, 0, 0]); }
+  for (const s of [-1, 1]) for (const [z, w] of [[0.32, 0.13], [0.1, 0.05], [-0.62, 0.1]]) put(cab, new THREE.BoxGeometry(0.01, 0.5, w), shine, [s * 0.865, 0.34, z], [0.5, 0, 0]);
+  for (const [x, w] of [[0.3, 0.16], [0.08, 0.06]]) put(cab, new THREE.BoxGeometry(w, 0.56, 0.01), shine, [x, 0.36, 0.905], [-0.575, 0, 0.35]);
   put(cab, new THREE.CylinderGeometry(0.012, 0.018, 1, 4), chrome, [0.78, 1, -0.9], [-0.25, 0, 0]);
   const fins = [-1, 1].map((s) => { const f = new THREE.Group(); put(f, slab([[1.1, -0.3], [-0.72, -0.3], [-0.92, 0.42], [-0.7, 0.44], [0.1, 0.05]], 0.17, 0.04), paint); put(f, new THREE.ConeGeometry(0.13, 0.42, 8).rotateX(-Math.PI / 2), tail, [0, 0.0, -0.95]); put(f, new THREE.TorusGeometry(0.13, 0.03, 5, 10), chrome, [0, 0, -0.76]); put(f, new THREE.BoxGeometry(0.19, 0.04, 1.1), trim, [0, -0.1, -0.1], [0.24, 0, 0]); return f; });
   const wheels = [-1.6, 1.6].flatMap(() => [-1, 1]).map((s) => { const w = new THREE.Group(); put(w, new THREE.CylinderGeometry(0.45, 0.45, 0.28, 14).rotateZ(Math.PI / 2), dark); put(w, new THREE.CylinderGeometry(0.33, 0.33, 0.3, 14).rotateZ(Math.PI / 2), wall); put(w, new THREE.CylinderGeometry(0.23, 0.23, 0.32, 12).rotateZ(Math.PI / 2), chrome); put(w, new THREE.SphereGeometry(0.1, 8, 5), trim, [s * 0.15, 0, 0]); return w; });
@@ -42,5 +44,5 @@ export function cruiser(paint: THREE.Material, trim: THREE.Material, lamp: THREE
 /** One in good order. */
 export function parked(paint: THREE.Material, trim: THREE.Material, lamp: THREE.Material, tail: THREE.Material) {
   const c = cruiser(paint, trim, lamp, tail), g = new THREE.Group(); c.hood.position.set(...c.HOOD); c.cab.position.set(...c.CAB); c.fins.forEach((f, i) => f.position.set(...c.fin(i ? 1 : -1))); c.wheels.forEach((w, i) => w.position.set(...c.wheel(i)));
-  g.add(c.hull, c.hood, c.cab, ...c.fins, ...c.wheels); return g;
+  g.add(c.hull, c.hood, c.cab, ...c.fins, ...c.wheels, blot(2.5, 5.5)); return g;
 }

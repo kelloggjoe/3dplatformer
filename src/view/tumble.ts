@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Prop } from '../sim/adventure';
 import { facet } from '../sim/hubs/crag';
-import { canvas, cel, fuse } from './paint';
+import { canvas, cel, fuse, blot } from './paint';
 
 type V3 = [number, number, number];
 interface Drawn { root: THREE.Object3D; sync?: (p: Prop, t: number, dt: number, cam: THREE.Camera) => void }
@@ -145,7 +145,7 @@ export const TUMBLE: Record<string, (q: Prop) => Drawn> = {
       if (!bad || a + b !== 2) put(g, B(e, s, e), edge, [a * h, s / 2, b * h], bad && a - b > 0 ? [0.06, 0, 0.05] : [0, 0, 0]);
       for (const y of [0, 1]) { if (bad && y && a === 1) continue; put(g, B(s, e, e), edge, [0, y ? s - e / 2 : e / 2, a * h * (b === 1 ? 1 : -1)], bad && y ? [0, 0, 0.07 * b] : [0, 0, 0]); put(g, B(e, e, s), edge, [b * h, y ? s - e / 2 : e / 2, 0]); }
     }
-    const iron = cel(0x4a3a48), t = s * 0.2; for (const x of [-1, 1]) for (const z of [-1, 1]) for (const y of [0, 1]) { if (bad && (y || x + z === 2)) continue; const u = s / 2 - t / 2 + 0.02; put(g, B(t, t * 0.9, t), iron, [x * u, y ? s - t * 0.45 + 0.015 : t * 0.45, z * u]); }
+    g.add(blot(s, s)); const iron = cel(0x4a3a48), t = s * 0.2; for (const x of [-1, 1]) for (const z of [-1, 1]) for (const y of [0, 1]) { if (bad && (y || x + z === 2)) continue; const u = s / 2 - t / 2 + 0.02; put(g, B(t, t * 0.9, t), iron, [x * u, y ? s - t * 0.45 + 0.015 : t * 0.45, z * u]); }
     if (!bad) for (let i = 0; i < 4; i++) { const o = new THREE.Group(); o.rotation.y = (i * Math.PI) / 2; put(o, B(s * 1.06, s * 0.12, s * 0.05), edge, [0, s / 2, s * 0.475], [0, 0, 0.785]); g.add(o); }
     fuse(g); if (!bad) return { root };
     const bits = Array.from({ length: 14 }, (_, i) => put(root, B(s * 0.5, s * 0.08, s * 0.16), i % 3 ? edge : skin, [0, 0, 0])); for (const b of bits) b.visible = false;

@@ -235,6 +235,8 @@ export function surface(tint = 0, back = 0) {
           glow += vec3(.45, .12, .42) * wet * pow(1. - abs(e.y), 4.) * .3;
         }
         float sink = top ? smoothstep(-26., -60., vW.y) * .95 : smoothstep(-5., -26., vW.y); base = mix(base, uHaze, sink * .9); glow *= 1. - sink * .75;
+        // The street lights whatever stands on it, a little, from below.
+        if (!top) { float foot = exp(-max(0., vW.y + 28.) * .3) * step(-28.5, vW.y); glow += (base * .55 + vec3(.05, .016, .05)) * foot * .55; }
         diffuseColor.rgb = base;`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += glow;');
   };
@@ -557,8 +559,8 @@ export class City implements Stage {
       for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t, ox = Math.sin(yaw), oz = Math.cos(yaw); if (top - LOW > 6 && open(x + ox * 1.5, z + oz * 1.5) && open(x + ox * 4, z + oz * 4) && !(z > 104 && Math.abs(x - 1) < 14) && !(x > 26 && Math.abs(z - 44) < 9)) shop(x + ox * 0.02, z + oz * 0.02, yaw, top); }
     }
     // Lamps with a pool of light each, bins, bollards, and cars nobody has moved in weeks.
-    const pool = new THREE.MeshBasicMaterial({ color: 0xffb050, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending });
-    for (const [x, z] of POSTS) { add(g, new THREE.CylinderGeometry(0.12, 0.22, 6.4, 6), iron, x, LOW + 3.2, z); add(g, B(1.5, 0.14, 0.14), iron, x + 0.6, LOW + 6.3, z); add(g, new THREE.SphereGeometry(0.4, 8, 6), warm, x + 1.3, LOW + 6, z); add(lit, new THREE.CircleGeometry(4.2, 24).rotateX(-Math.PI / 2), pool, x + 1.3, LOW + 0.05, z); }
+    const pool = new THREE.MeshBasicMaterial({ color: 0xffb050, transparent: true, opacity: 0.07, depthWrite: false, blending: THREE.AdditiveBlending });
+    for (const [x, z] of POSTS) { add(g, new THREE.CylinderGeometry(0.12, 0.22, 6.4, 6), iron, x, LOW + 3.2, z); add(g, B(1.5, 0.14, 0.14), iron, x + 0.6, LOW + 6.3, z); add(g, new THREE.SphereGeometry(0.4, 8, 6), warm, x + 1.3, LOW + 6, z); for (const q of [4.6, 3.7, 2.6, 1.4]) add(lit, new THREE.CircleGeometry(q, 24).rotateX(-Math.PI / 2), pool, x + 1.3, LOW + 0.05, z); }
     for (const [i, [x, z, a, c]] of CARS.entries()) if (i !== WRECK && open(x, z)) { const f = new THREE.Group(), body = [stripeA, stripeB, cream][c]; f.position.set(x, LOW, z); f.rotation.y = a; f.add(parked(body, c === 2 ? stripeA : cream, warm, tubes[1])); g.add(f); }
     BINS.forEach(([x, z], i) => { add(g, new THREE.CylinderGeometry(0.5, 0.42, 1.2, 9), i % 2 ? iron : stripeB, x, LOW + 0.6, z); add(g, new THREE.CylinderGeometry(0.56, 0.56, 0.14, 9), dark, x, LOW + 1.25, z); });
     // Under the plaza: brackets, a ring of lamps, pipes. Somebody built this.
