@@ -296,6 +296,8 @@ function storyBeat(e: GameEvent, a: Adventure) {
     case 'cut': resetView(p.facing); fade(0.8, 0); requestAnimationFrame(() => fade(0, 0.35)); break;
     case 'boost': hero.kick(6); fx.burst(e.pos, 10, 5, 0.12); input.rumble(0.2, 0.7, 140); break;
     case 'bossHit': if (!e.power && a.hub.boss.outro) shoot(...a.hub.boss.outro().map((q) => ({ ...q, live: true }))); break;
+    case 'splash': fx.burst(e.pos, Math.round(26 * e.power), 9 * e.power, 0.24); fx.ring(e.pos, 3.4 * e.power); camera.shake(0.2 * e.power); break;
+    case 'note': fx.ring(e.pos.clone().setY(e.pos.y + 0.6), 2.6); break;
     case 'strain': fx.burst(e.pos, 7, 8, 0.09); camera.shake(0.18); break;
     case 'smash': fx.burst(e.pos.clone().setY(e.pos.y + 1), 26, 9, 0.26); camera.shake(0.5); break;
     case 'boom': fx.burst(e.pos.clone().setY(e.pos.y + 1), 40, 12, 0.4); fx.ring(e.pos, 7); camera.shake(1); hitStop = 0.12; input.rumble(1, 1, 300); break;
@@ -543,7 +545,7 @@ function update(real: number) {
   $('touch').hidden = input.device !== 'touch' || !playing;
   if (settings.telemetry && playing) telemetry();
 }
-if (rules.free) $('menuText').textContent = 'Three hubs, seven golden hats in each. Every hub and boss is open: start anywhere.';
+if (rules.free) $('menuText').textContent = 'Three hubs, twelve golden hats in each. Every hub and boss is open: start anywhere.';
 if (input.device === 'touch') $('menuText').textContent += ' Left thumb moves, right thumb looks.';
 showBest();
 requestAnimationFrame(frame);

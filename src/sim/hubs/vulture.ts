@@ -87,6 +87,7 @@ export class Vulture implements Boss {
     both.push(w.box(-5.2, 0, -2.6, 2.6, -1.2, 0));
     this.walls = k.mover(join(both), (_, b) => { b.pos.set(0, -34 * (1 - ease(this.rise)), 0); }, 'card');
     this.walls.grip = true;
+    k.scuff(w.P(3.6, 2.1, 2.4), w.P(14, 2.1, 3.1), w.P(0, -1).sub(w.P(0)), this.walls);
     this.pads = [k.launcher(e.P(26.6, 3), this.start.clone(), 9, 1.7), k.launcher(w.P(21.2, -3), this.start.clone(), 8, 1.7)];
     this.him = k.prop('vulture', c);
     this.ring = k.prop('mark', c, 2.7, 0, false);

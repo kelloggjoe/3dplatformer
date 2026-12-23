@@ -100,6 +100,9 @@ export class Sound {
       case 'pop': this.tone(180, 420, 0.09, 0.2, 'square'); this.noise(1400, 500, 0.1, 0.3); break;
       case 'boost': this.tone(440, 1320, 0.28, 0.22, 'triangle'); this.noise(600, 3200, 0.3, 0.25); break;
       case 'strain': this.noise(2600, 1500, 0.07, 0.28); this.tone(90, 120, 0.08, 0.2, 'sawtooth'); break;
+      case 'splash': this.noise(900, 260, 0.45, 0.8 * power, 0.5); this.noise(3200, 1200, 0.3, 0.35 * power, 0.7); this.tone(190, 70, 0.2, 0.3 * power, 'sine'); break;
+      // Four bells you could hum: each a clear note with a brassy partial over it.
+      case 'note': { const f = [294, 370, 440, 587][power] ?? 294; this.tone(f, f, 0.9, 0.4, 'triangle'); this.tone(f * 2.76, f * 2.74, 0.35, 0.12, 'sine'); break; }
       case 'smash': this.tone(160, 50, 0.25, 0.4, 'square'); this.noise(1200, 160, 0.35, 0.8); break;
       case 'charge': this.tone(90, 210, 0.45, 0.45, 'sawtooth'); this.noise(200, 900, 0.5, 0.5); break;
       case 'hurt': this.tone(420, 110, 0.32, 0.4, 'square'); this.noise(1600, 300, 0.18, 0.5); break;

@@ -206,7 +206,7 @@ export function buildHub1(): HubLevel {
   {
     k.rail([12.6, 25.9, -21], [4, 25.6, -23], [-8, 22.4, -28], [-20, 19.4, -31], [-34, 18.6, -31]);
     const w = k.frame(-34, 18.6, -31, WEST);
-    k.paint('poster'); w.block(1.5, 19, 3.2, 4.2, -4, 7); k.paint('rock');
+    k.paint('poster'); w.block(1.5, 19, 3.2, 4.2, -4, 7); w.scuff(3, 17.5, 3.2, 2.2, 2.6); k.paint('rock');
     w.round(26, 1, 1, 3.4, 12, 12);
     k.hat({ id: 'spurs', name: 'Spurs Required', secret: true, needs: 'boots', hint: 'A rail leaves the top of the water tower. You would need the right boots.', solve: 'After beating the Bull, climb the tower, grind the rail off the roof, jump to the wall on the right, run along it and leap to the rock.' },
       w.P(26, 1, 2.2), V(12.6, 25.4, -21));

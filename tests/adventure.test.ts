@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { IDS } from '../src/ui/story';
 import { hub1, patch1 } from './routes1';
 import { fightBull } from './boss1';
 import { fightTrain } from './boss2';
@@ -33,6 +34,40 @@ describe.each(ROUTES.map((r, i) => [i, r] as const))('hub %i', (i, routes) => {
     console.log(id, b.g.time.toFixed(1), 's', b.log.filter((l) => l.startsWith('clock')).join());
   });
 });
+
+it('the menu knows about every hat', () => {
+  for (const i of [0, 1, 2]) expect([...IDS[i]].sort()).toEqual(new Rider(i).hub.hats.map((h) => h.id).sort());
+});
+
+/** Boot marks promise a wall you can run along: they have to be on one. */
+it.each([0, 1, 2])('hub %i: every scuff is on a wall', (i) => {
+  const { scuffs, ground } = new Rider(i).hub;
+  expect(scuffs.length).toBeGreaterThan(0);
+  for (const s of scuffs) for (const u of [0.02, 0.5, 0.98]) {
+    const q = s.a.clone().lerp(s.b, u).addScaledVector(s.n, 0.3), c = s.body?.collider ?? ground.collider;
+    expect(c.raycast(q, s.n.clone().negate(), 0.4), `${i} at ${q.toArray().map((v) => v.toFixed(1))}`).toBeGreaterThanOrEqual(0);
+    expect(c.hitT).toBeCloseTo(0.3, 1);
+  }
+});
+
+/** A launch ignores what it flies through, so nothing solid may be in the way. */
+it.each([0, 1, 2])('hub %i: every launch pad has a clear flight', (i) => {
+  const count = new Rider(i).hub.launchers.length;
+  for (let k = 0; k < count; k++) {
+    const b = new Rider(i, { bosses: [i > 0, i > 1, false] }), p = b.p, l = b.hub.launchers[k], from = p.pos.clone(), d = new Vector3(), where = `pad at ${l.pos.toArray().map((v) => v.toFixed(0))}`;
+    p.spawn(l.pos.clone().setY(l.pos.y + 0.05), 0);
+    for (let n = 0; n < 60 && p.state !== 'fling'; n++) b.tick({});
+    // Not every pad is out yet when you arrive.
+    if (p.state !== 'fling') continue;
+    const falls = b.g.respawns;
+    for (let n = 0; n < 900 && p.state === 'fling'; n++) {
+      from.copy(p.pos).y += 0.8; b.tick({}); d.copy(p.pos).sub(from).y += 0.8;
+      const far = d.length();
+      if (far > 1e-4 && p.state === 'fling') expect(b.hub.ground.collider.raycast(from, d.divideScalar(far), far + 0.4), `${where} hits something at ${from.toArray().map((v) => v.toFixed(0))}`).toBe(-1);
+    }
+    b.waitFor(() => p.grounded); expect(b.g.respawns, where).toBe(falls);
+  }
+}, 20000);
 
 const PATCHES = [patch1, patch2, patch3];
 it.each(PATCHES.map((f, i) => [i, f] as const))('hub %i hides a patch that can be reached', (i, f) => {
@@ -184,8 +219,9 @@ describe.each(ROUTES.map((_, i) => i))('hub %i under random play', (i) => {
 
 /** Solid means solid. */
 it('the Dry Well has no way out through its walls', () => {
+  const b = new Rider(0, {});
   for (const y of [-0.5, -2, -5]) for (let d = 0; d < 8; d++) for (const every of [0, 17, 40]) {
-    const b = new Rider(0, {}), x = Math.sin(d * Math.PI / 4), z = Math.cos(d * Math.PI / 4);
+    const x = Math.sin(d * Math.PI / 4), z = Math.cos(d * Math.PI / 4);
     b.p.spawn(new Vector3(-13, y, 10), 0);
     for (let n = 0; n < 240; n++) {
       b.tick({ x, z, jump: every > 0 && n % every === 0, jumpHeld: every > 0 && n % every < 20 });

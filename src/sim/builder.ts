@@ -2,7 +2,7 @@ import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Vector3
 import { Body, Collider } from './collision';
 import type { Kit } from './courses';
 import type { Laser } from './laser';
-import type { Mover, Sign } from './level';
+import type { Mover, Scuff, Sign } from './level';
 import type { Drone, Hook, Launcher, Spring, Vent } from './player';
 import { Rail } from './rail';
 
@@ -31,6 +31,7 @@ export class Builder implements Kit {
   lasers: Laser[] = [];
   drones: Drone[] = [];
   launchers: Launcher[] = [];
+  scuffs: Scuff[] = [];
 
   /** Box from min corner to max corner. */
   box = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => {
@@ -42,6 +43,7 @@ export class Builder implements Kit {
   sign = (text: string, sub: string | undefined, pos: Vector3, yaw: number, size = 1, flat = false) => {
     this.signs.push({ text, sub, pos, yaw, size, flat });
   };
+  scuff = (a: Vector3, b: Vector3, n: Vector3, body?: Body) => { this.scuffs.push({ a, b, n, body }); };
   floorSign = (text: string, sub: string | undefined, x: number, y: number, z: number, yaw: number, size = 1) =>
     this.sign(text, sub, V(x, y + 0.02, z), yaw, size, true);
   spring = (x: number, y: number, z: number, height: number) => {

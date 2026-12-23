@@ -10,6 +10,8 @@ import type { Drone, Hook, Launcher, Spring, Vent } from './player';
 export interface Sign { text: string; sub?: string; pos: Vector3; yaw: number; flat?: boolean; size: number }
 /** `look` picks the colours; plain movers are mint. */
 export interface Mover { body: Body; geometry: BufferGeometry; look?: 'none' | 'shaky' | 'box' | 'door' | 'train' | 'bomb' | 'crack' | 'plate' | 'hot' | 'felt' | 'card' | 'chip' | 'gate' }
+/** Boot marks along a wall made for running on: from where feet first touch to where they leave. Rides on `body`, if given, in its own space. */
+export interface Scuff { a: Vector3; b: Vector3; n: Vector3; body?: Body }
 export interface Level {
   ground: Body;
   groundGeometry: BufferGeometry;
@@ -24,6 +26,7 @@ export interface Level {
   /** The gym's own time trial first, then the obstacle courses. */
   courses: Course[];
   signs: Sign[];
+  scuffs: Scuff[];
   /** Solid, but never drawn. */
   fences?: Body[];
   spawn: Vector3; spawnFacing: number;
@@ -216,6 +219,7 @@ export function buildLevel(): Level {
     floorSign('Wall run', 'Push along the wall', -15.5, 0, 90, WEST, 0.8);
     box(-34, -5, 87, -22, 8, 88);
     box(-48, -5, 92.4, -34.5, 8, 93.4);
+    kit.scuff(V(-22.6, 2.4, 88), V(-33, 3.1, 88), V(0, 0, 1)); kit.scuff(V(-35.1, 5.65, 92.4), V(-46, 6.35, 92.4), V(0, 0, -1));
     box(-60, -2, 86, -51, 0, 94);
     launcher(V(-57, 0, 90), V(-8, 0.5, 90), 5, 1.3);
 
@@ -240,7 +244,7 @@ export function buildLevel(): Level {
 
   const groundGeometry = mergeGeometries(parts)!;
   return {
-    ground: new Body(new Collider(groundGeometry)), groundGeometry, movers, springs, hooks, vents, rails, lasers, drones, launchers, courses, signs,
+    ground: new Body(new Collider(groundGeometry)), groundGeometry, movers, springs, hooks, vents, rails, lasers, drones, launchers, courses, signs, scuffs: kit.scuffs,
     spawn: V(0, 0, 6), spawnFacing: NORTH,
     killY: -20,
   };

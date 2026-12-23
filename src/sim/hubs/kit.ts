@@ -38,6 +38,8 @@ export class Frame {
     const F = Math.sin(this.h), G = Math.cos(this.h);
     return this.k.mover(g, (t, b) => { d[0] = d[1] = d[2] = 0; move(t, d, b); b.pos.set(c.x + F * d[0] - G * d[1], c.y + d[2], c.z + G * d[0] + F * d[1]); }, look);
   }
+  /** Boot marks on a wall facing the middle line, from (f0, u0) to (f1, u1) at `s` across. */
+  scuff(f0: number, f1: number, s: number, u0: number, u1: number) { this.k.scuff(this.P(f0, s, u0), this.P(f1, s, u1), this.P(0, -Math.sign(s)).sub(this.P(0))); }
   hook(f: number, s: number, u: number) { const p = this.P(f, s, u); return this.k.hook(p.x, p.y, p.z); }
   drone(f: number, s: number, u: number) { const p = this.P(f, s, u); return this.k.drone(p.x, p.y, p.z); }
   rail(...pts: L3[]) { const r = new Rail(pts.map((p) => this.P(...p))); this.k.rails.push(r); return r; }
@@ -163,7 +165,7 @@ export class HubKit extends Builder {
     return {
       ground: new Body(new Collider(solid)), groundGeometry,
       movers: this.movers, springs: this.springs, hooks: this.hooks, vents: this.vents, rails: this.rails, lasers: this.lasers,
-      drones: this.drones, launchers: this.launchers, signs: this.signs, courses: [], fences: this.fences,
+      drones: this.drones, launchers: this.launchers, signs: this.signs, scuffs: this.scuffs, courses: [], fences: this.fences,
       hats: this.hats, props: this.props, stakes: this.stakes, scripts: this.scripts, patch: this.badge, ...rest,
     };
   }

@@ -180,7 +180,7 @@ export function buildHub3(): HubLevel {
     a.plat(66, 0, 1, 11, 12);
     a.block(75, 100, -14, -5.2, -14, 18);
     k.paint('card');
-    for (let i = 0; i < 2; i++) { const at = 74 + i * 10.5, side = i % 2 ? -1 : 1; a.block(at, at + 12, side > 0 ? 2.1 : -3.3, side > 0 ? 3.3 : -2.1, -5 + i * 2, 8 + i * 3.4); }
+    for (let i = 0; i < 2; i++) { const at = 74 + i * 10.5, side = i % 2 ? -1 : 1; a.block(at, at + 12, side > 0 ? 2.1 : -3.3, side > 0 ? 3.3 : -2.1, -5 + i * 2, 8 + i * 3.4); a.scuff(at + 0.6, at + 11, side * 2.1, 3.3 + i * 3.25, 4.1 + i * 3.25); }
     k.paint('steel');
     a.plat(103.5, 0, 3, 10, 12);
     // Second stop: over a gap on the rings, then drones out to where it waits.

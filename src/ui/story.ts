@@ -78,7 +78,7 @@ export class StoryUI {
     $('hubs').replaceChildren(...HUB_NAMES.map((name, i) => {
       const b = el('button') as HTMLButtonElement, locked = (!rules.free && i > p.hub) || i >= HUB_COUNT, n = count(p, i);
       b.type = 'button'; b.disabled = locked;
-      b.append(el('b', '', name), el('span', `medal${n === 7 ? ' gold' : ''}`, locked ? 'Locked' : `${n} of 7 hats`));
+      b.append(el('b', '', name), el('span', `medal${n === IDS[i].length ? ' gold' : ''}`, locked ? 'Locked' : `${n} of ${IDS[i].length} hats`));
       b.append(el('small', '', locked ? `Beat ${['', 'the Bull', 'the Outlaw Train'][i]} to get here` : [p.bosses[i] ? 'Boss beaten' : 'Boss waiting', p.patches[i] ? 'patch found' : ''].filter(Boolean).join(', ')));
       if (i === current) b.setAttribute('aria-current', 'true');
       b.onclick = () => pick(i);
@@ -88,18 +88,19 @@ export class StoryUI {
 
   finish(p: Progress) {
     const total = p.hats.length, n = p.patches.filter(Boolean).length;
-    $('endHats').textContent = `${total} of 21`;
+    $('endHats').textContent = `${total} of ${TOTAL}`;
     $('endPatches').textContent = `${n} of 3`;
     $('endTime').textContent = clockText(p.time);
     $('endFalls').textContent = String(p.falls);
-    $('endText').textContent = total === 21 && n === 3 ? 'Every hat and every patch. There is nothing left to find.' : 'The Vulture is out of business and the sky is quiet. There are still hats out there if you want them.';
+    $('endText').textContent = total === TOTAL && n === 3 ? 'Every hat and every patch. There is nothing left to find.' : 'The Vulture is out of business and the sky is quiet. There are still hats out there if you want them.';
   }
 }
 
 /** Which hats belong to which hub, so the menu can count without building one. */
-const IDS = [
-  ['tower', 'closing', 'wheel', 'fly', 'pound', 'well', 'spurs'],
-  ['lanes', 'shutters', 'rustler', 'water', 'spark', 'tank', 'updraft'],
-  ['flight', 'faithful', 'drop', 'stars', 'tour', 'under', 'point'],
+export const IDS = [
+  ['tower', 'closing', 'wheel', 'fly', 'pound', 'well', 'spurs', 'herd', 'boulder', 'hare', 'dive', 'bones'],
+  ['lanes', 'shutters', 'rustler', 'water', 'spark', 'tank', 'updraft', 'skiffs', 'signal', 'bells', 'crane', 'drain'],
+  ['flight', 'faithful', 'drop', 'stars', 'tour', 'under', 'point', 'sevens', 'felt', 'lights', 'die', 'neon'],
 ];
+const TOTAL = IDS.flat().length;
 export const count = (p: Progress, i: number) => p.hats.filter((h) => IDS[i].includes(h)).length;

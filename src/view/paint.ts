@@ -207,9 +207,10 @@ export function fuse(root: THREE.Object3D, whole = false, keep: THREE.Object3D[]
     take(j);
     for (const lot of lots.values()) {
       if (lot.length < 2) continue;
+      const mapped = lot.every((m) => m.geometry.getAttribute('uv'));
       const g = mergeGeometries(lot.map((m) => {
         const q = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(), at = back.clone().multiply(m.matrixWorld);
-        for (const n of Object.keys(q.attributes)) if (n !== 'position' && n !== 'normal' && n !== 'uv') q.deleteAttribute(n);
+        for (const n of Object.keys(q.attributes)) if (n !== 'position' && n !== 'normal' && (n !== 'uv' || !mapped)) q.deleteAttribute(n);
         q.applyMatrix4(at);
         if (at.determinant() < 0) for (const a of Object.values(q.attributes) as THREE.BufferAttribute[]) for (let i = 0; i < a.count; i += 3) for (let c = 0; c < a.itemSize; c++) { const t = a.getComponent(i, c); a.setComponent(i, c, a.getComponent(i + 1, c)); a.setComponent(i + 1, c, t); }
         return q;

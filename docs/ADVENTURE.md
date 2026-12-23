@@ -1,6 +1,6 @@
 # Adventure: design plan
 
-Three hubs, seven golden hats each. Any five hats open that hub's boss arena, which you can see from the moment you arrive. Hats can be taken in any order.
+Three hubs, twelve golden hats each. Any five hats open that hub's boss arena, which you can see from the moment you arrive. Hats can be taken in any order.
 
 ## Rules every hat follows
 
@@ -8,7 +8,9 @@ Three hubs, seven golden hats each. Any five hats open that hub's boss arena, wh
 - Each idea is shown somewhere safe, then tested, then twisted.
 - From wherever a hat leaves you, another landmark is in view, and there is a quick way back to the middle.
 - A fall costs a few seconds, not the whole climb.
-- A hat that needs gear from a later boss is always one of the two secrets.
+- A hat that needs gear from a later boss is always one of the three secrets.
+- Every wall meant for running along has boot marks on it, from where feet land to where they leave. The one wall that leads to a patch has none.
+- Every hub is a place with a floor. The way down is somewhere you can stand, look up from and get back out of; only the deepest holes send you back.
 
 **Free play is on for now:** `rules.free` in `src/sim/adventure.ts` opens every hub and boss from the start and hands you the gear each hub expects. Set it to `false` to bring the five-hat gates back.
 
@@ -16,7 +18,7 @@ Gear: the boots (rails and wall runs) come from the bull, the poncho (gliding an
 
 ## Hub 1: The Golden Frontier
 
-A town on a mesa. Every place is one hop off the main street.
+A town on a mesa in the bottom of a canyon. Every place is one hop off the main street, and the canyon floor runs all the way round underneath (`canyon.ts`, `hub1b.ts`).
 
 ```
                  Bull Ring (N, raised)
@@ -36,13 +38,18 @@ A town on a mesa. Every place is one hop off the main street.
 | Pound for Pound | Planning a route through town | One stake starts the clock, four more wait on roofs, ledges and across a gap |
 | *The Dry Well* (secret) | Exploring | Drop down the well, crawl out under the town |
 | *Spurs Required* (secret, needs boots) | Coming back | A rail runs off the tower to a hat you can see from the start |
+| Stampede | Moving stepping stones | One steer passes a ledge, then hop forward along the herd as the gaps change |
+| Rolling Stone | Being chased | Fences down a steep cutting with a boulder behind you, and one pocket to dodge into |
+| Jackalope | Reading a runner | It bolts for the far burrow, and tires |
+| High Dive | Steering a fall | Three hoops between a board and a pond |
+| *Old Bones* (secret) | Never stopping | A backbone that drops behind you |
 
 **Boss, the Bull.** Round ring, twelve wall sections, every other one packed with dynamite. The bull turns to follow you, paws the ground, then charges in a straight line. Stand so the line behind you meets dynamite, then get out of the way. Plain wall only stuns him for a moment, and so does hitting you. After one hit he charges twice in a row; after two, three times, and each crash sends out a ring you must jump.
 Exit: a long rail out of the ring.
 
 ## Hub 2: Sunport
 
-A railway plaza built out over a harbour, with the outlaw train waiting at the end of the line.
+A railway plaza built out over a harbour, with the outlaw train waiting at the end of the line. Ramps lead down to a dockside and freight yard at the waterline (`hub2b.ts`).
 
 | Hat | Idea | Teach, test, twist |
 |---|---|---|
@@ -53,6 +60,11 @@ A railway plaza built out over a harbour, with the outlaw train waiting at the e
 | Beat the Spark | Everything in a row against a visible rival | A fuse burns across your path: rail, rings, drones, walls, roll, and a ground pound to stamp it out |
 | *Tapped Out* (secret) | Breaking in | One water tank has a cracked lid. Ground pound it |
 | *Updraft* (secret, needs poncho) | Rail into glide | Up a column of wind, onto a rail that hangs in the air, off its end and across to a second column |
+| Man Overboard | Sinking footing | Boats that go down once you land |
+| Stop Signal | Stopping, for once | Walk on green, freeze on red |
+| Harbour Bells | Memory | Three notes, then four, then six, played with ground pounds |
+| Heavy Lifting | Changing lifts | Containers on a crane that pass each other |
+| *Storm Drain* (secret) | Reading a rhythm in a tunnel | Run between surges, wait in the alcoves |
 
 **Boss, the Outlaw Train.** A race along three rails that never ends. The train pulls out, you're on the line behind it, and the track throws things up: barriers (change rail), low bars (jump), mint arrows (speed), and barrels lobbed onto whichever rail lights up red. Get within ten metres and the brass ring on the last cart lights up: lasso it and tear the cart off. Three carts, each with its own back end, then the engine is too light for the next bend. Crashing costs a heart and lets the train pull away; every cart gives one back.
 
@@ -61,7 +73,7 @@ Exit: a vent opens, the poncho opens, and you drift away.
 
 ## Hub 3: The Lonesome Strip
 
-A casino city at night inside a turning colony wheel, joined by wind. The Vulture owns all of it, and his face is on everything, so you know who the boss is long before you meet him.
+A casino city at night inside a turning colony wheel, joined by wind. The Vulture owns all of it, and his face is on everything, so you know who the boss is long before you meet him. Below the plazas are streets, with shops, holes in the road and people's washing (`hub3b.ts`).
 
 | Hat | Idea | Teach, test, twist |
 |---|---|---|
@@ -72,6 +84,11 @@ A casino city at night inside a turning colony wheel, joined by wind. The Vultur
 | Storm Chaser | Riding something that moves | A twister full of stolen cash carries you. Stay in it on a straight run, get off and take the walls while it goes through a tower, then the rings and drones, then ride it under low wires |
 | *Under the Table* (secret) | Trusting the wind | A plank off the south edge, a vent far below it, and a card table hung under the street |
 | *Three Point Landing* (secret) | Reading the world | Three gold statues of the Vulture all point at the same chip |
+| Triple Seven | Timing a pound | Three reels at three speeds, three buttons |
+| Red and Black | The jump itself changes the world | Squares swap colour each time you leave the ground |
+| Lights Out | Stealth | Searchlights sweep an alley and a yard |
+| Loaded Dice | Balance | Stay on top of a die as it tips, five times |
+| Neon Cowboy | Climbing something alive | Hand to belt to hand to hat brim, as he waves |
 
 **Boss, the Vulture.** Sits on his throne over a poker table the size of a plaza until you land on it. Shoves you with gusts full of banknotes, then dives. From the second round he also drags a croupier's rake down a marked lane: jump it or step out. A missed dive leaves him upside down with the seat of his trousers in the air and opens a vent. Ride it, glide over him, ground pound the gold ring. After each hit more of the table falls away, and the rails and walls become the way to the vent.
 Exit: the end.
@@ -82,9 +99,9 @@ One cloth patch per hub, apart from the hats and much harder to reach. A found p
 
 | Patch | Where |
 |---|---|
-| Windmill | Ride a blade to the very top and leap onto the mill itself |
-| Wagon wheel | Off the loop line, along the outside of the glass tower and round behind it |
-| Feather | Straight south from the top of the big wind, a glide that only just reaches |
+| Windmill | Ride a blade to the very top, leap onto the mill, and swing from the ring behind it to a rock nobody in town can see |
+| Wagon wheel | Off the loop line, along the outside of the tall shaft, then a wall jump up the gap behind it |
+| Feather | South from the top of the big wind to one lone chip, then down into the dark to a second |
 
 ## How the hubs are drawn
 

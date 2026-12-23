@@ -82,6 +82,8 @@ export function buildHub2(): HubLevel {
       for (const e of [f - 0.5, f + 11.5]) s.block(e - 0.3, e + 0.3, side > 0 ? 3.1 : -4.6, side > 0 ? 4.6 : -3.1, -5 + i * 2, 7.6 + i * 3.4);
       const b = s.slab(f, f + 11, in0, in0 + 1, -4 + i * 2, 7 + i * 3.4, (t, o) => { o[1] = side * 2.8 * (1 - shutter(t, i)); }, 'door');
       b.grip = true;
+      // It slides, so the marks slide with it.
+      { const e = s.h, F = Math.sin(e), G = Math.cos(e), at = (f: number, u: number) => V(F * f + G * side * 0.5, u, G * f - F * side * 0.5); k.scuff(at(-5, 0.9 + i * 0.6), at(5, 1.6 + i * 0.6), V(G * side, 0, -F * side), b); }
     }
     k.paint('deck');
     s.plat(56.5, 0, 6, 13, 11);
@@ -144,6 +146,8 @@ export function buildHub2(): HubLevel {
     const top = [1.7, 3.8, 6, 8.2, 10.4], ledge = (x0: number, x1: number, y: number) => box(x0, y - 0.8, -22, x1, y, -19.2);
     top.forEach((y, i) => (i % 2 ? ledge(42.4, 47, y) : ledge(31, 35.6, y)));
     box(35.6, 13.3, -22, 40.6, 17, -19.2);
+    top.forEach((y, i) => { const l = i % 2 ? [42, 31.6] : [36, 46.4]; if (i < 4) k.scuff(V(l[0], y + 1.8, -22), V(l[1], y + 3.3, -22), V(0, 0, 1)); });
+    k.scuff(V(41, 18.6, -22), V(45, 19.8, -22), V(0, 0, 1));
     ledge(43.8, 47, 18.6);
     const hat = k.hat({ id: 'water', name: 'High Water', hint: 'The glass tower by the yard floods when you touch the plate. The hat is at the top.', solve: 'Step on the plate, then zigzag up the back wall: run at the gap, jump, and hold the same direction to run along the wall to the next ledge. On the fifth ledge wall jump up to the post, then run the last gap to the hat.' },
       V(45.8, 19.8, -21.3), V(39, 0, 0));
@@ -296,6 +300,7 @@ export function buildHub2(): HubLevel {
   function wall(f: Frame, i: number, u: number, first = 1) {
     const at = 3 + i * 10.5, side = (i % 2 ? -1 : 1) * first;
     k.paint('ad'); f.block(at, at + 12, side > 0 ? 2.1 : -3.3, side > 0 ? 3.3 : -2.1, u - 5 + i * 2, u + 7 + i * 3.4); k.paint('deck');
+    f.scuff(at + 0.6, at + 11, side * 2.1, u + 2.4 + i * 3.25, u + 3.1 + i * 3.25);
   }
 }
 

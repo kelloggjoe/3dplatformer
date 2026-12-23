@@ -6,6 +6,7 @@ import { DRONE_R } from '../sim/player';
 import { City, coat } from './city';
 import { Frontier } from './frontier';
 import { parting, who } from './paint';
+import { scuffs } from './scuffs';
 import type { Stage } from './stage';
 import { Sunport } from './sunport';
 import { PropsView } from './props';
@@ -178,6 +179,8 @@ export class SceneView {
     // Something in the props stands in for it.
     const hidden = new THREE.MeshBasicMaterial({ visible: false });
     for (const m of level.movers) { const skin = stage?.look(m.look) ?? null; if (town && skin) coat(m.geometry, skin); this.movers.push(shade(new THREE.Mesh(m.geometry, skin === 'clear' ? hidden : town && skin ? town : looks[m.look ?? 'plain']))); }
+
+    scuffs(level.scuffs, (q) => (q.body ? this.movers[level.movers.findIndex((m) => m.body === q.body)] : s));
 
     const pad = new THREE.MeshStandardMaterial({ color: C.spring, roughness: 0.45 });
     const base = new THREE.MeshStandardMaterial({ color: 0x17323d, roughness: 0.7 });
