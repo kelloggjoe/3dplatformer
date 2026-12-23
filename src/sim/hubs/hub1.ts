@@ -53,7 +53,7 @@ export function buildHub1(): HubLevel {
     t.block(-2, 2, -14.6, -10.8, 17.3, 18.9);
     t.block(-8.4, -4.4, -14.2, -10.4, 21.5, 23.1);
     const hat = k.hat({ id: 'tower', name: 'Top of the Tower', hint: 'The best view in town is from the water tank.', solve: 'Climb the crates and ledges on the east side, wall jump up the shaft, ride a platform round the tank, then double jump or backflip to the roof.' },
-      t.P(0, 0, 26.6), t.P(-10, 2), 8);
+      t.P(0, 0, 26.6), t.P(-10, 2));
     // Once you've been high up, a pad at the bottom saves the walk.
     const pad = launcher(t.P(-9.5, -3), t.P(8.5, 13, 15), 5, 1.5, WEST);
     pad.off = true;
@@ -74,7 +74,7 @@ export function buildHub1(): HubLevel {
     e.block(22.8, 24, -2.5, 2.5, 0, 5);
     e.block(15, 24, -2.5, 2.5, 3.6, 5);
     const hat = k.hat({ id: 'closing', name: 'Closing Time', hint: 'Step on the plate and the door down the hill starts to shut. Running is too slow.', solve: 'Take the pad on the east edge up the hill. Cross the plate, hold crouch and press dive to roll, press dive again for speed, and fly off the end of the road through the door.' },
-      e.P(20, 0, 1.1), V(71, 18, -45), 9);
+      e.P(20, 0, 1.1), V(71, 18, -45));
     const plate = k.prop('plate', V(71, 18, -37.6), 5);
     let shut = 1;
     const T = 10;
@@ -118,7 +118,7 @@ export function buildHub1(): HubLevel {
     }
     w.block(88, 98, -4.5, 4.5, 6, 10);
     k.hat({ id: 'wheel', name: 'The Big Wheel', hint: 'West of town a windmill is turning. Its blades would hold a rope.', solve: 'Swing across the canyon on the gold rings. At the windmill, lasso a blade as it rises, ride it over the top and jump off onto the far roof.' },
-      w.P(94, 0, 11.1), w.P(0), 7);
+      w.P(94, 0, 11.1), w.P(0));
     k.patch('Windmill', w.P(78, 7.2, 16.2), 'Ride a windmill blade to the very top and leap sideways onto the mill itself.');
     const b = w.P(95.6, -2.6, 10);
     launcher(b, V(-33, 0.2, 6), 9, 2.6, EAST);
@@ -137,7 +137,7 @@ export function buildHub1(): HubLevel {
     let u = 0.6;
     [0, 1.9, 2.1, 2.4, 2.7, 3, 3.1].forEach((du, i) => { u += du; const a = Math.PI + i * 0.98; m.drone(Math.cos(a) * 5.8, Math.sin(a) * 5.8, u); });
     k.hat({ id: 'fly', name: 'Shoo, Fly', hint: 'Drones circle the tall mast. Each bounce in a row goes higher than the last.', solve: 'Cross on the drones, then climb the spiral around the mast without touching down, holding jump on every bounce.' },
-      m.P(0, 0, 22.2), d.P(1), 7);
+      m.P(0, 0, 22.2), d.P(1));
     launcher(m.P(1.9, 0, 21), V(-26, 0.2, -24), 7, 2.2, 0.7);
   }
 
@@ -146,7 +146,7 @@ export function buildHub1(): HubLevel {
     const T = 40, spots = [V(17, 5, 21), V(17, 6.5, 0), V(-22, 3.6, -9), V(-53, 1, 24)];
     pillar(-53, 1, 24, 4.4, 5, 10);
     const hat = k.hat({ id: 'pound', name: 'Pound for Pound', hint: 'Pound the post in the main street, then the four others around town before time runs out.', solve: 'Pound the street post, then the saloon roof, the bank roof, the stable roof and the rock off the west edge, in any order.', shown: false },
-      V(0, 1.4, 13), V(0, 0, 13), 5);
+      V(0, 1.4, 13), V(0, 0, 13));
     let left = 0;
     const posts = spots.map((q) => k.stake(q, (a) => { if (--left === 0) { a.clock = null; a.reveal(hat); } else a.say('tick', q); }, false));
     const first = k.stake(V(0, 0, 13), (a) => { left = 4; for (const s of posts) { s.down = false; s.prop.on = true; } a.clock = { left: T, total: T }; a.say('tick', first.pos, 2); });
@@ -171,7 +171,7 @@ export function buildHub1(): HubLevel {
     box(-50, -15.5, 4, -36, -14, 16);
     spring(-46, -14, 7, 17);
     k.hat({ id: 'well', name: 'The Dry Well', secret: true, hint: 'There has been no water in that well for years. So what is down there?', solve: 'Jump into the well by the store, crouch through the crawl space and walk out onto the balcony under the town. The spring takes you home.' },
-      V(-47, -12.8, 13), V(-47, -14, 10), 4);
+      V(-47, -12.8, 13), V(-47, -14, 10));
   }
 
   // ───────────── Spurs Required (secret, boots) ─────────────
@@ -181,7 +181,7 @@ export function buildHub1(): HubLevel {
     w.block(1.5, 19, 3.2, 4.2, -4, 7);
     w.round(26, 1, 1, 3.4, 12, 12);
     k.hat({ id: 'spurs', name: 'Spurs Required', secret: true, needs: 'boots', hint: 'A rail leaves the top of the water tower. You would need the right boots.', solve: 'After beating the Bull, climb the tower, grind the rail off the roof, jump to the wall on the right, run along it and leap to the rock.' },
-      w.P(26, 1, 2.2), V(12.6, 25.4, -21), 3);
+      w.P(26, 1, 2.2), V(12.6, 25.4, -21));
   }
 
   // ───────────── The Bull Ring ─────────────

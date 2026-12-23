@@ -39,7 +39,7 @@ export interface GameEvent {
 export interface Spring { pos: Vector3; radius: number; height: number; squash: number }
 
 /** Something to lasso. Hooks fixed to a moving body are carried by it. */
-export interface Hook { pos: Vector3; prev: Vector3; body?: Body; local?: Vector3 }
+export interface Hook { pos: Vector3; prev: Vector3; body?: Body; local?: Vector3; off?: boolean }
 
 /** A column of rising air. It only lifts an open poncho. */
 export interface Vent { pos: Vector3; radius: number; height: number; speed: number; on?: boolean }
@@ -1053,7 +1053,7 @@ export class Player {
       this.base.set(0, 0, 0);
       let along = this.vel.x * t.x + this.vel.z * t.z;
       if (Math.abs(along) < 1) along = Math.sin(this.facing) * t.x + Math.cos(this.facing) * t.z;
-      const dir = along < 0 ? -1 : 1;
+      const dir = along < 0 && !r.oneWay ? -1 : 1;
       // Catching the last step of a rail would only throw you off again.
       if (!r.closed && (dir > 0 ? r.length - s < 0.6 : s < 0.6)) continue;
       const sp = clamp(Math.max(this.speed, this.T.railSpeed * 0.75), 0, this.T.railMax);
@@ -1124,7 +1124,7 @@ export class Player {
     if (!r || this.state !== 'air') return false;
     const s = r.nearest(this.pos, 7, 6, 1);
     const p = new Vector3(), t = new Vector3();
-    if (s < 0 || (!r.closed && (s === 0 || s >= r.length - 0.01))) { this.hopRail = null; return false; }
+    if (s < 0 || (!r.closed && (s === 0 || s >= r.length - 0.01))) { this.hopRail = r.next; return false; }
     r.at(s, p, t);
     const flat = Math.hypot(t.x, t.z), sx = t.z / flat, sz = -t.x / flat;
     const off = (p.x - this.pos.x) * sx + (p.z - this.pos.z) * sz;
@@ -1388,7 +1388,7 @@ export class Player {
     const fx = m > 0.3 ? dir.x : Math.sin(this.facing), fz = m > 0.3 ? dir.z : Math.cos(this.facing);
     let best: Hook | null = null, bestScore = Infinity;
     for (const h of this.hooks) {
-      if (h === this.lastHook && this.hookCool > 0) continue;
+      if (h.off || (h === this.lastHook && this.hookCool > 0)) continue;
       const dx = h.pos.x - this.pos.x, dy = h.pos.y - this.pos.y - GRIP, dz = h.pos.z - this.pos.z;
       const d = Math.hypot(dx, dy, dz), flat = Math.hypot(dx, dz);
       if (d > this.T.lassoRange || dy < 0.4) continue;

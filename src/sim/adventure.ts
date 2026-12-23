@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import type { Body } from './collision';
 import { Game, TICK } from './game';
 import type { Level } from './level';
-import type { GameEvent, Intent } from './player';
+import { IDLE, type GameEvent, type Intent } from './player';
 import type { Tuning } from './tuning';
 
 /** Anything drawn that isn't part of the solid world. The view knows how to build each `kind`. */
@@ -16,6 +16,8 @@ export interface Prop {
   a: number;
   b: number;
   c: number;
+  /** For things strung out along a line. */
+  path?: Vector3[];
 }
 
 export interface Hat {
@@ -29,9 +31,8 @@ export interface Hat {
   needs?: 'boots' | 'poncho';
   /** Hidden hats appear once something has been done. */
   shown: boolean;
-  /** Where to stand to begin, for the first-time caption. */
+  /** Where to stand to begin. */
   at: Vector3;
-  near: number;
   prop: Prop;
 }
 
@@ -91,7 +92,7 @@ export class Adventure extends Game {
   hearts = HEARTS;
   mode: 'explore' | 'fight' | 'won' | 'gone' = 'explore';
   /** Countdown for the challenge in progress, if any. */
-  clock: { left: number; total: number } | null = null;
+  clock: { left: number; total: number; stays?: boolean } | null = null;
   /** 0 shut, 1 open. */
   door = 0;
   open = false;
@@ -270,7 +271,8 @@ export class Adventure extends Game {
   respawn() {
     if (this.mode === 'gone') return;
     this.progress.falls++;
-    this.clock = null;
+    // Most countdowns end with a fall; races carry on without you.
+    if (!this.clock?.stays) this.clock = null;
     if (this.mode !== 'fight') return super.respawn();
     const { boss } = this.hub, at = boss.safe(this);
     this.hearts--;
@@ -301,6 +303,13 @@ export class Adventure extends Game {
     this.events.push({ type: 'respawn', pos: this.p.pos.clone(), power: 0 });
   }
 
-  step(intent: Intent) { if (this.mode !== 'gone' || this.p.state !== 'run') super.step(intent); }
+  step(intent: Intent) {
+    if (this.mode === 'gone') {
+      if (this.p.state === 'run') return;
+      // Drift away on the wind.
+      if (this.p.state === 'glide') return super.step({ ...IDLE, z: -1, jumpHeld: true });
+    }
+    super.step(intent);
+  }
 }
 const tmp = new Vector3();

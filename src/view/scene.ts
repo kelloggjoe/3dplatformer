@@ -25,7 +25,9 @@ function gridMaterial(top: number, wall: number) {
     s.uniforms.uHaze = { value: new THREE.Color(C.haze) };
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vP; varying vec3 vN; varying float vY;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position; vN = normal; vY = (modelMatrix * vec4(position, 1.)).y;');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position; vN = normal; vY = (modelMatrix * vec4(position, 1.)).y;')
+      // Sides sit a hair behind the tops they meet, or joins between floors show as dotted lines.
+      .replace('#include <project_vertex>', '#include <project_vertex>\nif (abs(normal.y) < .3) gl_Position.z += 4e-6 * gl_Position.w;');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vP; varying vec3 vN; varying float vY;
@@ -294,7 +296,7 @@ export class SceneView {
     this.scene.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.geometry || m.userData.keep) return;
-      m.geometry.dispose();
+      if (!m.geometry.userData.shared) m.geometry.dispose();
       for (const q of [m.material].flat()) { (q as THREE.MeshBasicMaterial).map?.dispose(); q.dispose(); }
     });
     this.sun.shadow.map?.dispose();
@@ -322,7 +324,7 @@ export class SceneView {
     this.level.hooks.forEach((h, i) => {
       this.hooks[i].position.lerpVectors(h.prev, h.pos, alpha);
       // A hook you've just passed can end up right against the lens.
-      this.hooks[i].visible = h === p.hook || this.hooks[i].position.distanceTo(cam.position) > 4.5;
+      this.hooks[i].visible = !h.off && (h === p.hook || this.hooks[i].position.distanceTo(cam.position) > 4.5);
       if (h === p.hook) this.lastHook.copy(this.hooks[i].position);
       if (h === p.target) this.reticle.position.copy(this.hooks[i].position).y += 0.36;
     });

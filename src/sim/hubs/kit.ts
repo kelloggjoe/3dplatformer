@@ -56,9 +56,9 @@ export class HubKit extends Builder {
     this.props.push(p);
     return p;
   }
-  /** `at` is where the challenge starts; coming within `near` of it shows the name and hint. */
-  hat(h: Pick<Hat, 'id' | 'name' | 'hint' | 'solve'> & Partial<Pick<Hat, 'secret' | 'needs' | 'shown'>>, pos: Vector3, at: Vector3, near = 9) {
-    const hat: Hat = { shown: true, ...h, pos, at, near, prop: this.prop('hat', pos, 1) };
+  /** `at` is where the challenge starts. */
+  hat(h: Pick<Hat, 'id' | 'name' | 'hint' | 'solve'> & Partial<Pick<Hat, 'secret' | 'needs' | 'shown'>>, pos: Vector3, at: Vector3) {
+    const hat: Hat = { shown: true, ...h, pos, at, prop: this.prop('hat', pos, 1) };
     hat.prop.b = hat.secret ? 1 : 0;
     this.hats.push(hat);
     return hat;
@@ -122,5 +122,24 @@ export class HubKit extends Builder {
       hats: this.hats, props: this.props, stakes: this.stakes, scripts: this.scripts, patch: this.badge, ...rest,
     };
   }
+}
+/** A curved block: part of a ring between two radii, from angle a0 to a1. */
+export function sector(r0: number, r1: number, a0: number, a1: number, y0: number, y1: number) {
+  const n = Math.max(3, Math.ceil(((a1 - a0) * r1) / 1.2)), pos: number[] = [];
+  const q = (r: number, a: number, y: number) => V(Math.sin(a) * r, y, Math.cos(a) * r);
+  const quad = (a: Vector3, b: Vector3, c: Vector3, d: Vector3) => { for (const v of [a, b, c, a, c, d]) pos.push(v.x, v.y, v.z); };
+  for (let i = 0; i < n; i++) {
+    const a = a0 + ((a1 - a0) * i) / n, b = a0 + ((a1 - a0) * (i + 1)) / n;
+    quad(q(r1, a, y0), q(r1, b, y0), q(r1, b, y1), q(r1, a, y1));
+    quad(q(r0, b, y0), q(r0, a, y0), q(r0, a, y1), q(r0, b, y1));
+    quad(q(r0, a, y1), q(r1, a, y1), q(r1, b, y1), q(r0, b, y1));
+    quad(q(r0, b, y0), q(r1, b, y0), q(r1, a, y0), q(r0, a, y0));
+  }
+  quad(q(r0, a0, y0), q(r1, a0, y0), q(r1, a0, y1), q(r0, a0, y1));
+  quad(q(r1, a1, y0), q(r0, a1, y0), q(r0, a1, y1), q(r1, a1, y1));
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+  g.computeVertexNormals();
+  return g;
 }
 export const tube = (r0: number, r1: number, h: number, sides = 24) => new CylinderGeometry(r0, r1, h, sides);

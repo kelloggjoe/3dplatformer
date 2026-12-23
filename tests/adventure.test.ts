@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { hub1, patch1 } from './routes1';
 import { fightBull } from './boss1';
+import { fightTrain } from './boss2';
+import { hub2, patch2, vent } from './routes2';
 import type { Bull } from '../src/sim/hubs/bull';
 import { at, Rider } from './rider';
 
-const ROUTES = [hub1];
+const ROUTES = [hub1, hub2];
 describe.each(ROUTES.map((r, i) => [i, r] as const))('hub %i', (i, routes) => {
   it.each(Object.keys(routes))('%s can be reached from the front door', (id) => {
     const b = new Rider(i, { bosses: [i > 0 || id === 'spurs', i > 1 || id === 'updraft', false] });
@@ -15,7 +17,7 @@ describe.each(ROUTES.map((r, i) => [i, r] as const))('hub %i', (i, routes) => {
   });
 });
 
-const PATCHES = [patch1];
+const PATCHES = [patch1, patch2];
 it.each(PATCHES.map((f, i) => [i, f] as const))('hub %i hides a patch that can be reached', (i, f) => {
   const b = new Rider(i, { bosses: [i > 0, i > 1, false] });
   f(b);
@@ -58,18 +60,50 @@ describe('the Bull', () => {
   });
 });
 
+const five2 = ['lanes', 'shutters', 'rustler', 'water', 'spark'];
+const toTrain = () => {
+  const b = new Rider(1, { bosses: [true, false, false], hats: [...five2] });
+  b.path([0, 12], [0, -24]); b.go(0, -34, () => b.p.state === 'fling');
+  b.waitFor(() => b.a.mode === 'fight');
+  return b;
+};
+describe('the Outlaw Train', () => {
+  it('can be beaten, gives you the poncho, and the vent leads out', () => {
+    const b = toTrain();
+    fightTrain(b);
+    console.log('train', b.a.fightTime.toFixed(1), 's, hearts', b.a.hearts, 'losses', b.a.losses);
+    expect(b.a.mode).toBe('won');
+    const { x, z } = b.hub.arena.pos;
+    b.waitFor(() => b.p.grounded);
+    b.go(x, z, () => b.p.gear.poncho); b.settle(x, z);
+    b.jump(x, z); vent(b, x, z, 32.2); b.waitFor(() => b.a.mode === 'gone');
+    expect(b.a.progress).toMatchObject({ bosses: [true, true, false], hub: 2 });
+  });
+  it('can beat you, and lets you go again at once', () => {
+    const b = toTrain();
+    for (let i = 0; i < 120 * 90 && !b.a.losses; i++) b.tick({});
+    expect(b.a.losses).toBe(1);
+    expect([b.a.mode, b.a.hearts]).toEqual(['fight', 3]);
+    fightTrain(b);
+    expect(b.a.mode).toBe('won');
+  });
+});
+
 /** Random play from every hat's doorstep: nothing breaks, and you can always walk away. */
 describe.each(ROUTES.map((_, i) => i))('hub %i under random play', (i) => {
   it.each([1, 2, 3])('never leaves the player stuck, seed %i', (seed) => {
     let s = seed * 7919 + i;
     const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-    const b = new Rider(i, { bosses: [true, true, false], hats: [] });
+    const b = new Rider(i, { bosses: [i > 0, i > 1, false], hats: [] }), owned = { ...b.p.gear };
+    const locked = [...(owned.boots ? [] : ['grind', 'wallrun']), ...(owned.poncho ? [] : ['glide'])];
     for (const h of b.hub.hats) {
       b.p.spawn(h.at.clone().setY(h.at.y + 0.1), 0);
+      b.p.gear = { ...owned };
       let i0 = { x: 0, z: 0, crouchHeld: false, jumpHeld: false };
       for (let n = 0; n < 120 * 25; n++) {
         if (n % 30 === 0) { const a = rnd() * 6.28, k = rnd() < 0.15 ? 0 : 1; i0 = { x: Math.sin(a) * k, z: Math.cos(a) * k, crouchHeld: rnd() < 0.2, jumpHeld: rnd() < 0.6 }; }
         b.tick({ ...i0, jump: rnd() < 0.03, dive: rnd() < 0.01, crouch: rnd() < 0.01, lasso: rnd() < 0.02 });
+        if (locked.includes(b.p.state)) b.fail('used gear that is still locked');
         if (!Number.isFinite(b.p.pos.x + b.p.pos.y + b.p.pos.z)) b.fail('lost the player');
       }
       // Let go, then try to get somewhere.

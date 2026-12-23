@@ -74,7 +74,7 @@ export class OrbitCamera {
     } else if (speed > 1 && p.state !== 'wall' && p.state !== 'ledge' && p.state !== 'swing' && p.move !== 'Wall jump' && p.move !== 'Wall kick') {
       const d = wrap(Math.atan2(vx, vz) - this.yaw);
       // sin() is zero running toward the camera, so it never whips round on a retreat.
-      const pull = Math.sin(d) * Math.min(1.4, speed / p.T.runSpeed) * this.follow * (p.state === 'grind' || p.state === 'roll' ? 3.6 : 2.1);
+      const pull = Math.sin(d) * Math.min(1.4, speed / p.T.runSpeed) * this.follow * (p.state === 'wallrun' ? 5 : p.state === 'grind' || p.state === 'roll' ? 3.6 : 2.1);
       this.yaw = wrap(this.yaw + pull * smooth(0.5, 1.8, this.idle) * dt);
     }
 
@@ -130,7 +130,7 @@ export class OrbitCamera {
         const y = this.yaw + a;
         const h = world.raycast(pivot, new Vector3(-Math.sin(y) * flat, Math.sin(pitch), -Math.cos(y) * flat), 5);
         if (h) continue;
-        this.yaw = wrap(this.yaw + Math.sign(a) * 2.2 * dt);
+        this.yaw = wrap(this.yaw + Math.sign(a) * 3.4 * dt);
         break;
       }
     }

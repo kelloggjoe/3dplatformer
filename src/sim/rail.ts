@@ -10,6 +10,10 @@ export class Rail {
 
   /** Not there yet. */
   hidden = false;
+  /** Always ridden from start to end, whichever way you land on it. */
+  oneWay = false;
+  /** Where a jump off the end is meant to come down. */
+  next: Rail | null = null;
 
   constructor(points: Vector3[], readonly closed = false) {
     this.curve = new CatmullRomCurve3(points, closed, 'centripetal');
