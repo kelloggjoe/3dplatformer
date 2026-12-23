@@ -21,7 +21,7 @@ export const hub3: Record<string, (b: Rider) => void> = {
     const p = b.p;
     b.path([16, 24], [20.6, 19]); b.go(22.8, 17.4, () => p.state === 'fling'); b.waitFor(() => p.grounded);
     b.path([6, 62], [4, 90]);
-    REELS.forEach((r, i) => { b.settle(r.x, 104, 0.4); b.stop();
+    REELS.forEach((r, i) => { b.settle(r.x, 97, 0.4); b.stop();
       // Leave the ground so the pound lands on the seven.
       b.waitFor(() => reel(b.g.time + 0.5, i) === SEVEN && reel(b.g.time + 0.42, i) !== SEVEN); b.pound(); });
     b.go(1, 102, () => b.has('sevens'));

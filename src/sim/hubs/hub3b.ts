@@ -32,6 +32,8 @@ export const DIE = { x: -65, z: 76, size: 5, turns: 5, rest: 1.15, roll: 0.62 };
 export const NEON = V(27.6, LOW, 44);
 export const arm = (t: number, i: number) => { const u = 0.5 - 0.5 * Math.cos(t * 0.85 + i * Math.PI); return i ? [4.2 + Math.sin(u * 2.6) * 2.4, 2.6 + u * 7.6] : [-4.2 - Math.sin(u * 2.6) * 2.4, 9.6 + u * 8.4]; };
 
+/** Parked, for years: where, which way, and what colour. */
+export const CARS = [[44, 105, 1.5, 0], [25, 6, 0.1, 1], [-50, 62, 1.6, 2], [-97, 14, 0, 1], [-82, -44, 0.2, 0], [58, 92, 0, 2], [-24, 48, 1.5, 0], [17, 103, 0.2, 1]] as const;
 export function backstreets(k: HubKit) {
   const { box, pillar, launcher } = k;
   // ───────────── The ground ─────────────
@@ -39,7 +41,8 @@ export function backstreets(k: HubKit) {
   for (const [x0, z0, x1, z1] of LOTS) box(x0, LOW - 6, z0, x1, LOW, z1);
   WALLS.forEach(([x0, z0, x1, z1, top], i) => { k.paint(i % 3 === 1 ? 'street' : 'deco'); box(x0, LOW - 8, z0, x1, top, z1); });
   BLOCKS.forEach(([x0, z0, x1, z1, top], i) => { k.paint(i % 2 ? 'deco' : 'street'); box(x0, LOW, z0, x1, top, z1); });
-  k.paint('clear'); for (const [x, z, r, top] of DRUMS) pillar(x, top, z, r, top - LOW, 14);
+  k.paint('clear'); for (const [x, z, a] of CARS) { const w = Math.abs(Math.cos(a)) > 0.7 ? [1.1, 2.6] : [2.6, 1.1]; box(x - w[0], LOW, z - w[1], x + w[0], LOW + 1.15, z + w[1]); }
+  for (const [x, z, r, top] of DRUMS) pillar(x, top, z, r, top - LOW, 14);
   pillar(-50, 24, 96, 10, 24 - LOW, 8);
   for (const [x, z, yaw, w] of [[-27, 47, 2.35, 13], [-88, 62, 2.3, 14], [-86, -66, 0.9, 13]]) for (const s of [-0.3, 0.3]) { const a = x + Math.cos(yaw) * s * w - Math.sin(yaw) * 0.4, b = z - Math.sin(yaw) * s * w - Math.cos(yaw) * 0.4; box(a - 0.35, LOW, b - 0.35, a + 0.35, LOW + 14, b + 0.35); }
 
@@ -55,11 +58,11 @@ export function backstreets(k: HubKit) {
     k.paint('steel'); box(-12, LOW - 1, 108, 14, LOW + 13, 111.5);
     const stopped = [false, false, false], props = REELS.map((r, i) => { const q = k.prop('reel', r, 1); q.c = i; return q; });
     const hat = k.hat({ id: 'sevens', name: 'Triple Seven', hint: 'South end of the back streets, the biggest slot machine in the world is still running.', solve: 'Three reels, three buttons. Watch one go round and learn its beat, then ground pound its button as the 7 comes up. Get all three.', shown: false },
-      V(1, LOW + 1.4, 102), V(1, LOW, 98));
-    REELS.forEach((r, i) => k.stake(r.clone().setZ(104), (a) => {
+      V(1, LOW + 1.4, 102), V(1, LOW, 92));
+    REELS.forEach((r, i) => k.stake(r.clone().setZ(97), (a) => {
       if (stopped[i] || a.has(hat) || hat.shown) return;
       // The jump takes a moment, so a hair early or late still counts.
-      if (![0, -0.13, 0.1].some((e) => reel(a.time + e, i) === SEVEN)) { stopped.fill(false); a.say('bonk', r); return; }
+      if (![0, -0.13, 0.1].some((e) => reel(a.time + e, i) === SEVEN)) { a.say('bonk', r); return; }
       stopped[i] = true; a.say('star', r, stopped.filter(Boolean).length); if (stopped.every(Boolean)) a.reveal(hat);
     }, true, 'button'));
     const pads = k.stakes.slice(-3);
