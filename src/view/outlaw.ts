@@ -7,7 +7,7 @@ import { H, winged } from './sunport';
 type V3 = [number, number, number];
 const PI = Math.PI, E = PI / 2;
 /** Anything this close to the lens would only be in the way. */
-const near = <T extends THREE.Material>(m: T) => { m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vViewPosition.z < 3.6) discard;'); }; m.customProgramCacheKey = () => 'near'; return m; };
+export const near = <T extends THREE.Material>(m: T) => { m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vViewPosition.z < 3.6) discard;'); }; m.customProgramCacheKey = () => 'near'; return m; };
 const put = (to: THREE.Object3D, g: THREE.BufferGeometry, m: THREE.Material, p: V3 = [0, 0, 0], r: V3 = [0, 0, 0], s: V3 = [1, 1, 1]) => { const o = new THREE.Mesh(g instanceof THREE.PlaneGeometry ? g : facet(g), m); o.position.set(...p); o.rotation.set(...r); o.scale.set(...s); o.castShadow = true; to.add(o); return o; };
 const box = (a: number, b: number, c: number) => new THREE.BoxGeometry(a, b, c), can = (a: number, b: number, h: number, n = 12) => new THREE.CylinderGeometry(a, b, h, n), ball = (r: number, a = 9, b = 7) => new THREE.SphereGeometry(r, a, b);
 /** Lying along the way it's going. */

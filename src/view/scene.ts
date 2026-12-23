@@ -264,7 +264,7 @@ export class SceneView {
     this.reticle = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.74, 40), new THREE.MeshBasicMaterial({ color: C.gate, transparent: true, depthTest: false }));
     this.reticle.renderOrder = 5;
     const hemp = new THREE.MeshStandardMaterial({ color: 0xc98a3c, roughness: 0.8 });
-    this.rope = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1, 8, 24), hemp);
+    this.rope = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1, 8, 24), hemp);
     this.loop = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.035, 8, 24), hemp);
     this.rope.frustumCulled = false;
     this.rope.castShadow = true;

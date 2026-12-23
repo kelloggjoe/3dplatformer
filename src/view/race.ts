@@ -4,9 +4,12 @@ import { dress, type Skin } from '../sim/hubs/kit';
 import { along, facing, LANE } from '../sim/hubs/line';
 import { AIM, type Train } from '../sim/hubs/train';
 import { facet, join } from './crag';
-import { cel, dice, fuse } from './paint';
+import { cel as paint, dice, fuse } from './paint';
+import { near } from './outlaw';
 import { H, rounded, SEA, surface } from './sunport';
 
+/** Nothing out here may fill the lens: it all goes by too close for that. */
+const cel = (c: number, o: THREE.MeshToonMaterialParameters = {}) => near(paint(c, o));
 const E = Math.PI / 2, WARN = 0xf5b63a, INKY = 0x2a2438;
 const box = (a: number, b: number, c: number) => new THREE.BoxGeometry(a, b, c), can = (a: number, b: number, h: number, n = 10) => new THREE.CylinderGeometry(a, b, h, n);
 const put = (to: THREE.Object3D, g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = true; to.add(o); return o; };
@@ -46,7 +49,7 @@ function quarter(seed: number, mat: THREE.Material) {
   const g: THREE.BufferGeometry[] = [], skins: Skin[] = [], r = dice(seed), up = (q: THREE.BufferGeometry, s: Skin, x: number, z: number, turn = 0) => { g.push(facet(q.rotateY(turn).translate(x, 0, z))); skins.push(s); };
   for (const s of [-1, 1]) {
     // Rooftops at the foot of the line, close enough to rush past; then towers; then more of them, further than you'd ever go.
-    for (let i = 0; i < 3; i++) { const h = [-9, -3, 4, 9][Math.floor(r() * 4)], w = 11 + r() * 6; if (r() < 0.8) up(box(w, h - SEA, 13 + r() * 4).translate(0, (h + SEA) / 2, 0), r() < 0.7 ? 'flats' : 'cargo', s * (17 + w / 2 + r() * 7), -20 + i * 20); }
+    for (let i = 0; i < 3; i++) { const h = [-9, -3, 4, 9][Math.floor(r() * 4)], w = 11 + r() * 6; if (r() < 0.8) up(box(w, h - SEA, 13 + r() * 4).translate(0, (h + SEA) / 2, 0), r() < 0.7 ? 'flats' : 'cargo', s * (19 + w / 2 + r() * 7), -20 + i * 20); }
     for (let i = 0; i < 2; i++) { const x = s * (54 + r() * 34), z = -16 + i * 30 + r() * 8, h = 26 + r() * 54, w = 16 + r() * 10; if (r() < 0.75) { up(rounded(w, w * 0.9, SEA, h, 4), 'tower', x, z, r() * 3); if (r() < 0.5) up(rounded(w * 0.7, w * 0.6, h, h + 12, 3), 'tower', x, z, r() * 3); } }
     if (r() < 0.8) up(rounded(26, 24, SEA, 50 + r() * 80, 4), 'tower', s * (128 + r() * 50), r() * 30 - 15, r() * 3);
   }
@@ -54,7 +57,7 @@ function quarter(seed: number, mat: THREE.Material) {
   const m = new THREE.Mesh(all, mat); m.receiveShadow = true;
   // Billboards and shop signs on poles, right beside the rails.
   const still = new THREE.Group(), dark = cel(INKY), cols = [cel(H.crimson), cel(H.turq), cel(H.yellow), cel(0xf2e8d0)];
-  for (const s of [-1, 1]) if (r() < 0.6) { const z = r() * 40 - 20, x = s * 9.5, y = 3 + r() * 2; put(still, box(0.3, 14, 0.3), dark, x, y - 7, z); put(still, box(0.4, 3.4, 5), dark, x, y + 1.4, z); for (let i = 0; i < 3; i++) put(still, box(0.5, 0.9, 4.6), cols[Math.floor(r() * 4)], x, y + 0.3 + i * 1.1, z); }
+  for (const s of [-1, 1]) if (r() < 0.6) { const z = r() * 40 - 20, x = s * 13, y = 3 + r() * 2; put(still, box(0.3, 14, 0.3), dark, x, y - 7, z); put(still, box(0.4, 3.4, 5), dark, x, y + 1.4, z); for (let i = 0; i < 3; i++) put(still, box(0.5, 0.9, 4.6), cols[Math.floor(r() * 4)], x, y + 0.3 + i * 1.1, z); }
   fuse(still, true); m.add(still);
   return m;
 }
@@ -76,13 +79,13 @@ export function line(hub: HubLevel) {
   runs.push(many(box(11, 0.3, 0.7), wood, S, 0.4, 24, 180, (_, u) => lie(u, 0, -0.62), true));
   runs.push(many(join([box(4, 60, 2.4).translate(0, -32, 0), box(12, 1.4, 3).translate(0, -1.7, 0)]), pale, 24, 12, 30, 220, (_, u) => { along(u, 0, 0, D.position); D.rotation.set(0, facing(u), 0); }, true));
   // Gantries: legs either side, signals over the top. They're what tells you how fast you're going.
-  const gantry = join([...[-1, 1].flatMap((s) => [box(0.5, 13, 0.6).translate(s * 6.6, 4.6, 0), box(0.24, 3, 0.3).rotateZ(s * 0.8).translate(s * 5.6, 10, 0)]), box(13.8, 0.7, 0.6).translate(0, 11, 0), box(13.8, 0.2, 0.3).translate(0, 12, 0), ...[-5, -2.5, 0, 2.5, 5].map((x) => box(0.2, 1, 0.2).translate(x, 11.5, 0))]);
+  const gantry = join([...[-1, 1].flatMap((s) => [box(0.5, 13, 0.6).translate(s * 8.5, 4.6, 0), box(0.24, 3, 0.3).rotateZ(s * 0.8).translate(s * 7.5, 10, 0)]), box(17.6, 0.7, 0.6).translate(0, 11, 0), box(17.6, 0.2, 0.3).translate(0, 12, 0), ...[-7.5, -5, -2.5, 0, 2.5, 5, 7.5].map((x) => box(0.2, 1, 0.2).translate(x, 11.5, 0))]);
   const stand = (_: number, u: number) => { along(u, 0, 0, D.position); D.rotation.set(0, facing(u), 0); };
   runs.push(many(gantry, iron, 40, 20, 20, 220, stand, true));
   runs.push(many(join([-LANE, 0, LANE].map((x) => box(0.9, 1.5, 0.5).translate(x, 10, -0.1))), dark, 40, 20, 20, 220, stand));
   runs.push(many(join([-LANE, 0, LANE].map((x) => new THREE.CircleGeometry(0.3, 10).rotateY(Math.PI).translate(x, 10.2, -0.4))), lamp, 40, 20, 20, 220, stand));
-  runs.push(many(join([can(0.09, 0.14, 5, 6).translate(0, 2, 0), box(1.3, 0.12, 0.12).translate(0.5, 4.5, 0)]), dark, 20, 10, 20, 160, (i, u) => { along(u, i % 2 ? 6.2 : -6.2, 0, D.position); D.rotation.set(0, facing(u) + (i % 2 ? 0 : Math.PI), 0); }));
-  runs.push(many(new THREE.SphereGeometry(0.3, 8, 6), lamp, 20, 10, 20, 160, (i, u) => { along(u, i % 2 ? 5.1 : -5.1, 4.3, D.position); D.rotation.set(0, 0, 0); }));
+  runs.push(many(join([can(0.09, 0.14, 5, 6).translate(0, 2, 0), box(1.3, 0.12, 0.12).translate(0.5, 4.5, 0)]), dark, 20, 10, 20, 160, (i, u) => { along(u, i % 2 ? 8 : -8, 0, D.position); D.rotation.set(0, facing(u) + (i % 2 ? 0 : Math.PI), 0); }));
+  runs.push(many(new THREE.SphereGeometry(0.3, 8, 6), lamp, 20, 10, 20, 160, (i, u) => { along(u, i % 2 ? 6.9 : -6.9, 4.3, D.position); D.rotation.set(0, 0, 0); }));
 
   const mat = surface(), town = Array.from({ length: 8 }, (_, i) => { const m = quarter(9001 + i * 377, mat); root.add(m); return m; });
 
@@ -94,7 +97,7 @@ export function line(hub: HubLevel) {
 
   // What you're racing for: a brass ring as big as you are, swinging off the back of the last cart. It lights up once you can reach it.
   const ring = new THREE.Group(), metal = new THREE.MeshBasicMaterial({ color: 0xffc53a }), halo = new THREE.MeshBasicMaterial({ color: 0xfff6c8, transparent: true, depthWrite: false, side: THREE.DoubleSide }), rim = cel(INKY);
-  put(ring, new THREE.TorusGeometry(0.85, 0.2, 8, 22), rim); put(ring, new THREE.TorusGeometry(0.85, 0.13, 8, 22), metal, 0, 0, -0.12); put(ring, box(0.14, 1.5, 0.14), rim, 0, 1.6, 0);
+  put(ring, new THREE.TorusGeometry(0.85, 0.2, 8, 22), rim); put(ring, new THREE.TorusGeometry(0.85, 0.13, 8, 22), metal, 0, 0, -0.12); put(ring, box(0.14, 0.7, 0.14), rim, 0, 1.15, 0);
   const pulse = put(ring, new THREE.RingGeometry(1.15, 1.32, 28), halo, 0, 0, -0.2); pulse.castShadow = false; pulse.renderOrder = 4; root.add(ring);
 
   return { root, sync: (p: Prop, t: number) => {

@@ -296,6 +296,7 @@ function storyBeat(e: GameEvent, a: Adventure) {
     case 'cut': resetView(p.facing); fade(0.8, 0); requestAnimationFrame(() => fade(0, 0.35)); break;
     case 'boost': hero.kick(6); fx.burst(e.pos, 10, 5, 0.12); input.rumble(0.2, 0.7, 140); break;
     case 'bossHit': if (!e.power && a.hub.boss.outro) shoot(...a.hub.boss.outro().map((q) => ({ ...q, live: true }))); break;
+    case 'strain': fx.burst(e.pos, 7, 8, 0.09); camera.shake(0.18); break;
     case 'smash': fx.burst(e.pos.clone().setY(e.pos.y + 1), 26, 9, 0.26); camera.shake(0.5); break;
     case 'boom': fx.burst(e.pos.clone().setY(e.pos.y + 1), 40, 12, 0.4); fx.ring(e.pos, 7); camera.shake(1); hitStop = 0.12; input.rumble(1, 1, 300); break;
     case 'bossStun': camera.shake(0.55); fx.burst(e.pos, 14, 6, 0.2); break;
