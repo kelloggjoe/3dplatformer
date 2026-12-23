@@ -46,13 +46,13 @@ A rail yard hung in a canyon, with the outlaw train circling its own loop the wh
 |---|---|---|
 | Lane Change | Reading ahead at speed | One rail and one beam to jump, then three lanes with blocked stretches, then carts coming the other way |
 | Shutter Canyon | Rhythm on walls | One wall over a ledge, a zigzag of three, then walls whose shutters open and close |
-| The Rustler | Pursuit | A thief rides the loop around the yard: ride after them, switch loops when they do, cut them off |
-| High Water | Escape upward | Take the key and the floor starts to rise: wall runs and wall jumps up a shaft |
-| Beat the Spark | Everything in a row against a visible rival | A fuse burns beside your path: rail, rings, drones, wall, roll |
+| The Rustler | Pursuit | A thief rides the loop around the yard: catch up, and hop tracks after them each of the three times they dodge |
+| High Water | Escape upward | Step on the plate in the glass tower and it floods: wall runs between ledges, wall jumps up the middle, one last run. Seen side on, water and route together |
+| Beat the Spark | Everything in a row against a visible rival | A fuse burns across your path: rail, rings, drones, walls, roll, and a ground pound to stamp it out |
 | *Tapped Out* (secret) | Breaking in | One water tank has a cracked lid. Ground pound it |
 | *Updraft* (secret, needs poncho) | Coming back | A column of wind with a hat floating at the top |
 
-**Boss, the Outlaw Train.** Ride the inner loop to catch the train, hop to its side, and run along the lit panels past the guns to spring the locks. A gold ring swings out: lasso it and tear the part off. Three parts. Round two adds gun fire along the panels, round three breaks the rail loop and splits the locks between two cars.
+**Boss, the Outlaw Train.** Ride the inner loop to catch the train, hop to its side, and run along the lit panels past the guns to spring the locks. A gold ring swings out: lasso it and tear the part off. Three parts. Round two adds guns that fire in step, one burst and one pause, round three breaks the rail loop and splits the locks between two cars. Standing about on the island draws shells, and the roof blows steam.
 Exit: a vent opens, the poncho opens, and you drift away.
 
 ## Hub 3: High Lonesome
@@ -63,18 +63,32 @@ Islands around a spire, stacked high, joined by wind.
 |---|---|---|
 | First Flight | Gliding | One vent over solid ground, a chain of vents, then a small moving target |
 | Old Faithful | Waiting for the right moment | Geysers around a crater blow in turn: be on the next one when it goes |
-| The Long Drop | Going down | Fall through a shaft, opening and closing the poncho to slip past beams and sink through an updraft |
+| The Long Drop | Going down | Fall through a shaft past burning floors that turn, hanging under the poncho until the hole comes round. The last two floors turn opposite ways |
 | Feet Off the Floor | Planning in the air | Six stars, one flight, no landing |
-| The Grand Tour | Every move in one line | Rail, glide, wall run, vent, rings, drones, roll |
+| Storm Chaser | Riding something that moves | A dust devil carries you. Stay in it on a straight run, get off and take the walls while it goes through a cliff, then the rings and drones, then ride it under low wires |
 | *Under the Table* (secret) | Trusting the wind | Beneath the main island, a vent you can only find by dropping off the edge |
 | *Three Point Landing* (secret) | Reading the world | Three stone cowboys all point at the same spot |
 
-**Boss, the Buzzard.** Circles, shoves you with gusts, then dives. A missed dive leaves the beak stuck and opens a vent. Ride it, glide over the bird, ground pound its back. After each hit more floor falls away, and rails and walls become the way to the vent.
+**Boss, the Buzzard.** Circles, shoves you with gusts, then dives. From the second round it also sweeps low along a marked lane: jump it or step out. A missed dive leaves the beak stuck and opens a vent. Ride it, glide over the bird, ground pound its back. After each hit more floor falls away, and rails and walls become the way to the vent.
 Exit: the end.
+
+## Patches
+
+One cloth patch per hub, apart from the hats and much harder to reach. A found patch is sewn onto the hat for good.
+
+| Patch | Where |
+|---|---|
+| Windmill | Ride a blade to the very top and leap onto the mill itself |
+| Wagon wheel | Off the loop line, along the outside of the glass tower and round behind it |
+| Feather | Straight south from the top of the big wind, a glide that only just reaches |
 
 ## Boss rules
 
-Three hearts, in boss fights only. Lose them and the fight restarts at once in the same place. Every attack is shown on the floor, in the pose and in the sound before it can hurt.
+Three hearts, in boss fights only. Lose them and the fight restarts at once in the same place. Every attack is shown on the floor, in the pose and in the sound before it can hurt. Aimed attacks lead a moving target, so running in circles is not an answer.
+
+## Words on screen
+
+One title when you arrive in a hub, one when a boss appears. Everything else has to be said by the level. Names and hints are in the pause menu.
 
 ## How it is proved
 
