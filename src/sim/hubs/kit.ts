@@ -47,7 +47,7 @@ export class Frame {
 }
 
 /** What a block is dressed as, once a hub has a look. Only the drawing cares. */
-export const SKIN = { street: 0, felt: 1, chip: 2, deco: 3, wood: 4, steel: 5, card: 6, dice: 7, roulette: 8, carpet: 9, door: 10 } as const;
+export const SKIN = { street: 0, felt: 1, chip: 2, deco: 3, wood: 4, steel: 5, card: 6, dice: 7, roulette: 8, carpet: 9, door: 10, brass: 11 } as const;
 export type Skin = keyof typeof SKIN;
 
 /** Per corner: middle x, top, middle z, half width; then half depth, height, a number of its own, and skin. */

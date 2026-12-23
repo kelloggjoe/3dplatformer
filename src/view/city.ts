@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { HubLevel } from '../sim/adventure';
 import { dress, type Skin } from '../sim/hubs/kit';
+import { ALLEY, front, TOWN } from '../sim/hubs/hub3';
 import { THRONE } from '../sim/hubs/vulture';
-import { COIN, CREST, N, billboard, canvas, cards, cel, css, emblem, neon, fuse } from './paint';
+import { COIN, CREST, N, billboard, canvas, cards, cel, css, emblem, neon, fuse, bandit, shopWindow, thin } from './paint';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const rnd = (seed: number) => { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; };
@@ -11,8 +12,10 @@ const lin = (c: number) => new THREE.Color(c);
 
 /** Big signs: what hangs there, where, which way it faces, how wide, and the colour it throws on wet ground. */
 interface Sign { art: string; at: THREE.Vector3; yaw: number; w: number; tint: number; sick?: boolean }
+/** Where the elevated line runs, north of the gate. */
+const LINE = -76;
 const SIGNS: Sign[] = [
-  { art: 'vulture', at: V(0, 74, -200), yaw: 0, w: 78, tint: N.crimson },
+  { art: 'vulture', at: V(0, 39, -206), yaw: 0, w: 66, tint: N.crimson },
   { art: 'bronco', at: V(35, 34, -56), yaw: -0.42, w: 25, tint: 0xff8a3a },
   { art: 'revolver', at: V(-33, 27, -84), yaw: 0.3, w: 23, tint: N.turq, sick: true },
   { art: 'boot', at: V(74, 30, 98), yaw: -2.5, w: 24, tint: N.crimson },
@@ -23,19 +26,19 @@ const SIGNS: Sign[] = [
   { art: 'cards', at: V(182, 30, -40), yaw: -1.5, w: 26, tint: N.crimson },
   { art: 'slots', at: V(120, 34, -116), yaw: -0.5, w: 26, tint: N.violet },
   // Over his own front gate.
-  { art: 'vulture', at: V(0, 14.7, -15.4), yaw: 0, w: 12, tint: N.crimson },
+  { art: 'horseshoe', at: V(0, 12.4, -15.4), yaw: 0, w: 7.5, tint: N.gold },
 ];
 
 export const clock = { value: 0 };
 const cardArt = { value: null as THREE.Texture | null };
 
 /** Every solid surface in the city: the skin painted on each block decides what the shader draws. */
-export function surface(tint = 0) {
+export function surface(tint = 0, back = 0) {
   const m = cel(0xffffff);
   cardArt.value ??= cards();
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, {
-      uT: clock, uCards: cardArt, uHaze: { value: lin(N.haze) }, uTint: { value: tint },
+      uT: clock, uCards: cardArt, uHaze: { value: lin(N.haze) }, uTint: { value: tint }, uBack: { value: back },
       uSignP: { value: SIGNS.slice(0, 8).map((q) => q.at) }, uSignC: { value: SIGNS.slice(0, 8).map((q) => lin(q.tint)) },
     });
     s.vertexShader = s.vertexShader
@@ -46,7 +49,7 @@ export function surface(tint = 0) {
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vP, vN, vW; varying vec4 vBox, vExt;
-        uniform float uT, uTint; uniform vec3 uHaze, uSignP[8], uSignC[8]; uniform sampler2D uCards;
+        uniform float uT, uTint, uBack; uniform vec3 uHaze, uSignP[8], uSignC[8]; uniform sampler2D uCards;
         float h1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
         float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         // Blocky brushwork that melts away before it can shimmer.
@@ -54,9 +57,16 @@ export function surface(tint = 0) {
         float brush(vec2 p) { return grain(p, 1.3) * .5 + grain(p, 5.) * .5; }
         float soft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + 1.), f.x), f.y); }
         float stripe(float x, float w) { float f = fwidth(x) + 1e-4, d = abs(fract(x - .5) - .5); return (1. - smoothstep(w, w + f, d)) * (1. - smoothstep(.3, .9, f)); }
+        float f1(float x) { return fwidth(x); }
         float ring(float r, float at, float w) { float f = fwidth(r) + 1e-4; return 1. - smoothstep(w, w + f, abs(r - at)); }
         // No two landlords buy the same brick.
         vec3 tone(float id) { float k = floor(h1(id + 11.) * 5.); return k < 1. ? vec3(1.) : k < 2. ? vec3(.5, 1.5, 1.35) : k < 3. ? vec3(1.9, .85, .95) : k < 4. ? vec3(.6, 1.05, 1.5) : vec3(2.3, 1.35, .7); }
+        // Each side of town has its own light: timber and orange east, crimson and gold west, theatre pink north-west, dockyard green north-east.
+        vec3 hood(vec2 p) {
+          p = normalize(p - vec2(0., 8.));
+          vec4 k = pow(max(vec4(dot(p, vec2(.94, .34)), dot(p, vec2(-.94, .34)), dot(p, vec2(-.68, -.73)), dot(p, vec2(.82, -.57))), 0.), vec4(7.));
+          return (vec3(1.) * .12 + vec3(2.5, 1.05, .42) * k.x + vec3(2.3, .5, .55) * k.y + vec3(1.9, .5, 1.9) * k.z + vec3(.35, 1.75, 1.5) * k.w) / (.12 + k.x + k.y + k.z + k.w);
+        }
         // Tall strips of tube light up some of the walls, running upward.
         vec3 blade(vec2 w, float id, float y) {
           if (h1(id + 5.) < .5) return vec3(0.);
@@ -106,10 +116,10 @@ export function surface(tint = 0) {
           float w = smoothstep(16.3, 16.45, r), big = step(12., max(vBox.w, vExt.x) + length(vBox.xz) * 0. + r);
           if (top) {
             base = vec3(.014, .15, .1) * (1. + grain(vP.xz, 14.) * .22 + brush(vP.xz) * .16);
-            if (vBox.w > 7. || r > 7.) {
-              float rr = length(vP.xz - (vBox.w > 7.9 && vBox.w < 8.1 ? vBox.xz : vec2(0.)));
-              float aa = atan(vP.x - (vBox.w > 7.9 && vBox.w < 8.1 ? vBox.x : 0.), vP.z - (vBox.w > 7.9 && vBox.w < 8.1 ? vBox.z : 0.));
-              base = mix(base, vec3(.95, .6, .14) * .8, max(ring(rr, 13.6, .07), ring(rr, 7.1, .06)) * .8);
+            // Anything thick is a piece of the big table: the middle, or a wedge built round the origin.
+            if (vExt.y > 2.2) {
+              vec2 q = vP.xz - (vExt.y > 3. ? vBox.xz : vec2(0.)); float rr = length(q), aa = atan(q.x, q.y);
+              base = mix(base, vec3(.95, .6, .14) * .8, ring(rr, 13.6, .06) * .7);
               // A place for each player's bets.
               vec2 seat = vec2((fract(aa * 8. / 6.2832) - .5) * 6.2832 / 8. * rr, rr - 10.6);
               float card = max(abs(seat.x) - .7, abs(seat.y) - 1.);
@@ -130,13 +140,15 @@ export function surface(tint = 0) {
             base *= 1. + brush(rel.xz) * .3;
           } else {
             // Down the side it is a stack, none of them quite straight.
-            float y = -rel.y / .62, k = floor(y), t = fract((ang + h1(k + id) * 1.1) * 6. / 6.2832), f = fwidth(y);
-            float p2 = floor(h1(k + id * 3.) * 5.); vec3 B = k < .5 ? A : p2 < 1. ? vec3(.62, .03, .1) : p2 < 2. ? vec3(.03, .2, .6) : p2 < 3. ? vec3(.02, .36, .33) : p2 < 4. ? vec3(.3, .06, .5) : vec3(.72, .3, .03);
+            float y = -rel.y / .62, k = floor(y), t = fract((ang + h1(k + id) * .3) * 6. / 6.2832), f = fwidth(y);
+            float p2 = floor(h1(k + id * 3.) * 5.); vec3 B = k < .5 || h1(k * 1.7 + id * 5.) > .16 ? A : p2 < 1. ? vec3(.62, .03, .1) : p2 < 2. ? vec3(.03, .2, .6) : p2 < 3. ? vec3(.02, .36, .33) : p2 < 4. ? vec3(.3, .06, .5) : vec3(.72, .3, .03);
             base = mix(B, CREAM, step(abs(t - .5), .16)) * (.8 + brush(wall) * .3);
             base *= mix(1. - .65 * step(.86, fract(y)), .9, smoothstep(.3, .9, f));
           }
         } else if (skin == 3.) {
-          if (top) { base = mix(vec3(.12, .075, .17), vec3(.17, .1, .2), step(.5, fract(ang * 9. / 6.2832))) * (1. + brush(vP.xz) * .3); base = mix(base, GOLD * .8, ring(r, 8.3, .08) * step(abs(R - 8.2), 1.6)); wet = .35; }
+          if (top) { base = mix(vec3(.12, .075, .17), vec3(.17, .1, .2), step(.5, fract(ang * 9. / 6.2832))) * (1. + brush(vP.xz) * .3); base = mix(base, GOLD * .8, ring(r, 8.3, .08) * step(abs(R - 8.2), 1.6) * (1. - uBack)); wet = .35;
+            // Nobody has been up on the other roofs in years: tar, patches and puddles.
+            if (uBack > 0.) { base = vec3(.035, .024, .06) * (1. + brush(vP.xz) * .5 + step(.62, soft(vP.xz * .3)) * .5); wet = .1; } }
           else if (inside) {
             // Down the lift shaft: buttoned velvet and brass.
             vec2 q = vec2(ang * 14. / 6.2832, vP.y * .55), d = abs(fract(q + vec2(0., floor(q.x) * .5)) - .5);
@@ -145,10 +157,14 @@ export function surface(tint = 0) {
             // Art deco: fluted, tall lit slots, gold bands where it steps.
             float u = wall.x / 1.5, q = fract(u), n = floor(u), f = smoothstep(.4, 1.2, fwidth(u)), y = rel.y;
             base = mix(vec3(.036, .024, .11), vec3(.062, .034, .15), mix(step(.32, abs(q - .5)), .4, f)) * (1. + brush(wall) * .35);
-            float fl = floor(vP.y / 3.4), slot = step(abs(q - .5), .2) * step(.16, fract(vP.y / 3.4)) * step(fract(vP.y / 3.4), .84), on = step(.5, h2(vec2(n, fl)) * (.55 + .65 * h2(vec2(fl * .7, id))));
+            float fl = floor(vP.y / 3.4), fy = fract(vP.y / 3.4), slot = step(abs(q - .5), .24) * step(.24, fy) * step(fy, .74), on = step(.5, h2(vec2(n, fl)) * (.55 + .65 * h2(vec2(fl * .7, id))));
             glow += mix(vec3(1., .5, .13), vec3(.12, .8, .75), step(.86, h2(vec2(fl, n)))) * mix(slot * on, .1, f) * (.45 + .5 * h2(vec2(n + 9., fl)));
+            // Close to, they are windows: a frame, a bar across, and now and then a blind half down.
+            float nigh = 1. - smoothstep(.04, .12, f1(u)), edge = max(abs(q - .5) / .24, abs(fy - .49) / .25), blind = step(.6, h2(vec2(n + 3., fl + id))) * step(.5, fy);
+            glow *= mix(1., (1. - step(.84, edge)) * (1. - step(abs(fy - .5), .012)) * (1. - blind * (.55 + .3 * step(.5, fract(fy * 34.)))) * (.75 + (fy - .24) * .9), nigh);
+            base = mix(base, vec3(.17, .07, .06), step(.84, edge) * step(edge, 1.12) * nigh);
             base *= tone(id); glow += blade(wall, id, vW.y);
-            float band = max(step(-1.25, y) * step(y, -.3), stripe((y + 12.) / 11.5, .03)); base = mix(base, GOLD * .75, band); glow *= 1. - band;
+            float band = max(step(-1.25, y) * step(y, -.3), stripe((y + 12.) / 11.5, .03)); base = mix(base, GOLD * .75, band * (1. - uBack * .78)); glow *= 1. - band;
           }
         } else if (skin == 4.) {
           // Frontier boards, painted once.
@@ -156,7 +172,7 @@ export function surface(tint = 0) {
           base = mix(vec3(.3, .15, .08), vec3(.42, .22, .11), t) * (1. + grain(vec2(b.x * 5., b.y * .7), 3.) * .35);
           if (!top) base = mix(base, vec3(.05, .27, .29), step(.35, soft(vec2(b.y * 1.3, k * .7))) * .75);
           base *= 1. - stripe(b.x / .42, .05) * .55;
-          if (!top && vExt.y > 5. && rel.y > -7. && rel.y < -1.6) { float q = fract(along / 3.6), v = fract((rel.y + 7.2) / 5.6); float win = step(abs(q - .5), .2) * step(.2, v) * step(v, .85), bar = step(abs(q - .5), .012) + step(abs(v - .52), .015); glow += vec3(1., .5, .13) * win * (1. - bar) * .85; base = mix(base, vec3(.62, .34, .1), step(abs(q - .5), .235) * step(.17, v) * step(v, .88)); }
+          if (!top && vExt.y > 5. && vExt.y < 12.5 && rel.y > -7. && rel.y < -1.6) { float q = fract(along / 3.6), v = fract((rel.y + 7.2) / 5.6); float win = step(abs(q - .5), .2) * step(.2, v) * step(v, .85), bar = step(abs(q - .5), .012) + step(abs(v - .52), .015); glow += vec3(1., .5, .13) * win * (1. - bar) * .85; base = mix(base, vec3(.62, .34, .1), step(abs(q - .5), .235) * step(.17, v) * step(v, .88)); }
         } else if (skin == 6.) {
           float hw = abs(gn.z) * vBox.w + abs(gn.x) * vExt.x;
           if (top || hw < 2.) base = CREAM * .85;
@@ -184,6 +200,9 @@ export function surface(tint = 0) {
             base = mix(base, CREAM, (1. - smoothstep(.55, .62, length(vec2((fract(a) - .5) * r * .1653, r - 14.9)))) * pk * .9);
             base = mix(base, GOLD * .7, ring(r, 5.2, .1));
           } else base = mix(WOOD * .8, WOOD * 1.2, step(.5, fract(vP.y * .8))) * (1. + brush(wall) * .4);
+        } else if (skin == 11.) {
+          // A brass spout, polished by weather: too steep and too slick to stand on.
+          base = GOLD * mix(.4, .5, step(.5, fract(ang * 6. / 6.2832))) * (1. + brush(vec2(ang * 3., vP.y)) * .25); base = mix(base, vec3(.12, .04, .03), stripe(vP.y / 5., .02)); base = mix(base, CREAM, step(-.35, rel.y));
         } else if (skin == 10.) {
           // Lacquer and brass, a sunburst across both leaves.
           vec2 q = vec2(dot(rel.xz, vec2(gn.z, -gn.x)), rel.y + vExt.y); float hw = abs(gn.z) * vBox.w + abs(gn.x) * vExt.x, a = atan(q.x, q.y + .001), d = length(q);
@@ -199,6 +218,7 @@ export function surface(tint = 0) {
             base *= 1. + grain(vP.xz, 9.) * .25;
           } else { base = mix(vec3(.06, .015, .07), vec3(.1, .025, .11), step(.5, fract(wall.x / 2.4))) * (1. + brush(wall) * .3); base = mix(base, GOLD * .7, step(-1., rel.y) * step(rel.y, -.55)); }
         }
+        if (uBack > 0.) { vec3 H = hood(vW.xz); base *= mix(vec3(1.), H, .8); glow = mix(glow, dot(glow, vec3(.45, .45, .3)) * H * 1.35, .62); }
         if (under) base *= .5;
         if (wet > 0.) {
           // Signs smeared across wet ground: long toward you, narrow across.
@@ -235,7 +255,7 @@ function trim(level: HubLevel) {
     }
   }
   const pos: number[] = [], uv: number[] = [], col: number[] = [], solid = level.ground.collider, down = V(0, -1, 0), up = V(0, 1, 0);
-  const tint = [N.cream, N.gold, N.cream, N.gold, N.gold, N.turq, N.cream, N.cream, N.gold, 0xff6aa8].map(lin);
+  const tint = [N.cream, N.gold, N.cream, N.gold, N.gold, N.turq, N.cream, N.cream, N.gold, 0xff6aa8, N.gold, N.gold].map(lin);
   let run = 0;
   for (const e of edges.values()) {
     if (e.n > 1) continue;
@@ -357,6 +377,16 @@ function board(q: Sign, art: Map<string, THREE.Texture>) {
     }`,
   });
   const face = new THREE.Mesh(new THREE.PlaneGeometry(q.w, q.w), m); face.position.z = 0.6; face.renderOrder = 1; g.add(face);
+  // What holds it up. The giant one stands on a scaffold of its own.
+  const steel = cel(0x241848), dark = cel(0x120a26), bar = (w: number, h: number, d: number, x: number, y: number, z: number, r = 0, m = steel) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.z = r; g.add(o); };
+  const W = q.w;
+  if (W > 50) { for (const s of [-1, 1]) { bar(1.6, 120, 1.6, s * W * 0.3, -40, -2.5); for (let i = 0; i < 5; i++) bar(0.9, W * 0.72, 0.9, 0, -W * 0.52 - i * 6 + 20, -2.5, s * 1.1); } bar(W * 0.62, 1.2, 1.2, 0, -W * 0.3, -2.5); bar(W * 0.62, 1.2, 1.2, 0, W * 0.2, -2.5); }
+  else if (W > 6) {
+    bar(W * 0.94, W * 0.9, 0.5, 0, 0, -0.5, 0, dark);
+    for (const s of [-1, 1]) { bar(0.5, W * 0.94, 0.9, s * W * 0.47, 0, -0.4); bar(W * 0.96, 0.5, 0.9, 0, s * W * 0.45, -0.4); if (W > 10) bar(0.7, 0.7, 9, s * W * 0.3, s * W * 0.3, -4.6); }
+    if (W < 10) for (const s of [-1, 1]) bar(0.4, 5, 0.4, s * W * 0.3, -W * 0.45 - 2.4, -0.4);
+  }
+  fuse(g, true, [face]);
   g.position.copy(q.at); g.rotation.y = q.yaw;
   return { g, m };
 }
@@ -374,7 +404,9 @@ export class City {
   private dummy = new THREE.Object3D();
   private lamps: THREE.MeshBasicMaterial;
 
-  constructor(level: HubLevel) {
+  /** How close his furniture may come to the lens. */
+  private near = { value: 0 };
+  constructor(private level: HubLevel) {
     const h = heavens(); this.sky = h.sky; this.wheel = h.wheel;
     const root = this.root, rand = rnd(4242), art = new Map<string, THREE.Texture>();
     root.add(trim(level));
@@ -382,7 +414,7 @@ export class City {
     const c = level.arena.pos;
 
     // ── Towers all round, close in only where nobody flies ──
-    const wall = surface(), towers: THREE.BufferGeometry[] = [], skins: Skin[] = [];
+    const wall = surface(0, 1), towers: THREE.BufferGeometry[] = [], skins: Skin[] = [];
     const tower = (x: number, z: number, top: number, w: number, d: number, skin: Skin, y0 = -80) => { const g = new THREE.BoxGeometry(w, top - y0, d).toNonIndexed(); g.deleteAttribute('uv'); g.translate(x, (top + y0) / 2, z); towers.push(g); skins.push(skin); };
     // Under each roof the building it belongs to, stopping short of anywhere you can glide.
     const drum = (x: number, z: number, r: number, top: number, sides = 14) => { const g = new THREE.CylinderGeometry(r, r, top + 80, sides).toNonIndexed(); g.deleteAttribute('uv'); g.computeVertexNormals(); g.translate(x, (top - 80) / 2, z); towers.push(g); skins.push('deco'); };
@@ -405,15 +437,24 @@ export class City {
       if (!near && z < -60 && Math.abs(x) < 46) continue;
       tower(x, z, t, w, d, rand() > 0.45 ? 'deco' : 'steel'); if (!near && rand() > 0.5) tower(x, z, t + 7, w * 0.6, d * 0.6, 'deco', t - 1);
     }
+    // A low run of rooftops beyond his windows, under the big sign, and a station for the line to disappear into.
+    for (let i = 0; i < 17; i++) tower(-112 + i * 14 + rand() * 4, -188 - rand() * 8, -6 + rand() * 13, 10 + rand() * 5, 9, i % 3 ? 'deco' : 'steel');
+    tower(54, -80, 26, 22, 20, 'deco'); tower(-112, -78, 24, 20, 18, 'deco');
     const all = mergeGeometries(towers)!; dress(all, towers.map((g, i) => ({ g, skin: skins[i] })));
     root.add(new THREE.Mesh(all, wall));
 
     // ── Rooftop clutter: water towers and masts with a red light on top ──
     const junk: THREE.BufferGeometry[] = [], red: THREE.BufferGeometry[] = [], roofs = towers.map((g) => g.boundingBox!).filter((b) => b.max.y > 8 && b.max.x - b.min.x > 10);
+    const put = (g: THREE.BufferGeometry, x: number, y: number, z: number) => { junk.push(g.translate(x, y, z)); };
     roofs.forEach((b, i) => {
-      const x = (b.min.x + b.max.x) / 2, z = (b.min.z + b.max.z) / 2, y = b.max.y;
-      if (i % 3 === 0) { junk.push(new THREE.CylinderGeometry(2.4, 2.6, 4.4, 10).translate(x + 3, y + 5.4, z), new THREE.ConeGeometry(2.9, 1.8, 10).translate(x + 3, y + 8.5, z)); for (const [u, v] of [[-1.5, -1.5], [1.5, -1.5], [1.5, 1.5], [-1.5, 1.5]]) junk.push(new THREE.BoxGeometry(0.3, 3.4, 0.3).translate(x + 3 + u, y + 1.7, z + v)); }
-      else { junk.push(new THREE.CylinderGeometry(0.12, 0.4, 13, 5).translate(x, y + 6.5, z)); red.push(new THREE.OctahedronGeometry(0.75).translate(x, y + 13.4, z)); }
+      const x = (b.min.x + b.max.x) / 2, z = (b.min.z + b.max.z) / 2, y = b.max.y, w = Math.min(b.max.x - b.min.x, b.max.z - b.min.z), north = z < -20;
+      // Each side of town has its own skyline.
+      if (north && x < 0 && i % 4) { put(new THREE.SphereGeometry(w * 0.4, 9, 5, 0, Math.PI * 2, 0, Math.PI / 2), x, y, z); put(new THREE.CylinderGeometry(0.15, 0.4, 7, 5), x, y + w * 0.4 + 3, z); }
+      else if (north && i % 4 === 1) { put(new THREE.BoxGeometry(1, 16, 1), x, y + 8, z); const r = i * 1.3; for (const [l, o] of [[22, 6], [6, -8]]) put(new THREE.BoxGeometry(l, 0.9, 0.9).translate(o, 0, 0).rotateY(r), x, y + 15, z); put(new THREE.BoxGeometry(2.4, 1.8, 2.4).translate(-10, 0, 0).rotateY(r), x, y + 14, z); put(new THREE.CylinderGeometry(0.06, 0.06, 9, 3).translate(14, 0, 0).rotateY(r), x, y + 10.5, z); red.push(new THREE.OctahedronGeometry(0.75).translate(x, y + 17, z)); }
+      else if (north && i % 4 === 2) for (const s of [-1, 1]) { put(new THREE.CylinderGeometry(w * 0.2, w * 0.2, 6, 10), x + s * w * 0.23, y + 3, z); put(new THREE.SphereGeometry(w * 0.2, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2), x + s * w * 0.23, y + 6, z); }
+      else if (!north && x < 0 && i % 3) { put(new THREE.CylinderGeometry(w * 0.42, w * 0.42, 1.2, 14), x, y + 0.6, z); put(new THREE.CylinderGeometry(w * 0.34, w * 0.34, 1.2, 14), x, y + 1.8, z); put(new THREE.ConeGeometry(w * 0.16, 9, 8), x, y + 6.6, z); }
+      else if (x > 0 ? i % 4 : !(i % 3)) { put(new THREE.CylinderGeometry(2.4, 2.6, 4.4, 10), x + 1, y + 5.4, z); put(new THREE.ConeGeometry(2.9, 1.8, 10), x + 1, y + 8.5, z); for (const [u, v] of [[-1.5, -1.5], [1.5, -1.5], [1.5, 1.5], [-1.5, 1.5]]) put(new THREE.BoxGeometry(0.3, 3.4, 0.3), x + 1 + u, y + 1.7, z + v); }
+      else { put(new THREE.CylinderGeometry(0.12, 0.4, 13, 5), x, y + 6.5, z); red.push(new THREE.OctahedronGeometry(0.75).translate(x, y + 13.4, z)); }
     });
     root.add(new THREE.Mesh(mergeGeometries(junk)!, cel(0x5a3550)));
     root.add(new THREE.Mesh(mergeGeometries(red)!, new THREE.MeshBasicMaterial({ color: 0xff3048 })));
@@ -427,29 +468,43 @@ export class City {
       p.position.z = 0.32; g.add(p);
       const add = (a: number, b: number, d: number, X: number, Y: number, Z = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(a, b, d), post); o.position.set(X, Y, Z); g.add(o); };
       add(w + 0.8, w * 0.625 + 0.8, 0.5, 0, 0); for (const s of [-0.3, 0.3]) add(0.5, 90, 0.5, s * w, -w * 0.3 - 45, -0.4);
-      for (const s of [-0.3, 0, 0.3]) { const l = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.24, 0.5), this.lamps); l.position.set(s * w, w * 0.31 + 0.9, 1.2); g.add(l); }
+      for (const s of [-0.3, 0, 0.3]) { const l = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.24, 0.5), this.lamps); l.position.set(s * w, w * 0.31 + 0.9, 1.2); g.add(l); add(0.14, 0.14, 1.4, s * w, w * 0.31 + 0.95, 0.6); }
       g.position.set(x, y, z); g.rotation.y = yaw; root.add(g);
     }
 
     // ── His face, underfoot ──
+    this.town(art);
     const flat = (map: THREE.Texture, r: number, x: number, y: number, z: number, o = 1) => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 48).rotateX(-Math.PI / 2).rotateY(Math.PI), cel(0xffffff, { map, transparent: true, opacity: o, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false })); m.position.set(x, y + 0.012, z); m.rotation.y = Math.PI; m.receiveShadow = true; root.add(m); };
-    flat(emblem('#c98a34', '#2c1c50'), 6.2, 5, 0, 22, 0.8); flat(emblem('#d89a3a', '#0d4a34'), 5, c.x, c.y, c.z, 0.85);
+    flat(emblem('#c98a34', '#2c1c50'), 6.2, 5, 0, 22, 0.8); flat(emblem('#d89a3a', '#0d4a34'), 5, c.x, c.y, c.z, 0.5);
 
     this.penthouse(c);
 
     // ── Street lamps leaning in over the edge of the street ──
     const poles: THREE.BufferGeometry[] = [], bulbs: THREE.BufferGeometry[] = [];
-    for (const a of [0.42, 1.02, 2.2, 4.75, 5.75]) { const x = Math.sin(a) * 26.3, z = 14 + Math.cos(a) * 26.3; poles.push(new THREE.CylinderGeometry(0.14, 0.24, 9, 6).translate(x, 2.5, z), new THREE.BoxGeometry(0.16, 0.16, 2).rotateY(a).translate(x - Math.sin(a) * 0.9, 7, z - Math.cos(a) * 0.9)); bulbs.push(new THREE.CylinderGeometry(0.2, 0.55, 0.5, 8).translate(x - Math.sin(a) * 1.8, 6.75, z - Math.cos(a) * 1.8)); }
+    for (const a of [0.585, 1.02, 2.2, 4.75]) { const x = Math.sin(a) * 26.3, z = 14 + Math.cos(a) * 26.3; poles.push(new THREE.CylinderGeometry(0.14, 0.24, 9, 6).translate(x, 2.5, z), new THREE.BoxGeometry(0.16, 0.16, 2).rotateY(a).translate(x - Math.sin(a) * 0.9, 7, z - Math.cos(a) * 0.9)); bulbs.push(new THREE.CylinderGeometry(0.2, 0.55, 0.5, 8).translate(x - Math.sin(a) * 1.8, 6.75, z - Math.cos(a) * 1.8)); }
     const lampPosts = new THREE.Mesh(mergeGeometries(poles)!, cel(0x3a2a5a)); lampPosts.castShadow = true; root.add(lampPosts, new THREE.Mesh(mergeGeometries(bulbs)!, this.lamps));
 
     // ── The elevated line, passing behind the gate ──
-    root.add(new THREE.Mesh(mergeGeometries([new THREE.BoxGeometry(460, 1.4, 5), ...Array.from({ length: 16 }, (_, i) => new THREE.BoxGeometry(1.6, 60, 1.6).translate(-225 + i * 30, -30, 0))])!.translate(0, -17, -66), cel(0x2c2058)));
-    const car = cel(0xb8b0c8), stripe = cel(N.suit), pane = new THREE.MeshBasicMaterial({ color: 0xffc878 });
-    for (let i = 0; i < 6; i++) { const add = (g: THREE.BufferGeometry, m: THREE.Material) => { g.translate(i * 13.4, 0, 0); this.train.add(new THREE.Mesh(g, m)); }; add(new THREE.BoxGeometry(12.6, 3.6, 3.4), car); add(new THREE.BoxGeometry(12.7, 0.6, 3.5).translate(0, -0.9, 0), stripe); add(new THREE.BoxGeometry(11.4, 1.1, 3.52).translate(0, 0.5, 0), pane); }
-    fuse(this.train, true); this.train.position.set(0, -14.4, -66); root.add(this.train);
+    const line = new THREE.Group(), iron = cel(0x34286a), beam = (w: number, h: number, d: number, x: number, y: number, z = 0, r = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), iron); o.position.set(x, y, z); o.rotation.z = r; line.add(o); };
+    beam(160, 0.8, 5, -30, 0); for (const s of [-1, 1]) { beam(160, 2, 0.5, -30, -1, s * 2.4); beam(160, 0.3, 0.3, -30, 1.1, s * 2.4); }
+    for (let x = -100; x < 48; x += 18) { for (const s of [-1, 1]) beam(1, 90, 1, x, -46, s * 2); for (let y = 0; y < 3; y++) for (const s of [-1, 1]) beam(0.45, 21, 0.45, x + 9, -8 - y * 11, 2, s * 1.03); beam(1.2, 1, 6, x, -6); }
+    fuse(line, true); line.position.set(0, 3, LINE); root.add(line);
+    // It only exists between the two buildings it runs through.
+    const cut = <T extends THREE.Material>(m: T) => { m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vAt;').replace('#include <project_vertex>', '#include <project_vertex>\nvAt = (modelMatrix * vec4(transformed, 1.)).x;'); s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying float vAt;\nvoid main() {\nif (vAt < -106. || vAt > 47.) discard;'); }; m.customProgramCacheKey = () => 'cut'; return m; };
+    const car = cut(cel(0xc8bcd0)), stripe = cut(cel(0xa01c3c)), pane = cut(new THREE.MeshBasicMaterial({ color: 0xffc878 })), lamp = cut(new THREE.MeshBasicMaterial({ color: 0xfff4d0 })), roof = cut(cel(0x4a3a78));
+    for (let i = 0; i < 5; i++) {
+      const add = (g: THREE.BufferGeometry, m: THREE.Material) => { g.translate(i * 13.4 - 33, 0, 0); this.train.add(new THREE.Mesh(g, m)); };
+      add(new THREE.BoxGeometry(12.6, 3.4, 3.4), car); add(new THREE.BoxGeometry(12.7, 0.6, 3.5).translate(0, -0.9, 0), stripe); add(new THREE.BoxGeometry(12, 0.5, 2.6).translate(0, 1.9, 0), roof);
+      for (let k = 0; k < 6; k++) if ((k + i * 2) % 7) add(new THREE.BoxGeometry(1.4, 1.1, 3.54).translate(k * 1.95 - 4.9, 0.5, 0), pane);
+      if (i === 0 || i === 4) for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.3, 0.6, 0.6).translate((i ? 1 : -1) * 6.4, -0.6, s), lamp);
+    }
+    fuse(this.train, true); this.train.position.set(0, 5.3, LINE); root.add(this.train);
 
     // ── Traffic overhead ──
-    this.ships = new THREE.InstancedMesh(mergeGeometries([new THREE.ConeGeometry(0.8, 4, 5).rotateX(Math.PI / 2), new THREE.BoxGeometry(3.6, 0.2, 1.2).translate(0, 0, -1)].map((g) => { const q = g.toNonIndexed(); return q; }))!, cel(0xc8b8d8, { emissive: 0x402040 }), 14);
+    const hue = (g: THREE.BufferGeometry, c: number) => { const q = g.index ? g.toNonIndexed() : g, n = q.getAttribute('position').count, k = lin(c), a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([k.r, k.g, k.b], i * 3); q.setAttribute('color', new THREE.BufferAttribute(a, 3)); return q; };
+    // Long bonnet, bubble cab, fins: somebody's idea of a truck.
+    const truck = [hue(new THREE.BoxGeometry(2.6, 1, 6), 0xb05a6a), hue(new THREE.BoxGeometry(2.2, 0.8, 2.4).translate(0, 0.2, 3.6), 0x8a4458), hue(new THREE.SphereGeometry(1.15, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 0.5, 0.9), 0x7af0e0), hue(new THREE.BoxGeometry(5, 0.18, 1.6).translate(0, 0, -1.6), 0xe8d0b0), hue(new THREE.BoxGeometry(0.2, 1.6, 1.3).translate(-1.2, 1, -2.6), 0xe8d0b0), hue(new THREE.BoxGeometry(0.2, 1.6, 1.3).translate(1.2, 1, -2.6), 0xe8d0b0), hue(new THREE.CylinderGeometry(0.75, 0.4, 0.7, 8).rotateX(Math.PI / 2).translate(0, 0, -3.3), 0xff5a30)];
+    this.ships = new THREE.InstancedMesh(mergeGeometries(truck)!, cel(0xffffff, { vertexColors: true, emissive: 0x302040 }), 14);
     this.ships.frustumCulled = false; root.add(this.ships);
 
     // ── Vent fans turning on the walls, and steam off the roofs ──
@@ -459,6 +514,44 @@ export class City {
   }
 
   /** Glass, gold and velvet round the biggest table in town. All of it beyond the fence. */
+  /** Shop fronts on the old side of the street, and what goes on between them. */
+  private town(art: Map<string, THREE.Texture>) {
+    const wood = cel(0x6a3a24), pale = cel(0xc88a4c), teal = cel(0x1f6a70), dark = cel(0x2a1430), brass = cel(N.brass, { emissive: N.gold, emissiveIntensity: 0.25 }), pipe = cel(0x8a4a34), warm = new THREE.MeshBasicMaterial({ color: 0xffb050 });
+    const panes = [0, 1, 2].map((i) => new THREE.MeshBasicMaterial({ map: shopWindow(i) })), faces = [0, 1, 2, 3].map((i) => new THREE.MeshBasicMaterial({ map: bandit(i) }));
+    const site = (a: number) => { const g = new THREE.Group(); g.position.copy(front(a)); g.rotation.y = a + Math.PI; this.root.add(g); return g; };
+    const box = (g: THREE.Object3D, w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number, r = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.x = r; o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+    const pic = (g: THREE.Object3D, w: number, h: number, m: THREE.Material, x: number, y: number, z: number) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); o.position.set(x, y, z); g.add(o); };
+    TOWN.forEach(([a, w, h, kind], n) => {
+      const g = site(a);
+      // False front: stepped, a storey taller than the truth.
+      box(g, w + 0.5, 0.5, 0.7, brass, 0, h - 0.1, 0.1); box(g, w * 0.74, 1.9, 0.5, n % 2 ? teal : wood, 0, h + 1, -0.2); box(g, w * 0.78, 0.3, 0.7, pale, 0, h + 2, -0.15); box(g, w * 0.4, 1.3, 0.5, n % 2 ? teal : wood, 0, h + 2.7, -0.2); box(g, w * 0.44, 0.3, 0.7, pale, 0, h + 3.4, -0.15);
+      for (const s of [-1, 1]) { box(g, 0.45, h, 0.4, pale, s * (w / 2 - 0.1), h / 2, 0.1); box(g, 0.18, 0.18, 1.9, wood, s * (w / 2 - 0.5), 3.3, 0.8, 0.62); }
+      box(g, w + 0.6, 0.22, 2.3, n % 2 ? pale : teal, 0, 4.05, 1, 0.16); for (let i = 0; i < 6; i++) box(g, w / 12, 0.24, 2.32, dark, (i - 2.5) * (w / 6), 4.06, 1, 0.16);
+      if (kind === 'slots') {
+        // One-armed bandits in a row, open all night.
+        for (let i = 0; i < 4; i++) { const x = (i - 1.5) * 1.72; box(g, 1.5, 2.6, 1.3, i % 2 ? dark : wood, x, 1.3, 0.55); pic(g, 1.3, 2.45, faces[i], x, 1.32, 1.21); box(g, 0.12, 1, 0.12, brass, x + 0.84, 1.8, 0.9); const k = new THREE.Mesh(new THREE.SphereGeometry(0.17, 7, 5), cel(0xe02848)); k.position.set(x + 0.84, 2.35, 0.9); g.add(k); }
+      } else {
+        // Light through the doorway, two half doors that never quite shut.
+        const x = kind === 'saloon' ? 0 : -w * 0.2; pic(g, 2.1, 3, warm, x, 1.5, 0.03); box(g, 0.25, 3.2, 0.3, pale, x - 1.15, 1.6, 0.05); box(g, 0.25, 3.2, 0.3, pale, x + 1.15, 1.6, 0.05); box(g, 2.6, 0.25, 0.3, pale, x, 3.2, 0.05);
+        for (const s of [-1, 1]) { const d = new THREE.Group(); d.position.set(x + s * 1.02, 1.5, 0.12); d.rotation.y = s * -0.35; g.add(d); box(d, 0.95, 1.6, 0.09, wood, -s * 0.48, 0, 0); for (let i = 0; i < 4; i++) box(d, 0.7, 0.12, 0.14, pale, -s * 0.48, -0.5 + i * 0.34, 0); }
+        const at = kind === 'saloon' ? [-3.1, 3.1] : [w * 0.2]; at.forEach((q, i) => pic(g, 2.6, 1.95, panes[(n + i) % 3], q, 2, 0.06));
+      }
+      for (const q of w > 9 ? [-3, 0, 3] : [-1.9, 1.9]) pic(g, 1.7, 1.3, panes[(n + Math.round(q) + 5) % 3], q, 5.7, 0.06);
+      fuse(g, true);
+      const q = { art: ({ saloon: 'martini', slots: 'slots', boots: 'boot', cards: 'cards' } as const)[kind], at: V(0, h + 2.6, 0.35).applyAxisAngle(V(0, 1, 0), a + Math.PI).add(front(a)), yaw: a + Math.PI, w: 4.6, tint: N.gold, sick: kind === 'boots' }, b = board(q, art); this.root.add(b.g); this.signs.push({ q, m: b.m });
+    });
+    // The alley: pipes, a bin nobody empties, a tube on its way out, and a fan blowing kitchen air.
+    const g = site(ALLEY), cyl = (r: number, h: number, x: number, y: number, z: number, m: THREE.Material = pipe) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 7), m); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
+    for (const [x, z, k] of [[-1.7, -1.2, 0.16], [-1.7, -1.7, 0.1], [1.7, -2.6, 0.2]]) { cyl(k, 7, x, 3.5, z); for (const y of [1.4, 4.2]) cyl(k * 1.4, 0.3, x, y, z, dark); }
+    cyl(0.12, 3.4, 0, 4.6, -4.35).rotation.z = Math.PI / 2; cyl(0.12, 3.4, 0, 5, -4.35).rotation.z = Math.PI / 2;
+    box(g, 1.7, 1.1, 1, teal, 0.9, 0.55, -3.8); box(g, 1.8, 0.12, 1.1, dark, 0.9, 1.2, -3.85, -0.25); for (const [x, z] of [[-0.6, -4], [-1, -3.5]]) { const o = new THREE.Mesh(new THREE.IcosahedronGeometry(0.45, 0), dark); o.position.set(x, 0.35, z); g.add(o); }
+    fuse(g, true);
+    const f = new THREE.Group(); f.position.set(0.1, 3.1, -4.4); f.add(new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.14, 6, 16), brass)); const blades = new THREE.Group(); for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.85, 0.06), pale); b.position.set(Math.sin(i * 1.571) * 0.45, Math.cos(i * 1.571) * 0.45, 0); b.rotation.set(0, 0.4, -i * 1.571); blades.add(b); } f.add(blades); g.add(f); this.fans.push(blades);
+    this.tubeLight = new THREE.MeshBasicMaterial({ color: 0xff3a70 }); pic(g, 0.14, 2.6, this.tubeLight, -1.45, 3, -0.4); const tube = g.children[g.children.length - 1]; tube.rotation.y = Math.PI / 2;
+    (tube as THREE.Mesh).material = this.tubeLight; this.tubeLight.side = THREE.DoubleSide;
+  }
+
+  private tubeLight = new THREE.MeshBasicMaterial();
   private penthouse(c: THREE.Vector3) {
     const g = new THREE.Group(); g.position.copy(c); this.root.add(g);
     const gold = cel(N.brass, { emissive: N.gold, emissiveIntensity: 0.22 }), velvet = cel(0x7c1230), dark = cel(0x34122e), wood = cel(0x5c2c1c), green = cel(0x3f9a5c), ivory = cel(N.ivory);
@@ -495,13 +588,19 @@ export class City {
     T.add(cash, bands);
     for (const [x, z, col, s] of [[-3.9, 3.4, 0xc8641c, 1.2], [-4.7, 2.6, 0x2a8a5c, 1.45], [4.1, 3.1, 0xc8641c, 1.35], [4.9, 2.3, 0x7a1c3c, 1.1]]) { const b = new THREE.Group(); b.position.set(x, 0.9, z); b.scale.setScalar(s); T.add(b); const m = cel(col, { emissive: col, emissiveIntensity: 0.35 }); add(new THREE.CylinderGeometry(0.42, 0.42, 1.3, 8), m, 0, 0.65, 0, b); add(new THREE.CylinderGeometry(0.15, 0.4, 0.5, 8), m, 0, 1.52, 0, b); add(new THREE.CylinderGeometry(0.14, 0.14, 0.6, 6), m, 0, 2, 0, b); add(new THREE.CylinderGeometry(0.44, 0.44, 0.5, 8), ivory, 0, 0.7, 0, b); add(new THREE.CylinderGeometry(0.17, 0.17, 0.2, 6), gold, 0, 2.35, 0, b); }
     for (const s of [-1, 1]) { add(new THREE.CylinderGeometry(0.9, 0.7, 0.35, 10), gold, s * 2.9, 1.1, 5, T); add(new THREE.ConeGeometry(0.6, 0.45, 7), cel(0x7a7484), s * 2.9, 1.4, 5, T); for (let i = 0; i < 3; i++) { const b = add(new THREE.CylinderGeometry(0.1, 0.1, 0.8, 6), wood, s * 2.9 + Math.sin(i * 2) * 0.5, 1.55, 5 + Math.cos(i * 2) * 0.5, T); b.rotation.set(Math.cos(i * 2) * 0.9, 0, -Math.sin(i * 2) * 0.9); } }
-    // Chandeliers, hung from the sky as far as anyone can tell.
-    for (const [x, z] of [[-30, -36], [30, -36]]) { const L = new THREE.Group(); L.position.set(x, 26, z); g.add(L); add(new THREE.CylinderGeometry(0.12, 0.12, 26, 5), gold, 0, 14, 0, L); for (const [r, y] of [[4.4, 0], [2.8, 1.8], [1.4, 3.3]]) { add(new THREE.TorusGeometry(r, 0.18, 6, 20).rotateX(Math.PI / 2), gold, 0, y, 0, L); for (let i = 0; i < r * 4; i++) { const a = (i / Math.round(r * 4)) * Math.PI * 2; add(new THREE.OctahedronGeometry(0.42), this.lamps, Math.sin(a) * r, y - 0.55, Math.cos(a) * r, L).castShadow = false; } } }
+    // A canopy over the windows, a heavy pylon at each end, and somewhere to hang the chandeliers.
+    const arc = (r0: number, r1: number, y: number, h: number, m: THREE.Material) => { const s = new THREE.Shape(); s.absarc(0, 0, r1, Math.PI / 2 - 1.37, Math.PI / 2 + 1.37, false); s.absarc(0, 0, r0, Math.PI / 2 + 1.37, Math.PI / 2 - 1.37, true); add(new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 26 }).rotateX(-Math.PI / 2), m, 0, y).castShadow = false; };
+    arc(46, R + 2.4, 24, 1.6, dark); arc(45.2, 46.4, 23.4, 2.8, gold); arc(53.5, 54.1, 23.7, 0.5, gold); arc(R - 1, R + 3, 25.4, 2.4, velvet);
+    for (const s of [-1, 1]) for (const [w, h, y, m] of [[7, 50, -1, dark], [5, 56, 3, gold], [9, 2.4, 26, gold], [9, 2.4, -14, gold], [3.4, 60, 5, velvet]] as const) { const a = Math.PI + s * 1.39, o = add(new THREE.BoxGeometry(w, h, w), m, Math.sin(a) * R, y, Math.cos(a) * R); o.rotation.y = a; o.castShadow = false; }
+    for (const a of [-0.62, 0.62]) { const L = new THREE.Group(); L.position.set(Math.sin(Math.PI + a) * 49, 17.5, Math.cos(Math.PI + a) * 49); g.add(L); add(new THREE.CylinderGeometry(0.14, 0.14, 6.6, 5), gold, 0, 3.3, 0, L); for (const [r, y] of [[4.4, 0], [2.8, 1.8], [1.4, 3.3]]) { add(new THREE.TorusGeometry(r, 0.18, 6, 20).rotateX(Math.PI / 2), gold, 0, y, 0, L); for (let i = 0; i < r * 4; i++) { const q = (i / Math.round(r * 4)) * Math.PI * 2; add(new THREE.OctahedronGeometry(0.42), this.lamps, Math.sin(q) * r, y - 0.55, Math.cos(q) * r, L).castShadow = false; } } }
     fuse(g, true);
+    // While he's off fighting, whatever of his gets between the lens and the table is let through.
+    thin(g, this.near);
   }
 
   update(t: number, cam: THREE.Vector3) {
     clock.value = t;
+    this.near.value = this.level.boss.focus.distanceTo(tmp.copy(this.level.arena.pos).add(THRONE)) > 4 ? 17 : 0;
     this.sky.position.copy(cam);
     // The colony turns. Slowly: once in half an hour.
     this.wheel.rotation.x = t * 0.0035;
@@ -511,7 +610,8 @@ export class City {
       const n = Math.sin(Math.floor(t * 17 + i * 5) * 78.233) * 43758.5453, r = n - Math.floor(n);
       m.uniforms.k.value = q.sick ? ((t * 0.31 + i) % 1 < 0.22 && r < 0.55 ? 0.25 : 1) : 0.94 + 0.06 * Math.sin(t * 40 + i);
     });
-    this.train.position.x = ((t * 26) % 560) - 280 - 34;
+    this.tubeLight.color.setHex(Math.sin(Math.floor(t * 14) * 78.2) > 0.55 ? 0x501830 : 0xff4a80);
+    this.train.position.x = ((t * 21) % 330) - 170;
     for (let i = 0; i < 14; i++) { const lane = i % 4, dir = lane % 2 ? 1 : -1, s = ((t * (13 + lane * 4) + i * 61) % 420) - 210; if (lane < 2) { D.position.set(s * dir, 47 + i * 1.6, -40 - lane * 70 + i * 3); D.rotation.set(0, (dir * Math.PI) / 2, 0); } else { D.position.set((lane === 2 ? -88 : 96) + i, 50 + i * 1.4, s * dir); D.rotation.set(0, dir > 0 ? 0 : Math.PI, 0); } D.scale.setScalar(1.3); D.updateMatrix(); this.ships.setMatrixAt(i, D.matrix); }
     this.ships.instanceMatrix.needsUpdate = true;
     this.fans.forEach((f) => { f.rotation.z = t * 2.4; });
@@ -519,4 +619,5 @@ export class City {
     this.smoke.instanceMatrix.needsUpdate = true;
   }
 }
+const tmp = new THREE.Vector3();
 export { CREST };

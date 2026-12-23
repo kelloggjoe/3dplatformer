@@ -21,6 +21,8 @@ export const THRONE = V(0, 3.6, -27);
 const SIT = 2.3;
 /** Seconds between a blow picking its spot and starting to fall; and how long the sweep winds up. */
 const LOCK = 0.42, LINE = 1.35;
+/** How long he teeters before the last drop. */
+const FALL = 1.7;
 
 type State = 'rest' | 'enter' | 'circle' | 'brace' | 'gust' | 'line' | 'sweep' | 'aim' | 'dive' | 'lift' | 'stuck' | 'daze' | 'down';
 type Attack = 'gust' | 'sweep' | 'fake' | 'dive';
@@ -65,7 +67,7 @@ export class Vulture implements Boss {
   constructor(k: HubKit, private c: Vector3) {
     this.start = c.clone().add(V(0, 0, 5));
     k.paint('felt');
-    k.pillar(c.x, c.y, c.z, CORE, 4, 32);
+    k.pillar(c.x, c.y, c.z, CORE, 4, 48);
     k.paint('chip');
     for (let i = 0; i < 6; i++) {
       const g = sector(CORE + 0.02, FLOOR, (i - 0.5) * (Math.PI / 3), (i + 0.5) * (Math.PI / 3), -2.4, 0), q = { body: null as unknown as Body, fall: 0, loose: false };
@@ -122,6 +124,7 @@ export class Vulture implements Boss {
     this.idle();
   }
   reset(a: Adventure) {
+    a.stage = null;
     this.whole();
     for (const v of this.vents) v.on = false;
     this.ring.on = this.wind.on = this.lane.on = false;
@@ -219,9 +222,11 @@ export class Vulture implements Boss {
         const r = Math.hypot(this.mark.x - c.x, this.mark.z - c.z), max = r > 27 ? 60 : ph ? FLOOR - 3 : FLOOR - 2;
         if (r > max) { this.mark.x = c.x + ((this.mark.x - c.x) * max) / r; this.mark.z = c.z + ((this.mark.z - c.z) * max) / r; }
         this.mark.y = r > 27 && this.mark.x < c.x ? c.y + 2 : c.y;
-        me.lerp(tmp.set(this.mark.x, c.y + 14, this.mark.z - 3), 0.05);
+        // Off to the side he came from, low enough to look you in the eye while he lines it up.
+        const dx = me.x - this.mark.x, dz = me.z - this.mark.z, d = Math.hypot(dx, dz) || 1;
+        me.lerp(tmp.set(this.mark.x + (dx / d) * 9, c.y + 8.5, this.mark.z + (dz / d) * 9), 0.05);
         face(p.pos.x, p.pos.z, 5); tip(this.t < T - lock ? 0.35 : -0.5, 0.1);
-        this.ring.on = true; this.ring.pos.copy(this.mark); this.ring.prev.copy(this.mark); this.ring.a = Math.min(1, this.t / T);
+        this.ring.on = true; this.ring.pos.copy(this.mark); this.ring.prev.copy(this.mark); this.ring.a = Math.min(1, this.t / T); this.ring.b = this.t >= T - lock ? 1 : 0;
         if (this.t >= T - lock && this.t - TICK < T - lock) a.say('screech', me);
         if (this.t > T) this.go('dive');
         break;
@@ -259,7 +264,7 @@ export class Vulture implements Boss {
         break;
       case 'daze':
         tip(0.1);
-        me.y += (c.y + 16 - me.y) * 0.02; me.z += (c.z - 24 - me.z) * 0.02; me.x += (c.x - me.x) * 0.02;
+        me.y += (c.y + 6.5 - me.y) * 0.03; me.z += (c.z - 20 - me.z) * 0.03; me.x += (c.x - me.x) * 0.02;
         face(c.x, c.z);
         // The floor gives warning before it goes.
         if (this.t > 0.5) for (const [i, q] of this.floor.entries()) if (!q.body.off && (ph > 1 || i % 2 === 1)) {
@@ -270,9 +275,11 @@ export class Vulture implements Boss {
         if (this.t > 3.8) { this.step = 0; this.next(a, true); }
         break;
       case 'down':
-        me.y -= Math.max(0, this.t - 0.5) * 22 * TICK; this.yaw += 5 * TICK; tip(0.8);
+        // Reels back off the edge of his own table, hangs there a moment, and goes.
+        a.stage = { yaw: Math.PI, pitch: 0.16, dist: 11 };
+        if (this.t < FALL) { me.lerp(tmp.set(c.x, c.y + 5.5, c.z - 15), 0.045); face(c.x, c.z, 9); } else { me.y -= (this.t - FALL) * 26 * TICK; this.yaw += 4 * TICK; }
         if (this.t > 0.6 && Math.floor(this.t * 5) !== Math.floor((this.t - TICK) * 5)) a.say('poof', me);
-        if (this.t > 2.6 && a.mode === 'fight') { this.gone = true; this.him.on = false; this.whole(); a.win(); }
+        if (this.t > FALL + 1.7 && a.mode === 'fight') { a.stage = null; this.gone = true; this.him.on = false; this.whole(); a.win(); }
         break;
     }
     // A way back for anyone left out on a rock once the vent has shut.
@@ -316,7 +323,7 @@ export class Vulture implements Boss {
     b.pos.copy(this.focus);
     b.yaw = this.yaw;
     if (Math.abs(b.yaw - b.prevYaw) > Math.PI) b.prevYaw = b.yaw;
-    b.pose = this.st === 'rest' || (this.st === 'enter' && this.t < SIT) ? 'sit' : this.st;
+    b.pose = this.st === 'rest' || (this.st === 'enter' && this.t < SIT) ? 'sit' : this.st === 'down' && this.t < FALL ? 'reel' : this.st;
     // a: nose down, b: how hard it's flapping, c: 1 stuck, 2 beaten.
     b.a = this.pitch;
     b.b = this.st === 'gust' ? 3 : this.st === 'brace' || this.st === 'enter' || this.st === 'lift' || this.st === 'daze' ? 1.6 : this.st === 'dive' ? 0 : this.st === 'sweep' ? 0.35 : this.st === 'circle' || this.st === 'rest' ? 0.35 : 1;

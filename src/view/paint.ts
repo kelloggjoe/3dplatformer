@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 export const N = {
   ink: 0x140c2c, night: 0x0b0a26, haze: 0x261450, glow: 0x74286e,
   gold: 0xffc04a, brass: 0xd8942e, cream: 0xffe9c4, crimson: 0xff2f5a, turq: 0x24e6d2, blue: 0x3a7bff, violet: 0x9a5cff,
-  felt: 0x1c8560, leather: 0x7c2036, tobacco: 0x8a5230, ivory: 0xfff3da, suit: 0x6d1533, feather: 0x1c1826, skin: 0xe8808a,
+  felt: 0x1c8560, leather: 0x7c2036, tobacco: 0x8a5230, ivory: 0xfff3da, suit: 0x6d1533, feather: 0x1c1826, skin: 0xe06a78,
 };
 export const css = (c: number, a = 1) => `rgba(${c >> 16},${(c >> 8) & 255},${c & 255},${a})`;
 
@@ -36,9 +36,11 @@ export function crest(x: CanvasRenderingContext2D, o: { line: string; hat: strin
   // Beak.
   x.beginPath(); x.moveTo(55, 42); x.bezierCurveTo(76, 38, 96, 48, 90, 78); x.bezierCurveTo(84, 66, 74, 63, 58, 64); x.closePath(); fill(o.beak);
   path(x, [[57, 57], [76, 57]]); x.stroke();
-  // One tired eye.
-  x.beginPath(); x.ellipse(47, 48, 7, 5.5, 0, 0, Math.PI); x.closePath(); fill(o.eye);
-  path(x, [[38, 47], [57, 49]]); x.lineWidth = 4; x.stroke(); x.lineWidth = 3;
+  // One tired eye, most of it lid.
+  x.beginPath(); x.ellipse(47, 49, 8, 7, 0, 0, 7); fill(o.eye);
+  x.beginPath(); x.ellipse(49, 51, 2.6, 3, 0, 0, 7); x.fillStyle = o.line; x.fill();
+  x.beginPath(); x.ellipse(47, 49, 9, 8, 0.12, Math.PI, 0); x.closePath(); fill(o.skin);
+  path(x, [[36, 42], [57, 46]]); x.lineWidth = 5; x.stroke(); x.lineWidth = 3;
   path(x, [[31, 60], [37, 66]]); x.stroke(); path(x, [[34, 54], [39, 58]]); x.stroke();
   // Hat.
   x.beginPath(); x.moveTo(25, 34); x.bezierCurveTo(24, 6, 34, 4, 44, 11); x.bezierCurveTo(54, 4, 64, 8, 63, 34); x.closePath(); fill(o.hat);
@@ -82,19 +84,22 @@ export const NEON: Record<string, Neon> = {
     bez(x, 0xb8a8ff, 3, [196, 166], f ? [206, 150, 190, 142, 204, 124] : [188, 150, 208, 140, 196, 120]);
   },
   bronco(x, f) {
-    x.save(); x.translate(128, 140); x.rotate(f ? 0.34 : -0.3); x.translate(-128, -140);
-    bez(x, 0xff8a3a, 7, [196, 96], [186, 74, 176, 84, 168, 96], [150, 122, 120, 116, 90, 118], [66, 120, 60, 142, 66, 156]);
-    bez(x, 0xff8a3a, 7, [196, 96], [214, 108, 222, 116, 220, 126], [206, 128, 196, 118, 188, 120], [178, 140, 176, 152, 168, 160], [140, 168, 110, 166, 92, 160]);
-    // Legs, tail, mane.
-    for (const p of f ? [[[166, 158], [186, 178], [176, 200]], [[156, 162], [168, 190], [152, 208]], [[92, 158], [64, 176], [36, 166]], [[80, 156], [54, 160], [30, 144]]] : [[[166, 158], [192, 160], [202, 180]], [[158, 162], [180, 176], [178, 196]], [[92, 158], [84, 186], [66, 200]], [[80, 156], [66, 182], [48, 190]]]) line(x, 0xff8a3a, 6, p as Pt[]);
-    bez(x, N.gold, 5, [66, 128], f ? [40, 110, 36, 90, 20, 92] : [44, 124, 36, 146, 22, 142]);
-    bez(x, N.gold, 5, [186, 80], [170, 70, 158, 84, 152, 100]);
+    // Up on the back legs, then down on the front ones.
+    x.save(); x.translate(120, 150); x.rotate(f ? 0.42 : -0.42); x.translate(-120, -150);
+    // Arched neck and a long face, tucked in.
+    bez(x, 0xff8a3a, 7, [150, 128], [152, 100, 164, 78, 184, 72], [194, 70, 200, 78, 204, 90], [210, 104, 214, 116, 208, 122], [200, 124, 196, 110, 186, 108], [178, 114, 178, 130, 182, 142]);
+    bez(x, 0xff8a3a, 7, [150, 128], [124, 140, 104, 118, 78, 122], [52, 126, 48, 152, 62, 166]);
+    bez(x, 0xff8a3a, 7, [182, 142], [178, 160, 160, 166, 144, 166], [120, 168, 104, 160, 88, 166]);
+    line(x, 0xff8a3a, 5, [[184, 72], [186, 58], [194, 72]]);
+    for (const p of f ? [[[176, 154], [198, 176], [196, 204]], [[164, 162], [182, 186], [176, 212]], [[84, 164], [54, 172], [30, 152]], [[64, 158], [38, 158], [18, 134]]] : [[[176, 154], [204, 150], [202, 174]], [[164, 162], [192, 168], [186, 190]], [[84, 164], [92, 190], [72, 212]], [[64, 162], [66, 188], [44, 206]]]) line(x, 0xff8a3a, 6, p as Pt[]);
+    bez(x, N.gold, 5, [58, 130], f ? [36, 116, 40, 92, 18, 88] : [34, 128, 34, 156, 12, 158]); bez(x, N.gold, 4, [62, 126], f ? [48, 108, 50, 90, 34, 78] : [42, 118, 30, 136, 14, 140]);
+    for (const [a, b] of [[176, 76], [164, 88], [156, 102], [150, 116]]) bez(x, N.gold, 4, [a, b], [a - 14, b - 8, a - 18, b + 6, a - 28, b + (f ? -10 : 8)]);
+    // The rider: leaning against it, hat arm thrown right back.
+    line(x, N.turq, 7, [[116, 126], [f ? 96 : 122, 88]]); line(x, N.turq, 6, [[f ? 97 : 122, 92], [f ? 122 : 142, 104], [150, 112]]);
+    line(x, N.turq, 6, [[f ? 96 : 122, 90], [f ? 70 : 98, 74], [f ? 62 : 84, 44]]); line(x, N.turq, 6, [[116, 126], [136, 144], [126, 170], [138, 172]]);
+    const hx = f ? 94 : 122, hy = 74; arc(x, N.cream, 5, hx, hy, 9);
+    const wx = f ? 60 : 82, wy = 36; bez(x, N.cream, 6, [wx - 20, wy - 2], [wx - 8, wy + 8, wx + 10, wy + 6, wx + 22, wy - 6]); bez(x, N.cream, 5, [wx - 9, wy], [wx - 10, wy - 18, wx + 10, wy - 20, wx + 11, wy - 2]);
     x.restore();
-    // The rider, one arm up.
-    const d = f ? 8 : -8;
-    line(x, N.turq, 6, [[130, 116], [122 + d, 82], [142 + d, 90], [164, 100]]); line(x, N.turq, 6, [[124 + d, 84], [102 + d, 58], [108 + d * 2, 34]]);
-    line(x, N.turq, 6, [[130, 116], [144, 140], [136, 158]]);
-    arc(x, N.cream, 5, 124 + d, 66, 9); bez(x, N.cream, 6, [102 + d, 56], [112 + d, 64, 136 + d, 62, 146 + d, 50]); bez(x, N.cream, 5, [114 + d, 56], [112 + d, 38, 134 + d, 36, 134 + d, 53]);
   },
   revolver(x, f) {
     line(x, N.turq, 7, [[92, 96], [220, 96], [220, 116], [150, 116], [150, 134], [92, 134]]);
@@ -214,4 +219,34 @@ export function fuse(root: THREE.Object3D, whole = false, keep: THREE.Object3D[]
       lot.forEach((m) => { m.removeFromParent(); m.geometry.dispose(); }); j.add(one);
     }
   }
+}
+
+/** Someone in there, holding cards or a grudge. */
+export const shopWindow = (kind: number) => canvas(128, 96, (x) => {
+  const g = x.createLinearGradient(0, 0, 0, 96); g.addColorStop(0, '#ffd98c'); g.addColorStop(1, '#e8762c'); x.fillStyle = g; x.fillRect(0, 0, 128, 96);
+  x.fillStyle = '#3a1430';
+  for (const [a, h, w] of [[[34, 40, 1], [92, 46, 0.9]], [[62, 34, 1.15]], [[26, 48, 0.8], [66, 40, 1], [106, 50, 0.8]]][kind]) {
+    x.beginPath(); x.ellipse(a, h + 14, 9 * w, 11 * w, 0, 0, 7); x.fill(); x.beginPath(); x.ellipse(a, h + 6, 20 * w, 4 * w, -0.08, 0, 7); x.fill(); x.fillRect(a - 9 * w, h - 9, 18 * w, 15); x.beginPath(); x.ellipse(a, 98, 24 * w, 34 * w, 0, Math.PI, 0); x.fill();
+  }
+  if (kind === 1) { x.fillStyle = '#5a1c3c'; for (let y = 2; y < 40; y += 7) x.fillRect(0, y, 128, 4); }
+  x.fillStyle = '#4a2418'; x.fillRect(61, 0, 6, 96); x.fillRect(0, 44, 128, 5); x.lineWidth = 10; x.strokeStyle = '#4a2418'; x.strokeRect(0, 0, 128, 96);
+});
+/** The face of a one-armed bandit, his bandits. */
+export const bandit = (kind: number) => canvas(64, 128, (x) => {
+  x.fillStyle = ['#c02244', '#1f7f86', '#7a3a98', '#d88a24'][kind]; x.fillRect(0, 0, 64, 128);
+  x.fillStyle = '#ffd884'; x.beginPath(); x.arc(32, 30, 26, Math.PI, 0); x.lineTo(58, 36); x.lineTo(6, 36); x.fill(); x.save(); x.translate(11, 4); x.scale(0.4, 0.36); crest(x, CREST); x.restore();
+  x.fillStyle = '#2a1434'; x.fillRect(5, 44, 54, 28); for (let i = 0; i < 3; i++) { x.fillStyle = '#fff4dc'; x.fillRect(8 + i * 17, 47, 14, 22); x.strokeStyle = '#e02848'; x.lineWidth = 3.4; x.beginPath(); x.moveTo(10 + i * 17, 52); x.lineTo(20 + i * 17, 52); x.lineTo(14 + i * 17, 65); x.stroke(); }
+  for (let i = 0; i < 5; i++) { x.fillStyle = ['#ff5a5a', '#ffd23c', '#5ae0c8'][i % 3]; x.beginPath(); x.arc(10 + i * 11, 81, 3.6, 0, 7); x.fill(); }
+  x.fillStyle = '#2a1434'; x.fillRect(12, 100, 40, 16); x.fillStyle = '#ffc93c'; for (let i = 0; i < 6; i++) { x.beginPath(); x.arc(17 + i * 6, 112 - (i % 2) * 3, 4, 0, 7); x.fill(); }
+});
+
+/** Let anything of `root`'s that comes within `near` metres of the lens dissolve instead of filling the screen. */
+export function thin(root: THREE.Object3D, near: { value: number }) {
+  const done = new Set<THREE.Material>();
+  root.traverse((o) => { const m = (o as THREE.Mesh).material; for (const q of Array.isArray(m) ? m : m ? [m] : []) {
+    if (done.has(q)) continue; done.add(q);
+    const was = q.onBeforeCompile;
+    q.onBeforeCompile = (s, r) => { was.call(q, s, r); s.uniforms.uNear = near; s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float uNear;\nvoid main() {\nif (1. / gl_FragCoord.w < uNear * (.55 + .45 * fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))))) discard;'); };
+    q.customProgramCacheKey = () => 'near';
+  } });
 }

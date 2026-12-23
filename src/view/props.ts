@@ -71,6 +71,7 @@ const laneMat = () => new THREE.ShaderMaterial({
 
 const KINDS: Record<string, (q: Prop, hub: HubLevel) => Drawn> = {
   hat(q) {
+    const seen = new THREE.Vector3();
     const root = new THREE.Group(), spin = new THREE.Group(), gold = mat(0xffc21f, { roughness: 0.25, metalness: 0.25, emissive: 0xff9d00, emissiveIntensity: 0.35 }), band = mat(CORAL);
     const ghost = mat(0x9fc4cc, { transparent: true, opacity: 0.45 });
     const parts = hatGeometry().map((g) => mesh(spin, g, gold));
@@ -79,13 +80,14 @@ const KINDS: Record<string, (q: Prop, hub: HubLevel) => Drawn> = {
     root.add(spin);
     const beam = mesh(root, new THREE.CylinderGeometry(0.28, 0.28, 34, 16, 1, true), glowMat, [0, 17.6, 0]);
     beam.castShadow = false;
-    return { root, sync: (p, t) => {
+    return { root, sync: (p, t, _dt, cam) => {
       spin.position.y = Math.sin(t * 2.2) * 0.12;
       spin.rotation.z = 0.14;
       const had = p.a > 0;
       parts.forEach((m, i) => { m.material = had ? ghost : i < 2 ? gold : band; m.castShadow = !had; });
       // Secrets don't give themselves away.
-      beam.visible = !had && !q.b;
+      // Looking straight down one it's only a smear across the view.
+      root.getWorldPosition(seen); beam.visible = !had && !q.b && !(cam && cam.position.y > seen.y + 3 && Math.hypot(cam.position.x - seen.x, cam.position.z - seen.z) < 7);
     } };
   },
   patch(q, hub) {
@@ -191,10 +193,16 @@ const KINDS: Record<string, (q: Prop, hub: HubLevel) => Drawn> = {
   },
   /** A circle on the floor that fills up as the blow comes down. */
   mark() {
-    const root = new THREE.Group(), rim = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48).rotateX(-Math.PI / 2), flat(0xe8401c, 0.95)), fill = new THREE.Mesh(new THREE.CircleGeometry(0.9, 48).rotateX(-Math.PI / 2), flat(0xf0503c, 0.45));
-    rim.position.y = 0.05; fill.position.y = 0.045;
-    root.add(rim, fill);
-    return { root, sync: (p) => { root.scale.set(p.size, 1, p.size); fill.scale.setScalar(Math.max(0.02, p.a)); } };
+    // Drawn over anything painted on the floor, with a dark and a pale edge so one of them shows on any colour.
+    const root = new THREE.Group(), lay = (r0: number, r1: number, m: THREE.Material, y: number, o: number) => { const q = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 48).rotateX(-Math.PI / 2), m); q.position.y = y; q.renderOrder = o; root.add(q); return q; };
+    const hot = flat(0xff3a1c, 0.98), body = flat(0xff5a2c, 0.8);
+    lay(0.97, 1.05, flat(0x1a0820, 0.9), 0.05, 4); lay(0.83, 1, hot, 0.055, 6); lay(0.795, 0.835, flat(0xfff0d0, 0.95), 0.06, 7);
+    const fill = lay(0, 0.8, body, 0.045, 5);
+    return { root, sync: (p, t) => {
+      root.scale.set(p.size, 1, p.size); fill.scale.setScalar(Math.max(0.02, p.a));
+      // Stopped moving: it blinks.
+      const set = p.b > 0 && Math.sin(t * 45) > 0; hot.color.setHex(set ? 0xfff0d0 : 0xff3a1c); body.color.setHex(set ? 0xffa040 : 0xff5a2c);
+    } };
   },
   boots() {
     const root = new THREE.Group(), l = mat(0x80502b), brass = mat(GOLD, { emissive: 0xffa000, emissiveIntensity: 0.6 });

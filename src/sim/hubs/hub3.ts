@@ -25,6 +25,12 @@ export const FIELD = V(38, 2, 86);
 export const rock = (i: number) => V(FIELD.x + Math.sin((i * Math.PI) / 4) * 14, FIELD.y + [1, 3, 2, 0, 3, 1, 2, 0][i], FIELD.z + Math.cos((i * Math.PI) / 4) * 14);
 
 /** The Lonesome Strip: casino rooftops round a hollow tower, joined by wind. */
+/** Shop fronts round the south side of the street: bearing from its middle, width, height, what's inside. */
+export const TOWN: [a: number, w: number, h: number, kind: 'saloon' | 'slots' | 'boots' | 'cards'][] = [[0.38, 10, 8, 'saloon'], [0.78, 9, 7, 'slots'], [-0.3, 7.6, 7, 'boots'], [-0.72, 7.6, 8.4, 'cards']];
+/** The gap between two of them, where the bins are. */
+export const ALLEY = -0.51;
+export const front = (a: number) => V(Math.sin(a) * 26.3, 0, 14 + Math.cos(a) * 26.3);
+
 export function buildHub3(): HubLevel {
   const k = new HubKit(), { box, pillar, launcher } = k;
 
@@ -36,6 +42,15 @@ export function buildHub3(): HubLevel {
   k.paint('dice');
   box(12, 0, 6, 18, 2.2, 14); box(15, 0, 0, 21, 4.4, 6);
   k.vent(-4.6, 0, 7, 2.6, 36.5, 13);
+  // The old town, or what's left of it: he built the rest on top.
+  for (const [a, w, h, kind] of TOWN) {
+    const p = front(a), f = k.frame(p.x, 0, p.z, a);
+    k.paint('wood');
+    f.block(0, 5.5, -w / 2, w / 2, -6, h);
+    if (kind === 'slots') { k.paint('steel'); f.block(-1.1, 0, -3.3, 3.3, 0, 2.3); }
+    else k.pillar(f.P(-0.75, w / 2 - 0.9).x, 1.15, f.P(-0.75, w / 2 - 0.9).z, 0.6, 1.15, 10);
+  }
+  { const p = front(ALLEY), f = k.frame(p.x, 0, p.z, ALLEY); k.paint('street'); f.block(-1, 5, -1.9, 1.9, -5, 0); k.paint('wood'); f.block(4.6, 5.4, -2.2, 2.2, -7, 6.5); }
 
   // ───────────── The Long Drop ─────────────
   {
@@ -104,7 +119,7 @@ export function buildHub3(): HubLevel {
       const p = at(i);
       if (i > 0 && i < 3) pillar(p.x, p.y, p.z, 2.7, p.y, 14);
       // The last two come up through points too steep to stand on: be on time.
-      if (i > 2) k.parts.push(cone(p, 2.6, p.y));
+      if (i > 2) { k.paint('brass', p.clone().setY(0)); k.parts.push(cone(p, 2.6, p.y)); k.paint('chip'); }
       const v = k.vent(p.x, p.y, p.z, 2.3, 11, 12);
       v.bare = i > 2;
       k.scripts.push((a) => {
@@ -311,10 +326,11 @@ export function buildHub3(): HubLevel {
     gear: { kind: 'star', name: 'Sheriff star', how: 'It is yours. Every hub is open if there is more to find', prop: k.prop('star', c, 1, 0, false) },
     exit: { how: 'Hit the gong to fight the Vulture again', open: (a, on) => { over = on && a.mode === 'won'; }, gone: () => over },
     tour: [
-      [V(3, 6, 62), V(-1, 44, -60)],
+      [V(3, 6, 38), V(-1, 44, -60)],
       [V(70, 46, 74), V(0, 10, 0)],
-      [V(-52, 30, -70), V(0, 14, -116)],
-      [V(6, 7, 46), V(0, 5, 10)],
+      // Up the Strip and over the gate, to the man himself.
+      [V(0, 27, -78), V(0, 15, -143)],
+      [V(4, 7, 4), V(-4, 4, 40)],
     ],
   });
 }
