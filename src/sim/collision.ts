@@ -116,7 +116,7 @@ export class Body {
   /** Moves the body to where it should be at time `t`. Absent on static bodies. */
   motion?: (t: number, body: Body) => void;
 
-  constructor(public collider: Collider, public kind: 'static' | 'mover' = 'static') {}
+  constructor(public collider: Collider, public kind: 'static' | 'mover' | 'fence' = 'static') {}
 
   advance(t: number) {
     if (!this.motion) return;

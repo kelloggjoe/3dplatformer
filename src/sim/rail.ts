@@ -8,8 +8,11 @@ export class Rail {
   private step: number;
   private box: Box3;
 
-  constructor(points: Vector3[]) {
-    this.curve = new CatmullRomCurve3(points, false, 'centripetal');
+  /** Not there yet. */
+  hidden = false;
+
+  constructor(points: Vector3[], readonly closed = false) {
+    this.curve = new CatmullRomCurve3(points, closed, 'centripetal');
     this.curve.arcLengthDivisions = 1000;
     this.length = this.curve.getLength();
     const n = Math.ceil(this.length / 0.4);
@@ -19,10 +22,12 @@ export class Rail {
   }
 
   at(s: number, pos: Vector3, tangent: Vector3) {
-    const n = this.pts.length - 1, f = Math.max(0, Math.min(n - 1e-6, s / this.step)), i = Math.floor(f);
+    const n = this.pts.length - 1;
+    if (this.closed) s = ((s % this.length) + this.length) % this.length;
+    const f = Math.max(0, Math.min(n - 1e-6, s / this.step)), i = Math.floor(f);
     pos.lerpVectors(this.pts[i], this.pts[i + 1], f - i);
     // Blend neighbouring segments so direction turns smoothly instead of in facets.
-    const t = f - i, a = this.pts[Math.max(0, i - 1)], b = this.pts[Math.min(n, i + 2)];
+    const t = f - i, c = this.closed, a = this.pts[i ? i - 1 : c ? n - 1 : 0], b = this.pts[i + 2 <= n ? i + 2 : c ? i + 2 - n : n];
     tangent.subVectors(this.pts[i + 1], a).multiplyScalar(1 - t).add(tmp.subVectors(b, this.pts[i]).multiplyScalar(t)).normalize();
   }
 

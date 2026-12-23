@@ -1,5 +1,6 @@
 import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { Builder, clean, curve, mix } from './builder';
 import { Body, Collider } from './collision';
 import { buildCourses, type Course } from './courses';
 import type { Laser } from './laser';
@@ -7,7 +8,8 @@ import { Rail } from './rail';
 import type { Drone, Hook, Launcher, Spring, Vent } from './player';
 
 export interface Sign { text: string; sub?: string; pos: Vector3; yaw: number; flat?: boolean; size: number }
-export interface Mover { body: Body; geometry: BufferGeometry }
+/** `look` picks the colours; plain movers are mint. */
+export interface Mover { body: Body; geometry: BufferGeometry; look?: 'shaky' | 'door' | 'train' | 'bomb' | 'crack' | 'plate' }
 export interface Level {
   ground: Body;
   groundGeometry: BufferGeometry;
@@ -35,69 +37,9 @@ const NORTH = Math.PI, EAST = Math.PI / 2, WEST = -Math.PI / 2;
  * them together: north through the jumps, up the shaft, down the slide and home along the east side.
  */
 export function buildLevel(): Level {
-  const parts: BufferGeometry[] = [];
-  const signs: Sign[] = [];
-  const springs: Spring[] = [];
-  const movers: Mover[] = [];
-  const hooks: Hook[] = [];
-  const vents: Vent[] = [];
-  const rails: Rail[] = [];
-  const drones: Drone[] = [], launchers: Launcher[] = [];
-  const drone = (x: number, y: number, z: number) => { drones.push({ pos: V(x, y, z), prev: V(x, y, z), home: V(x, y, z), down: 0, hit: 0 }); };
-  const launcher = (pos: Vector3, to: Vector3, height: number, time: number) => { launchers.push({ pos, radius: 1.3, to, height, time }); };
-  const rail = (...p: [number, number, number][]) => { rails.push(new Rail(p.map((q) => V(...q)))); };
-  const hook = (x: number, y: number, z: number) => { hooks.push({ pos: V(x, y, z), prev: V(x, y, z) }); };
-
-  const clean = (g: BufferGeometry) => {
-    const n = g.index ? g.toNonIndexed() : g;
-    n.deleteAttribute('uv');
-    n.computeVertexNormals();
-    return n;
-  };
-  /** Box from min corner to max corner. */
-  const box = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) =>
-    parts.push(clean(new BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)));
-  const pillar = (x: number, top: number, z: number, r: number, h: number) =>
-    parts.push(clean(new CylinderGeometry(r, r, h, 28).translate(x, top - h / 2, z)));
-  const sign = (text: string, sub: string | undefined, pos: Vector3, yaw: number, size = 1, flat = false) =>
-    signs.push({ text, sub, pos, yaw, size, flat });
-  const floorSign = (text: string, sub: string | undefined, x: number, y: number, z: number, yaw: number, size = 1) =>
-    sign(text, sub, V(x, y + 0.02, z), yaw, size, true);
-  const spring = (x: number, y: number, z: number, height: number) =>
-    springs.push({ pos: V(x, y, z), radius: 1.25, height, squash: 0 });
-
-  /** Extrudes a height profile sideways. `at` maps (distance along, height, side) to world space. */
-  const profile = (pts: [number, number][], floor: number, side0: number, side1: number, at: (d: number, y: number, s: number) => Vector3) => {
-    const p: number[] = [];
-    const quad = (a: Vector3, b: Vector3, c: Vector3, d: Vector3) => { for (const v of [a, b, c, a, c, d]) p.push(v.x, v.y, v.z); };
-    for (let i = 0; i + 1 < pts.length; i++) {
-      const [d0, y0] = pts[i], [d1, y1] = pts[i + 1];
-      const T = (d: number, y: number, s: number) => at(d, y, s);
-      quad(T(d0, y0, side0), T(d0, y0, side1), T(d1, y1, side1), T(d1, y1, side0));
-      quad(T(d0, floor, side0), T(d1, floor, side0), T(d1, floor, side1), T(d0, floor, side1));
-      quad(T(d0, floor, side0), T(d0, y0, side0), T(d1, y1, side0), T(d1, floor, side0));
-      quad(T(d0, floor, side1), T(d1, floor, side1), T(d1, y1, side1), T(d0, y0, side1));
-    }
-    const [a, ya] = pts[0], [b, yb] = pts[pts.length - 1];
-    quad(at(a, floor, side0), at(a, floor, side1), at(a, ya, side1), at(a, ya, side0));
-    quad(at(b, floor, side1), at(b, floor, side0), at(b, yb, side0), at(b, yb, side1));
-    const g = new BufferGeometry();
-    g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3));
-    // Extrusions may be mirrored by `at`; make sure the top faces up.
-    g.computeVertexNormals();
-    if (g.getAttribute('normal').getY(0) < 0) {
-      const arr = g.getAttribute('position').array as Float32Array;
-      for (let i = 0; i < arr.length; i += 9) for (let k = 0; k < 3; k++) {
-        const t = arr[i + 3 + k]; arr[i + 3 + k] = arr[i + 6 + k]; arr[i + 6 + k] = t;
-      }
-      g.computeVertexNormals();
-    }
-    parts.push(g);
-  };
-  const curve = (f: (d: number) => number, a: number, b: number, n: number): [number, number][] =>
-    Array.from({ length: n + 1 }, (_, i) => { const d = a + ((b - a) * i) / n; return [d, f(d)]; });
-  const mix = (a: number, b: number, t: number) => { t = Math.max(0, Math.min(1, t)); return a + (b - a) * t * t * (3 - 2 * t); };
-
+  const kit = new Builder();
+  const { parts, signs, springs, movers, hooks, vents, rails, lasers, drones, launchers } = kit;
+  const { box, pillar, floorSign, spring, profile, drone, launcher, rail, hook, mover } = kit;
   // ───────────── Plaza ─────────────
   box(-22, -3, -22, 22, 0, 22);
 
@@ -288,19 +230,10 @@ export function buildLevel(): Level {
     profile(Array.from({ length: 41 }, (_, i): [number, number] => { const d = i / 40; return [61 - d * 41, 14 * (1 - d * d * (3 - 2 * d))]; }).reverse(), -3, 75.5, 82.5, (x, y, s) => V(x, y, s));
   }
 
-  function mover(g: BufferGeometry, motion: (t: number, b: Body) => void) {
-    const geometry = clean(g);
-    const body = new Body(new Collider(geometry), 'mover');
-    body.motion = motion;
-    movers.push({ body, geometry });
-    return body;
-  }
-
-  const lasers: Laser[] = [];
   frontier();
   const courses: Course[] = [
     { id: 'trial', name: 'Warm-up trial', blurb: 'A lap of the gym.', gates, start: { pos: V(0, 0, -15), facing: NORTH }, medals: [28, 36, 50] },
-    ...buildCourses({ box, profile, mover, signs, springs, hooks, vents, rails, lasers, drones, launchers }),
+    ...buildCourses(kit),
   ];
 
   const groundGeometry = mergeGeometries(parts)!;
