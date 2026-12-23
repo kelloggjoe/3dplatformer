@@ -69,10 +69,13 @@ export function backstreets(k: HubKit) {
   // Parked, for years, and yet the engine's running. One good stomp and it's scrap.
   {
     const [x, z, yaw] = CARS[WRECK], q = k.prop('jalopy', V(x, LOW, z), 1, yaw), at = V(x, LOW + 1.15, z);
-    const hat = k.hat({ id: 'jalopy', name: 'Overheated', secret: true, hint: 'One of the parked cars down on the back streets has smoke pouring out of it. Nobody has driven it in years.', solve: 'Go down to the streets south-west of the plaza, find the smoking car and ground pound it.', shown: false }, V(x, LOW + 1.5, z), V(x + 6, LOW, z + 5));
-    const body = k.mover(new BoxGeometry(5.2, 1.15, 2.2).translate(0, 0.575, 0), (_, b) => { b.pos.set(x, LOW, z); }, 'none');
-    const s = k.stake(at, (a) => { a.say('boom', at); a.say('smash', at); a.reveal(hat); }, true, 'blank'); s.reach = 2.7;
-    k.scripts.push((a) => { if (a.has(hat)) { hat.shown = true; s.down = true; } body.off = s.down; q.a = s.down ? Math.min(1, q.a + 1 / 120 / 0.9) : 0; });
+    const hat = k.hat({ id: 'jalopy', name: 'Overheated', secret: true, hint: 'One of the parked cars down on the back streets has smoke pouring out of it. Nobody has driven it in years.', solve: 'Go down to the streets south-west of the plaza, find the smoking car and ground pound it.', shown: false }, V(x + 4.7, LOW + 1.2, z + 0.4), V(x + 6, LOW, z + 5)), rest = hat.pos.clone();
+    // What's left of it is low, but you can still stand on it.
+    k.mover(new BoxGeometry(5.2, 1.15, 2.2).translate(0, 0.575, 0), (_, b) => { b.pos.set(x, LOW - 0.42 * Math.min(1, q.a * 6), z); }, 'none');
+    const s = k.stake(at, (a) => { a.say('boom', at); a.say('smash', at); up = 0; if (a.p.pos.x > x + 0.6) rest.x = x - 4.7; }, true, 'blank'); s.reach = 2.7;
+    // The hat comes out of the engine, over the top, and lands beside the wreck.
+    let up = -1; const out = V(0, 0, 0);
+    k.scripts.push((a) => { if (a.has(hat)) { hat.shown = true; s.down = true; } else if (up >= 0 && up < 1.35) { up += 1 / 120; const u = Math.min(1, Math.max(0, up - 0.2) / 1.1); out.set(x + Math.sign(rest.x - x) * 1.95, LOW + 1.3, z); hat.pos.lerpVectors(out, rest, u); hat.pos.y += 13 * u * (1 - u); if (up > 0.2) a.reveal(hat); } q.a = s.down ? Math.min(1, q.a + 1 / 120 / 0.9) : 0; });
   }
 
   // ───────────── Ways up ─────────────

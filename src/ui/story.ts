@@ -1,5 +1,5 @@
 import type { Adventure, Progress } from '../sim/adventure';
-import { HEARTS, rules } from '../sim/adventure';
+import { HEARTS, NEEDED, rules } from '../sim/adventure';
 import { PACE, PEARSON, type Talk } from '../sim/antlers';
 
 import { HUB_COUNT } from '../sim/hubs';
@@ -91,7 +91,7 @@ export class StoryUI {
       const b = el('button') as HTMLButtonElement, locked = (!rules.free && i > p.hub) || i >= HUB_COUNT, n = count(p, i);
       b.type = 'button'; b.disabled = locked;
       b.append(el('b', '', name), el('span', `medal${n === IDS[i].length ? ' gold' : ''}`, locked ? 'Locked' : `${n} of ${IDS[i].length} hats`));
-      b.append(el('small', '', locked ? `Beat ${['', 'the Bull', 'the Outlaw Train'][i]} to get here` : [p.bosses[i] ? 'Boss beaten' : 'Boss waiting', p.patches[i] ? 'patch found' : ''].filter(Boolean).join(', ')));
+      b.append(el('small', '', locked ? `Beat ${['', 'the Bull', 'the Outlaw Train'][i]} to get here` : [p.bosses[i] ? 'Boss beaten' : n >= NEEDED ? 'Boss waiting' : 'Boss gate shut', p.patches[i] ? 'patch found' : ''].filter(Boolean).join(', ')));
       if (i === current) b.setAttribute('aria-current', 'true');
       b.onclick = () => pick(i);
       return b;

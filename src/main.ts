@@ -1,5 +1,5 @@
 import { arrive, depart } from './ui/arrive';
-import { CapsuleGeometry, Group, type PerspectiveCamera, Mesh, MeshBasicMaterial, SphereGeometry, Vector3 } from 'three';
+import { CapsuleGeometry, Color, Group, type PerspectiveCamera, Mesh, MeshBasicMaterial, SphereGeometry, Vector3 } from 'three';
 import './ui/style.css';
 import { Sound } from './audio';
 import { Input } from './input';
@@ -194,7 +194,7 @@ $('play').onclick = () => setPlaying(true);
 // Browsers keep a page quiet until it's touched, so the title gets its music with the first press.
 for (const e of ['pointerdown', 'keydown'] as const) addEventListener(e, () => sound.unlock(), { once: true });
 $('filmBtn').onclick = () => { setPlaying(true); story()?.home(); game.events.length = 0; roll(); };
-$('skip').onclick = () => cut();
+$('skip').onclick = () => { if (film) cut(); else if (shots[0]?.set) { shots = shots.filter((q) => q.set !== shots[0].set); if (!shots.length) { camera.snap(game.player.pos, camera.yaw); hero.reset(game.player); } } };
 $('talk').onclick = () => story()?.next();
 canvas.addEventListener('pointerdown', () => { if (playing && !input.locked) story()?.next(); });
 $('homeBtn').onclick = () => { setPlaying(true); story()?.home(); };
@@ -382,16 +382,19 @@ const announce = (a: Adventure, hold: number) => arrive(a.hub.index, hold, (n) =
 function openGate(a: Adventure) {
   const g = a.hub.gate.pos, P = (x: number, y: number, z: number) => new Vector3(g.x + x, g.y - 3 + y, g.z + z), at = (was: number, now: number, t: number) => was < t && now >= t;
   a.held = true; a.lamps = 0;
-  const dust = (n: number, v: number, s: number) => { for (const x of [-4, -2, 0, 2, 4]) fx.burst(P(x, 0.3, 0.7), n, v, s); };
+  const earth = new Color([0xdca878, 0xd8ccb8, 0x9a88b4][a.hub.index]);
+  const dust = (n: number, v: number, s: number) => { const was = fx.tint; fx.tint = earth; for (let i = 0; i < n; i++) fx.puff(P(((i + Math.random()) / n - 0.5) * 9.4, 0.15 + Math.random() * 0.3, 0.6), new Vector3((Math.random() - 0.5) * v, 0.5 + Math.random() * v * 0.5, v * (0.3 + Math.random() * 0.7)), s * (0.5 + Math.random()), 0.5 + Math.random() * 0.5); fx.tint = was; };
   shoot(
-    { set: 'gate', from: P(-5.6, 7, 6.4), to: P(3.2, 8, 7.2), look: P(-3.4, 9, 0), pan: P(2.6, 9.1, 0), hold: 2.5, act: (w, t) => { for (let i = 0; i < 5; i++) if (at(w, t, 0.45 + i * 0.34)) { a.lamps = i + 1; sound.play('star', '', i + 1); fx.burst(P((i - 2) * 2.1, 9.6, 0.9), i === 4 ? 22 : 9, i === 4 ? 7 : 4, 0.13); if (i === 4) camera.shake(0.3); } } },
-    { set: 'gate', from: P(-3.6, 0.7, 5.4), to: P(-3.2, 0.8, 4.9), look: P(0.6, 3.6, 0), hold: 1.15, act: (w, t) => { for (const k of [0.12, 0.62]) if (at(w, t, k)) { sound.play('clunk'); jolt = k > 0.5 ? 1 : 0.6; dust(3, 3, 0.16); input.rumble(0.7, 0.3, 120); } } },
+    { set: 'gate', from: P(-5.6, 7, 6.4), to: P(3.2, 8, 7.2), look: P(-3.4, 9, 0), pan: P(2.6, 9.1, 0), hold: 2.5, act: (w, t) => { for (let i = 0; i < 5; i++) if (at(w, t, 0.45 + i * 0.34)) { a.lamps = i + 1; sound.play('star', '', i + 1); fx.burst(P((i - 2) * 1.7, 9.6, 0.9), i === 4 ? 22 : 9, i === 4 ? 7 : 4, 0.13); if (i === 4) jolt = 0.7; } } },
+    { set: 'gate', from: P(-3.6, 0.7, 5.4), to: P(-3.2, 0.8, 4.9), look: P(0.6, 3.6, 0), hold: 1.15, act: (w, t) => { for (const k of [0.12, 0.62]) if (at(w, t, k)) { sound.play('clunk'); jolt = k > 0.5 ? 1 : 0.6; dust(16, 2.5, 0.2); input.rumble(0.7, 0.3, 120); } } },
     { set: 'gate', from: P(1.6, 1.1, 9), to: P(0.4, 2.7, 17.5), look: P(0, 3.4, 0), pan: P(0, 4.2, 0), hold: 3.5, act: (w, t) => {
       if (at(w, t, 0.15)) { a.held = false; sound.play('grindOpen'); }
-      if (t < 2.5 && Math.floor(w * 11) !== Math.floor(t * 11)) { dust(2, 3.4, 0.24); jolt = 0.22; }
-      if (at(w, t, 2.55)) { sound.play('clunk'); sound.play('reveal'); jolt = 1; dust(9, 7, 0.34); fx.ring(P(0, 0.1, 1.4), 7); input.rumble(1, 0.6, 260); }
+      if (t < 2.5 && Math.floor(w * 11) !== Math.floor(t * 11)) { dust(9, 2.6, 0.34); jolt = 0.22; }
+      if (at(w, t, 2.55)) { sound.play('clunk'); sound.play('reveal'); jolt = 1; dust(46, 6.5, 0.5); fx.ring(P(0, 0.1, 1.4), 7); input.rumble(1, 0.6, 260); }
     } });
 }
+/** The game camera's own lens, while a shot borrows it. */
+let ownFov = 0;
 /** Shakes a camera that is on rails. */
 let jolt = 0;
 
@@ -646,11 +649,18 @@ function update(real: number) {
   camera.peer = a ? a.peer : 0;
   camera.gaze = a ? a.gaze : null;
   camera.stage = a ? a.stage : null;
+  if (ownFov) { camera.cam.fov = ownFov; ownFov = 0; camera.cam.updateProjectionMatrix(); }
   camera.update(playing ? dt : real, p, drawn, game.world);
   if (shots.length && playing && !cheer) {
     const q = shots[0], k = Math.min(1, q.t / q.hold), e = k * k * (3 - 2 * k);
     camera.cam.position.copy(q.from).lerp(q.to ?? q.from.clone().lerp(q.look, 0.08), e);
-    camera.cam.lookAt(q.pan ? q.look.clone().lerp(q.pan, e) : q.look);
+    const c = camera.cam, at = q.pan ? q.look.clone().lerp(q.pan, e) : q.look;
+    // A narrow screen gets a wider lens, and at the gate the camera stands back as well.
+    if (c.aspect < 1.6) {
+      const want = Math.tan(c.fov * Math.PI / 360) * 1.6, wide = Math.min(q.set ? 88 : 100, Math.atan(want / c.aspect) * 360 / Math.PI); ownFov = c.fov; c.fov = wide; c.updateProjectionMatrix();
+      if (q.set) { const y = c.position.y; c.position.sub(at).multiplyScalar(Math.max(1, want / (Math.tan(wide * Math.PI / 360) * c.aspect))).add(at).setY(y); }
+    }
+    c.lookAt(at);
     jolt *= Math.exp(-7 * real); if (jolt > 0.01 && settings.shake) { const w = performance.now() * 0.06; camera.cam.position.y += Math.sin(w) * jolt * 0.16; camera.cam.rotateZ(Math.sin(w * 1.3) * jolt * 0.012); }
   }
   if (back < 1 && playing) {
@@ -719,8 +729,8 @@ function hud() {
   const k = story()?.talk ?? null;
   const cine = shots.length > 0 || !!film; $('hud').classList.toggle('cine', cine); document.body.classList.toggle('cine', cine);
   $('hud').classList.toggle('chat', !!k);
-  $('touch').hidden = input.device !== 'touch' || !playing || !!film || !!k;
-  $('skip').hidden = !film || !playing;
+  $('touch').hidden = input.device !== 'touch' || !playing || cine || !!k;
+  $('skip').hidden = !playing || !!cheer || !(film || shots[0]?.set);
   const how = input.device === 'touch' ? '' : input.device === 'gamepad' ? 'A' : 'Space'; if (how !== reel) { reel = how; $('skipKey').textContent = how; $('skipKey').hidden = !how; }
   ui.talk(k);
 }

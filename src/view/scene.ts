@@ -532,10 +532,12 @@ export class Effects {
     this.scene.add(this.arc);
   }
 
+  /** What the ground is made of just here. */
+  tint = WHITE;
   puff(p: THREE.Vector3, v: THREE.Vector3, size: number, life: number, spark = false) {
     const d = this.data[(this.cursor = (this.cursor + 1) % Effects.N)];
     d.p.copy(p); d.v.copy(v); d.size = size; d.life = d.max = life; d.spark = spark;
-    this.puffs.setColorAt(this.cursor, spark ? SPARK : WHITE);
+    this.puffs.setColorAt(this.cursor, spark ? SPARK : this.tint);
     this.puffs.instanceColor!.needsUpdate = true;
   }
   burst(p: THREE.Vector3, n: number, speed: number, size: number) {

@@ -365,7 +365,7 @@ export class Frontier implements Stage {
     { const w = face(65, 1, 75, N); w.sign('bolt', 5.6, 3.6, 2.4); w.wanted(0, -4.2, 1.8, 0.05); w.window(-6, 2.6); skull(w.g, 0.62, 0, 4.35, 0.3); }
 
     // ── The gate: the biggest head anybody ever found ──
-    { const g = group(0, 0, -39.5, 0); skull(g, 1.75, 0, 13, 1.1); for (const s of [-1, 1]) { put(B(2.5, 0.5, 2.6), wood, s * 5.5, 9.1, 0, 0, 0, 0, g); put(taper([[s * 5.5, 9.3, 0], [s * 6.4, 10.4, 0], [s * 5.9, 11.8, 0]], [0.5, 0.36, 0.05], 7), bone, 0, 0, 0, 0, 0, 0, g); for (let i = 0; i < 3; i++) put(new THREE.TorusGeometry(1.42, 0.07, 5, 4).rotateX(E).rotateY(Math.PI / 4), rope, s * 5.5, 5.6 + i * 0.2, 0, 0, 0, 0, g); }
+    { const g = group(0, 0, -39.5, 0); skull(g, 1.75, 0, 12.3, 0.45); put(B(0.7, 2.6, 0.5), wood, 0, 11.2, -0.3, 0, 0, 0, g); for (const s of [-1, 1]) { put(B(2.5, 0.5, 2.6), wood, s * 5.5, 9.1, 0, 0, 0, 0, g); put(taper([[s * 5.5, 9.3, 0], [s * 6.4, 10.4, 0], [s * 5.9, 11.8, 0]], [0.5, 0.36, 0.05], 7), bone, 0, 0, 0, 0, 0, 0, g); for (let i = 0; i < 3; i++) put(new THREE.TorusGeometry(1.42, 0.07, 5, 4).rotateX(E).rotateY(Math.PI / 4), rope, s * 5.5, 5.6 + i * 0.2, 0, 0, 0, 0, g); }
       // Steel bars either side, bent outwards. From the inside.
       for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const x = s * (7.3 + i * 0.95), b = Math.max(0, 1 - Math.abs(i - 2) * 0.42) * 1.6; put(taper([[x, -0.2, 0], [x, 1.4, b * 0.5], [x + s * b * 0.3, 2.6, b], [x, 3.8, b * 0.3]], [0.12, 0.12, 0.12, 0.1], 6), iron, 0, 0, 0.6, 0, 0, 0, g); } }
 

@@ -98,6 +98,10 @@ function milk(hub: HubLevel, spot: THREE.Vector3) {
       if (u < 0.78) { flail(p, u); p.tilt = [-0.5 + u * 2.4, u * 4, 0]; } if (u > 1.5 && u < 2.3) p.F = [[-0.24, -0.7, -0.05], [0.24, -0.7 + 0.1 * Math.max(0, Math.sin(u * 16)), -0.05 - 0.16 * Math.max(0, Math.sin(u * 16))]];
       if (u > 4.55 && u < 4.8) p.drop = (p.drop ?? 0) + Math.sin(lin(u, 4.55, 4.8) * Math.PI) * 0.35; if (u > 5.3) p.head = [0, Math.sin((u - 5.3) * 7) * 0.4 * (1 - lin(u, 5.3, 6.3)), 0];
       H.act({ at: landing(u, [-1.6, 6, -15]), yaw: u < 2.5 ? 0 : 0, ...p }, dt);
+    } else if (t < 2.8) {
+      // In from the street, in no hurry, with the sky behind him.
+      const s = t * 7.2, st = Math.sin(s), lift = Math.max(0, Math.cos(s)) * 0.14, lift2 = Math.max(0, -Math.cos(s)) * 0.14;
+      H.act({ at: [X - 3 + t * 0.95, 0.73 + Math.abs(Math.cos(s)) * 0.05 + (t > 2.35 ? 0.2 : 0), 8.8 - t * 2.45], yaw: Math.PI - 0.37, ...pose(0, [[0, 'stand']]), tilt: [0.07, st * 0.09, st * 0.05], head: [-0.12, -st * 0.06, 0], H: [[-0.44, -0.1, -st * 0.26], [0.44, -0.1, st * 0.26]], F: [[-0.16, -0.68 + lift, st * 0.36], [0.16, -0.68 + lift2, -st * 0.36]] }, dt);
     } else if (inside) {
       // A good story, told with both hands, about somebody who isn't listening. Yet.
       const p = pose(t, [[0, 'lean'], [18.9, 'sit', 0.3], [20.05, 'hide', 0.25]]), talk = ease(t, 3.2, 3.6) * (1 - ease(t, 6.2, 6.5)), point = ease(t, 6.4, 6.65) * (1 - ease(t, 8.3, 8.55)), pong = ease(t, 10.5, 10.75) * (1 - ease(t, 11.5, 11.7)), horns = ease(t, 8.5, 8.8) * (1 - ease(t, 20, 20.2)) * (1 - pong), fun = horns * (1 - ease(t, 18.5, 19.1));
@@ -144,7 +148,7 @@ function milk(hub: HubLevel, spot: THREE.Vector3) {
   const chat: Cue[] = []; for (let i = 0; i < 17; i++) if (i % 6 !== 5) chat.push([3.3 + i * 0.17, 'mumble', 2]); for (let i = 0; i < 6; i++) chat.push([6.5 + i * 0.15, 'mumble', 2]); for (let i = 0; i < 4; i++) chat.push([10.7 + i * 0.16, 'mumble', 2]);
   const cues: Cue[] = [...band(0.2, 14.9, 0.155, 262, [0, 0, 5, 7], tune), ...chat, [7.35, 'boing'], [8.55, 'whip'], [8.8, 'squeak'], [9.15, 'moo'], [9.3, 'moo'], [9.72, 'thunk'], [10.1, 'moo'], [10.6, 'whip'], [11.75, 'whip'], [12.05, 'moo'], [12.35, 'laugh'], [12.62, 'thunk'], [13.12, 'thunk'], [13.4, 'laugh'], [13.63, 'thunk'], [14.95, 'scratch'], [15.2, 'gasp'], [15.75, 'snort'], [16.45, 'laugh'], [16.9, 'moo'], [16.95, 'clack', 1.6], [17.35, 'gasp'], [17.42, 'clack', 1.8], [17.7, 'moo'], [17.9, 'clack', 2], [18.1, 'slide'], [18.38, 'clack', 2], [18.95, 'squeak'], [19.35, 'snort'], [19.72, 'boing'], [20.4, 'snort'], [20.9, 'charge'], [HIT, 'bonk'], [HIT, 'smash'], [23.3, 'smash'], [23.4, 'yell'], [23.9, 'squeak'], [24.6, 'whip'], [T + 0.05, 'yell'], [T + 0.8, 'poundLand'], [T + 0.95, 'slide'], [T + 2.05, 'clink'], [T + 3.5, 'glug'], [T + 3.9, 'glug'], [T + 4.62, 'bonk'], [T + 5.4, 'smash']]; for (const c of cues) c[0] = on(c[0]);
   f.script = { length: on(T + 6.5), act, cues, cuts: [
-    { at: 0, from: [X + 5, 2.2, 20], to: [X + 1, 2.2, 13], look: [X, 4.9, 0], lookTo: [X, 3.2, 0] },
+    { at: 0, from: [X - 8.6, 0.8, 14.4], to: [X - 6.6, 1.1, 12.4], look: [X + 1.6, 4.6, 0], lookTo: [X + 0.8, 3.7, 0], fov: 46 },
     { at: 2.8, from: [-6.5, 2.9, 5.2], to: [-5.6, 2.6, 4], look: [0.6, 1.5, -2.2], fov: 44 },
     { at: 4.5, from: [-4.9, 2.1, -2.5], to: [-4.5, 2.05, -2.5], look: [0, 1.65, -1.9], fov: 40 },
     { at: 7.1, from: [-0.8, 2.7, -0.7], to: [-0.5, 2.8, -1.4], look: [0, 3.02, -4.6], fov: 46 },
@@ -233,7 +237,11 @@ function noodles(hub: HubLevel, spot: THREE.Vector3) {
       // Up he goes, supper in both hands.
       const hold = ease(t, 17.7, 17.95) * (1 - ease(t, 18.8, 19)), leap = ease(t, 17.95, 18.25) * (1 - ease(t, 18.65, 18.95));
       if (hold) { p.H = [[mix(p.H[0][0], -0.32, hold), mix(p.H[0][1], 0.62 + leap * 0.36, hold), mix(p.H[0][2], 0.6, hold)], [mix(p.H[1][0], 0.32, hold), mix(p.H[1][1], 0.62 + leap * 0.36, hold), mix(p.H[1][2], 0.6, hold)]]; if (leap > 0.05) p.F = [[-0.2, -0.6, -0.2], [0.2, -0.62, 0.1]]; }
-      H.act({ at: [at[0] + slide + step + leap * 1.55, at[1] + Math.abs(j) * 1.4 + leap * 1.45, at[2] + leap * 0.5], yaw: Math.PI + turn, ...p }, dt); set(seat, [at[0] + slide + step, 0, at[2]], [0, 0, j]);
+      if (t < 2.2) {
+      // In from the street, in no hurry, with the sky behind him.
+      const s = t * 7.2, st = Math.sin(s), lift = Math.max(0, Math.cos(s)) * 0.14, lift2 = Math.max(0, -Math.cos(s)) * 0.14;
+      H.act({ at: [X - 5 + t * 1.35, 0.73 + Math.abs(Math.cos(s)) * 0.05 + (false ? 0.2 : 0), 6.4 - t * 1.6], yaw: Math.PI - 0.7, ...pose(0, [[0, 'stand']]), tilt: [0.07, st * 0.09, st * 0.05], head: [-0.12, -st * 0.06, 0], H: [[-0.44, -0.1, -st * 0.26], [0.44, -0.1, st * 0.26]], F: [[-0.16, -0.68 + lift, st * 0.36], [0.16, -0.68 + lift2, -st * 0.36]] }, dt);
+      } else       H.act({ at: [at[0] + slide + step + leap * 1.55, at[1] + Math.abs(j) * 1.4 + leap * 1.45, at[2] + leap * 0.5], yaw: Math.PI + turn, ...p }, dt); set(seat, [at[0] + slide + step, 0, at[2]], [0, 0, j]);
     } else if (!tail2) { const k = t - 23.2, p2 = flail(pose(0, [[0, 'fly']]), t); p2.tilt = [-0.35 + k * 0.5, Math.sin(k * 7) * -0.7, -k * 1.6]; H.act({ at: toss(k, 0, 1.25, [X, 1.5, 0.2], [X + 1.2, 3.8, 15.5], 1), yaw: 0, ...p2 }, dt); H.root.visible = k > 0 && k < 1.25; }
     else {
       const p3 = pose(u, [[0, 'fly'], [0.78, 'flat', 0.08], [3, 'daze', 0.25], [4.2, 'stand', 0.3], [4.8, 'vain', 0.35], [6.1, 'stand', 0.2], [6.5, 'daze', 0.25], [8, 'stand', 0.25]]); if (u > 6.7) { const k = ease(u, 6.75, 7.05) * (1 - ease(u, 7.9, 8.1)); p3.H = [[mix(p3.H[0][0], -0.4, k), mix(p3.H[0][1], 0.42, k), mix(p3.H[0][2], 0.5, k)], [mix(p3.H[1][0], 0.4, k), mix(p3.H[1][1], 0.42, k), mix(p3.H[1][2], 0.5, k)]]; } if (u > 6.2 && u < 6.8) p3.head = [0.25, 0.8 * ease(u, 6.2, 6.4), 0]; if (u < 0.78) { flail(p3, u); p3.tilt = [-0.5 + u * 2.4, -u * 4, 0]; }
@@ -268,7 +276,7 @@ function noodles(hub: HubLevel, spot: THREE.Vector3) {
   const tune = [0, null, null, 3, null, 5, null, null, 7, null, 5, null, 3, null, null, null, 0, null, null, 3, null, 5, null, 8, 7, null, null, null, null, null, null, null], rumble = RUN.flatMap(([a, b]) => { const o: Cue[] = []; for (let s = a + 0.2; s < b - 0.6; s += 0.13) o.push([s, 'clack', 0.6]); return o; });
   const cues: Cue[] = [...band(0.2, 14.4, 0.19, 220, [0, 5, 0, 7], tune, 'reed'), [0.2, 'horn'], ...rumble, [1.2, 'slide'], [1.8, 'clink'], [2, 'squeak'], [2.9, 'horn'], [4, 'slide'], [5.1, 'clink'], [5.5, 'slurp'], [6.9, 'slide'], [7.4, 'horn'], [8.6, 'slide'], [8.8, 'squeak'], [9.2, 'squeak'], [10.1, 'slurp'], [10.9, 'squeak'], [11.4, 'slide'], [12.1, 'horn'], [13.4, 'slide'], [13.65, 'lasso'], [14.45, 'pop'], [14.5, 'scratch'], [15, 'gasp'], [15.8, 'squeak'], [16.2, 'squeak'], [17.7, 'whip'], [17.95, 'hic'], [18.36, 'splat'], [19.45, 'squeak'], [19.9, 'boing'], [20.75, 'snort'], [21.6, 'whip'], [23.2, 'smash'], [23.25, 'yell'], [T + 0.05, 'yell'], [T + 0.8, 'poundLand'], [T + 0.95, 'slide'], [T + 2.1, 'clink'], [T + 3.1, 'splat', 0.5], [T + 3.4, 'squeak'], [T + 3.8, 'squeak'], [T + 4.85, 'boing'], [T + 6.1, 'whip'], [T + 7.1, 'slurp'], [T + 7.8, 'hic']];
   f.script = { length: T + 8.5, act, cues, cuts: [
-    { at: 0, from: [X - 4, 2.4, 16], to: [X - 1.6, 2.6, 11.6], look: [X, 3.6, 0], shake: 0.015 },
+    { at: 0, from: [X + 7.4, 0.8, 13], to: [X + 5.6, 1.1, 11.4], look: [X - 1.6, 4.4, 0], lookTo: [X - 1, 3.6, 0], fov: 46, shake: 0.015 },
     { at: 2.2, from: [-3.4, 2.1, -4.1], to: [-2.9, 2, -4], look: [-1.5, 1.4, -0.8], fov: 46 },
     { at: 3.8, from: [-4.6, 2.7, 3.6], to: [-3.8, 2.6, 3.4], look: [0.2, 1.7, -2], fov: 46, shake: 0.014 },
     { at: 6.7, from: [-1.2, 2.5, -4.4], to: [-0.7, 2.4, -4.4], look: [-0.3, 1.8, -0.6], lookTo: [0.7, 2.15, -0.5], fov: 62, shake: 0.012 },

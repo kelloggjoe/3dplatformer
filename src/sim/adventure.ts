@@ -225,7 +225,7 @@ export class Adventure extends Game {
         else { if (!j.b && h.pos.distanceTo(tmp.copy(p.pos).setY(p.pos.y + 0.8)) < 1.8) { j.b = 1; this.say('tick', h.pos, 2); } continue; }
       }
       if (had || !h.shown || h.pos.distanceTo(tmp.copy(p.pos).setY(p.pos.y + 0.8)) > 1.45) continue;
-      this.progress.hats.push(h.id);
+      this.progress.hats.push(h.id); h.prop.on = false;
       this.say('hat', h.pos, this.found, h.name);
       if (!this.open && this.found >= NEEDED) { this.open = true; this.say('open', this.hub.gate.pos); }
     }

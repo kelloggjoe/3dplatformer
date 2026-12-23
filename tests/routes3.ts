@@ -41,7 +41,7 @@ export const hub3: Record<string, (b: Rider) => void> = {
     b.jumpTo(at(-49, 72.2)); b.take('felt');
   },
   roller(b) { b.path([-9, 24], [-19, 16]); b.pad(-22.6, 12); b.settle(-70, -48); b.pad(-74, -50); const r = race(b, roller); b.log.push(`clock ${JSON.stringify(r)}`); b.take('roller'); if (!b.has('roller')) b.fail('lost: ' + JSON.stringify(r)); },
-  jalopy(b) { const [x, z] = CARS[WRECK]; b.path([16, 24], [20.6, 19]); b.go(22.8, 17.4, () => b.p.state === 'fling'); b.waitFor(() => b.p.grounded); b.path([6, 60], [-14, 54], [x + 4.5, z + 3]); b.settle(x + 4.4, z + 0.4); b.jumpTo(at(x + 1, z)); b.settle(x, z, 0.4); b.pound(); b.wait(1); b.take('jalopy'); },
+  jalopy(b) { const [x, z] = CARS[WRECK]; b.path([16, 24], [20.6, 19]); b.go(22.8, 17.4, () => b.p.state === 'fling'); b.waitFor(() => b.p.grounded); b.path([6, 60], [-14, 54], [x + 4.5, z + 3]); b.settle(x + 4.4, z + 0.4); b.jumpTo(at(x + 1, z)); b.settle(x, z, 0.4); b.pound(); b.wait(1.5); b.take('jalopy'); },
   eye(b) { b.path([4, 28]); b.settle(EYE.x, EYE.z); b.pound(); b.wait(0.2); b.take('eye'); },
   die(b) {
     const p = b.p, D = DIE, die = b.hub.props.find((q) => q.kind === 'die')!;

@@ -166,3 +166,6 @@ kbd { font: 700 15px/1 var(--t); background: var(--cream); color: var(--ink); bo
 /* Paused, the list is nine long, so everybody moves up. */
 @media (min-height: 481px) { #menu:has(#homeBtn:not([hidden])) #logo { font-size: clamp(38px, min(10.6vh, 12vw), 108px); top: clamp(14px, 4vh, 44px); } #list:has(#homeBtn:not([hidden])) { gap: 0; bottom: calc(var(--bar) + 2.4vh); } #list:has(#homeBtn:not([hidden])) button { font-size: clamp(17px, 3.25vh, 27px); padding-block: clamp(4px, .82vh, 9px); } #list:has(#homeBtn:not([hidden])) button.big { font-size: clamp(25px, 4.9vh, 44px); padding-block: clamp(4px, .8vh, 9px); } }
 #courses b, #hubs b, #hatList b { font-weight: 600; } #courses b, #hubs b { font-size: 25px; }
+@media (max-height: 480px) { #menu:has(#homeBtn:not([hidden])) #logo { font-size: clamp(22px, 7.4vh, 32px); top: 12px; } #list:has(#homeBtn:not([hidden])) { width: 460px; gap: 0; bottom: calc(var(--bar) + 4px); } #list:has(#homeBtn:not([hidden])) button { padding-block: 2px; min-height: 34px !important; white-space: nowrap; } #list:has(#homeBtn:not([hidden])) button:not(.big) { padding-left: 46px; } }
+@media (max-aspect-ratio: 1/1) { #arrive { font-size: clamp(40px, 12.4vw, 104px); } #arrive.h1 { font-size: clamp(38px, 11.4vw, 104px); } }
+#arrive.h0 span { -webkit-text-stroke: .07em #4a1a1a; paint-order: stroke fill; }

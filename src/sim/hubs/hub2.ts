@@ -70,7 +70,7 @@ export function buildHub2(): HubLevel {
       const p = a.p, now = p.pos, done = a.has(hat);
       if (!done && got < 3 && !p.rail && !p.grounded) {
         const { w, f, s } = halos[got], u = w.at(now), v = w.at(was);
-        if (v[0] < f && u[0] >= f && u[0] - v[0] < 2 && Math.abs(u[1] - s) < HALO.r + 0.3 && Math.abs(now.y + 0.8 - halos[got].q.pos.y) < HALO.r + 0.3) a.earn(hat, ++got);
+        if (v[0] < f && u[0] >= f && u[0] - v[0] < 2 && Math.hypot(u[1] - s, now.y + 0.8 - halos[got].q.pos.y) < HALO.r - 0.15) a.earn(hat, ++got);
       }
       was.copy(now); halos.forEach(({ q }, i) => { q.a = done || i < got ? 1 : 0; q.b = !done && i === got ? 1 : 0; q.c = i; });
     });
