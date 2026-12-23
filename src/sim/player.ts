@@ -23,7 +23,7 @@ export type Move =
   | 'Wall jump' | 'Dive' | 'Rollout' | 'Ground pound' | 'Pound jump' | 'Ledge jump' | 'Spring' | 'Swing jump' | 'Glide' | 'Rail jump' | 'Rail grind';
 
 export interface GameEvent {
-  type: 'jump' | 'land' | 'dive' | 'pound' | 'poundLand' | 'wallTouch' | 'ledge' | 'mantle' | 'skid' | 'slide' | 'step' | 'respawn' | 'spring' | 'gate' | 'finish' | 'start' | 'lasso' | 'glide' | 'grind';
+  type: 'jump' | 'land' | 'dive' | 'pound' | 'poundLand' | 'wallTouch' | 'ledge' | 'mantle' | 'skid' | 'slide' | 'step' | 'respawn' | 'spring' | 'gate' | 'finish' | 'start' | 'lasso' | 'glide' | 'grind' | 'zap';
   move?: Move;
   pos: Vector3;
   power: number;

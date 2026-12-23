@@ -64,7 +64,7 @@ export const DEFAULTS = {
 
   // Poncho glide
   glideFall: 2.6,
-  glideSpeed: 9,
+  glideSpeed: 10.5,
   glideAccel: 22,
 
   // Rails

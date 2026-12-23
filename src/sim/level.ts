@@ -1,7 +1,8 @@
 import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Body, Collider } from './collision';
-import type { Gate } from './game';
+import { buildCourses, type Course } from './courses';
+import type { Laser } from './laser';
 import { Rail } from './rail';
 import type { Hook, Spring, Vent } from './player';
 
@@ -15,10 +16,11 @@ export interface Level {
   hooks: Hook[];
   vents: Vent[];
   rails: Rail[];
-  gates: Gate[];
+  lasers: Laser[];
+  /** The gym's own time trial first, then the obstacle courses. */
+  courses: Course[];
   signs: Sign[];
   spawn: Vector3; spawnFacing: number;
-  trialStart: { pos: Vector3; facing: number };
   killY: number;
 }
 
@@ -235,7 +237,7 @@ export function buildLevel(): Level {
   pillar(33.5, 2.8, -7.5, 1.2, 8);
   pillar(28, 3.6, -5.5, 1.2, 9);
 
-  const gates: Gate[] = [
+  const gates: Course['gates'] = [
     { pos: V(0, 1.8, -19), yaw: NORTH, radius: 2.8 },
     { pos: V(0, 3.2, -43.5), yaw: NORTH, radius: 3 },
     { pos: V(0, 11.2, -55), yaw: NORTH, radius: 3.4 },
@@ -261,11 +263,16 @@ export function buildLevel(): Level {
     return body;
   }
 
+  const lasers: Laser[] = [];
+  const courses: Course[] = [
+    { id: 'trial', name: 'Warm-up trial', blurb: 'A lap of the gym.', gates, start: { pos: V(0, 0, -15), facing: NORTH }, medals: [28, 36, 50] },
+    ...buildCourses({ box, profile, mover, signs, springs, hooks, vents, rails, lasers }),
+  ];
+
   const groundGeometry = mergeGeometries(parts)!;
   return {
-    ground: new Body(new Collider(groundGeometry)), groundGeometry, movers, springs, hooks, vents, rails, gates, signs,
+    ground: new Body(new Collider(groundGeometry)), groundGeometry, movers, springs, hooks, vents, rails, lasers, courses, signs,
     spawn: V(0, 0, 6), spawnFacing: NORTH,
-    trialStart: { pos: V(0, 0, -15), facing: NORTH },
     killY: -20,
   };
 }

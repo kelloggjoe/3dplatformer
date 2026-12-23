@@ -11,12 +11,14 @@ const C = {
  * Greybox material that reads its own geometry: walkable faces are pale, walls are teal, and slopes
  * too steep to stand on are hatched amber. Grid lines are 1 m, heavier every 4 m.
  */
+const haze = { value: 0 };
 function gridMaterial(top: number, wall: number) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0 });
   m.onBeforeCompile = (s) => {
     s.uniforms.uTop = { value: new THREE.Color(top) };
     s.uniforms.uWall = { value: new THREE.Color(wall) };
     s.uniforms.uSteep = { value: new THREE.Color(C.steep) };
+    s.uniforms.uFloor = haze;
     s.uniforms.uHaze = { value: new THREE.Color(C.haze) };
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vP; varying vec3 vN; varying float vY;')
@@ -24,7 +26,7 @@ function gridMaterial(top: number, wall: number) {
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vP; varying vec3 vN; varying float vY;
-        uniform vec3 uTop, uWall, uSteep, uHaze;
+        uniform vec3 uTop, uWall, uSteep, uHaze; uniform float uFloor;
         float line(vec2 p, float w) {
           vec2 f = fwidth(p) + 1e-5, d = abs(fract(p - .5) - .5) / f;
           vec2 l = (1. - smoothstep(w, w + 1., d)) * (1. - smoothstep(.25, .8, f));
@@ -49,7 +51,7 @@ function gridMaterial(top: number, wall: number) {
         }
         base = mix(base, base * .35, g);
         // Undersides dissolve into the haze so islands read as floating.
-        base = mix(base, uHaze, gn.y > .64 ? 0. : .85 * smoothstep(-6.5, -12., vY));
+        base = mix(base, uHaze, gn.y > .64 ? 0. : .85 * smoothstep(-6.5, -12., vY - uFloor));
         diffuseColor.rgb = base;`);
   };
   return m;
@@ -102,6 +104,10 @@ export class SceneView {
         gl_FragColor = vec4(1., 1., .97, (a * .75 + .07) * smoothstep(1., .72, u.y));
       }`,
   });
+  private cores: THREE.InstancedMesh;
+  private glows: THREE.InstancedMesh;
+  private ends: THREE.InstancedMesh;
+  private dummy = new THREE.Object3D();
   private lastHook = new THREE.Vector3();
   private beam: THREE.Mesh;
   private blob: THREE.Mesh;
@@ -202,7 +208,18 @@ export class SceneView {
     this.rope.castShadow = true;
     s.add(this.reticle, this.rope, this.loop);
 
-    level.gates.forEach((g) => {
+    const many = (g: THREE.BufferGeometry, m: THREE.Material, n: number) => {
+      const i = new THREE.InstancedMesh(g, m, Math.max(1, n));
+      i.frustumCulled = false;
+      s.add(i);
+      return i;
+    };
+    const tube = new THREE.CylinderGeometry(1, 1, 1, 10, 1, true), L = level.lasers.length;
+    this.cores = many(tube, new THREE.MeshBasicMaterial({ color: 0xffd9cf }), L);
+    this.glows = many(tube, new THREE.MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: 0.5, depthWrite: false }), L);
+    this.ends = many(new THREE.SphereGeometry(0.16, 14, 10), base, L * 2);
+
+    level.courses.flatMap((c) => c.gates).forEach((g) => {
       const m = new THREE.Mesh(new THREE.TorusGeometry(g.radius, 0.11, 12, 64), this.gateCold);
       m.position.copy(g.pos);
       m.rotation.y = g.yaw;
@@ -274,6 +291,29 @@ export class SceneView {
     this.loop.quaternion.copy(this.rope.quaternion);
   }
 
+  private drawLasers(game: Game, near: THREE.Vector3) {
+    const d = this.dummy, v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+    let n = 0;
+    for (const l of this.level.lasers) {
+      if (Math.abs(l.a.x - near.x) > 170 || Math.abs(l.a.z - near.z) > 170) continue;
+      const on = !l.on || l.on(game.time), len = v.subVectors(l.b, l.a).length();
+      d.position.addVectors(l.a, l.b).multiplyScalar(0.5);
+      d.quaternion.setFromUnitVectors(up, v.divideScalar(len));
+      // Switched-off beams leave a hair-thin line, so the pattern can be read before it bites.
+      const w = on ? 0.045 : 0.008;
+      d.scale.set(w, len, w); d.updateMatrix(); this.cores.setMatrixAt(n, d.matrix);
+      const g = on ? 0.12 + Math.sin(game.time * 22 + n) * 0.015 : 0.015;
+      d.scale.set(g, len, g); d.updateMatrix(); this.glows.setMatrixAt(n, d.matrix);
+      d.scale.setScalar(1);
+      d.position.copy(l.a); d.updateMatrix(); this.ends.setMatrixAt(n * 2, d.matrix);
+      d.position.copy(l.b); d.updateMatrix(); this.ends.setMatrixAt(n * 2 + 1, d.matrix);
+      n++;
+    }
+    this.cores.count = this.glows.count = n;
+    this.ends.count = n * 2;
+    for (const m of [this.cores, this.glows, this.ends]) m.instanceMatrix.needsUpdate = true;
+  }
+
   update(dt: number, alpha: number, game: Game, pos: THREE.Vector3, cam: THREE.Camera, hand: THREE.Object3D) {
     this.drawLasso(dt, alpha, game, hand, cam);
     this.level.movers.forEach((m, i) => {
@@ -285,11 +325,14 @@ export class SceneView {
       s.squash = Math.max(0, s.squash - dt * 2.4);
       this.springs[i].children[1].position.y = 0.2 + Math.sin(s.squash * 16) * s.squash * 0.35;
     });
-    const next = this.level.gates[game.gate];
+    this.drawLasers(game, pos);
+    // Undersides fade relative to how low the current course has taken you.
+    haze.value += (Math.min(0, game.player.safe.y) - haze.value) * Math.min(1, dt * 2);
+    const next = game.gates[game.gate], first = this.level.courses.slice(0, game.course).reduce((n, c) => n + c.gates.length, 0);
     this.gates.forEach((g, i) => {
-      const hot = i === game.gate;
+      const at = i - first, hot = at === game.gate;
       g.material = hot ? this.gateHot : this.gateCold;
-      g.visible = hot || game.running;
+      g.visible = hot || (game.running && at > game.gate && at < game.gates.length);
       const k = hot ? 1 + Math.sin(game.time * 5) * 0.02 : 0.9;
       g.scale.setScalar(k);
     });

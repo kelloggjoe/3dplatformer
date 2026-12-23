@@ -12,11 +12,12 @@ button:hover { background: #fff; }
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 #hud button { pointer-events: auto; }
 #corner { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: calc(14px + env(safe-area-inset-right)); display: flex; gap: 8px; }
-#trial { position: absolute; top: calc(12px + env(safe-area-inset-top)); left: calc(16px + env(safe-area-inset-left)); display: flex; align-items: baseline; gap: 12px;
+#trial { background: #fff6e6e0; padding: 7px 14px 8px; border-radius: 10px; position: absolute; top: calc(12px + env(safe-area-inset-top)); left: calc(16px + env(safe-area-inset-left)); display: flex; align-items: baseline; gap: 12px;
   font-family: var(--t); font-variant-numeric: tabular-nums; color: var(--ink); }
 #clock { font-size: 56px; line-height: 1; }
 #split { font-size: 26px; font-weight: 700; padding: 2px 8px; border-radius: 6px; }
 #split.up { background: var(--ink); color: var(--cream); } #split.down { background: var(--coral); color: #fff; }
+#ring { font: 600 20px/1 var(--t); }
 #call { position: absolute; left: 50%; bottom: 9%; transform: translateX(-50%); text-align: center; font: 700 34px/1 var(--t); color: var(--cream);
   text-shadow: 0 0 1px var(--ink), 0 2px 0 var(--ink), 0 0 10px #17323d99; opacity: 0; transition: opacity .35s; white-space: nowrap; }
 #call.on { opacity: 1; transition: none; }
@@ -39,6 +40,13 @@ button:hover { background: #fff; }
 .go button { min-height: 54px; font-size: 22px; padding: 0 22px; background: #ffffff24; color: var(--cream); }
 .go button:hover { background: #ffffff3d; }
 #play { background: var(--coral); color: #fff; padding: 0 38px; } #play:hover { background: #ff6551; }
+#menu h2 { font: 700 26px/1 var(--t); margin: 0 0 10px; }
+#courses { display: grid; gap: 8px; }
+#courses button { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; align-items: center; text-align: left; padding: 11px 14px; background: #ffffff1c; color: var(--cream); }
+#courses button:hover { background: #ffffff36; }
+#courses b { font-size: 23px; } #courses small { grid-column: 1 / -1; font: 500 14px/1.35 var(--b); opacity: .85; }
+.medal { font-size: 17px; font-variant-numeric: tabular-nums; }
+.gold, .silver, .bronze { color: var(--ink); padding: 4px 8px; border-radius: 6px; background: var(--sun); } .silver { background: #d5dfe3; } .bronze { background: #e2a06c; }
 #menu table { border-collapse: collapse; width: 100%; font-size: 15px; }
 #menu th { text-align: left; font-weight: 600; } #menu td, #menu th { padding: 5px 12px 5px 0; }
 #menu thead th { opacity: .7; font-weight: 500; }

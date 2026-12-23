@@ -1,4 +1,4 @@
-import { CatmullRomCurve3, Vector3 } from 'three';
+import { Box3, CatmullRomCurve3, Vector3 } from 'three';
 
 /** A grindable curve, resampled at even spacing so distance along it is cheap to look up. */
 export class Rail {
@@ -6,6 +6,7 @@ export class Rail {
   readonly length: number;
   readonly curve: CatmullRomCurve3;
   private step: number;
+  private box: Box3;
 
   constructor(points: Vector3[]) {
     this.curve = new CatmullRomCurve3(points, false, 'centripetal');
@@ -14,6 +15,7 @@ export class Rail {
     const n = Math.ceil(this.length / 0.4);
     this.pts = this.curve.getSpacedPoints(n);
     this.step = this.length / n;
+    this.box = new Box3().setFromPoints(this.pts);
   }
 
   at(s: number, pos: Vector3, tangent: Vector3) {
@@ -26,6 +28,8 @@ export class Rail {
 
   /** Distance along the rail of the point nearest `p`, or -1 if none is within `reach` sideways. */
   nearest(p: Vector3, reach: number, above: number, below: number): number {
+    const { min, max } = this.box;
+    if (p.x < min.x - reach || p.x > max.x + reach || p.z < min.z - reach || p.z > max.z + reach) return -1;
     let best = -1, bestD = Infinity;
     for (let i = 0; i + 1 < this.pts.length; i++) {
       const a = this.pts[i], b = this.pts[i + 1];

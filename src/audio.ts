@@ -75,6 +75,7 @@ export class Sound {
       case 'ledge': this.tone(240, 300, 0.05, 0.2, 'square'); this.noise(900, 400, 0.05, 0.25); break;
       case 'mantle': this.noise(400, 900, 0.12, 0.12); break;
       case 'spring': this.tone(170, 760, 0.32, 0.32); this.tone(340, 1100, 0.26, 0.1, 'sine', 0.02); break;
+      case 'zap': this.tone(1400, 90, 0.28, 0.3, 'square'); this.noise(4200, 500, 0.24, 0.5, 2); break;
       case 'respawn': this.tone(520, 260, 0.2, 0.12); break;
       case 'start': this.tone(660, 660, 0.12, 0.2); this.tone(990, 990, 0.2, 0.2, 'triangle', 0.09); break;
       case 'gate': { const f = 520 * 2 ** (power * 0.9); this.tone(f, f, 0.12, 0.2); this.tone(f * 1.5, f * 1.5, 0.18, 0.14, 'triangle', 0.06); break; }

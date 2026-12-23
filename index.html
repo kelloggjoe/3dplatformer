@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Platformer movement gym</title>
-<meta name="claude:search" content="A playable 3D platformer movement prototype in the browser. The player runs, chains triple jumps, wall jumps, dives, slides and grabs ledges , swings from hooks with a lasso, grinds rails and glides with a poncho around a floating greybox course, with a time trial, a ghost and live tuning sliders for every physics value. Works with keyboard and mouse, gamepad or touch. Similar in style to a 3D Mario movement test level.">
+<meta name="claude:search" content="A playable 3D platformer movement prototype in the browser. The player runs, chains triple jumps, wall jumps, dives, slides and grabs ledges , swings from hooks with a lasso, grinds rails and glides with a poncho around a floating greybox gym and three timed obstacle courses with laser beams, checkpoints, medals, a ghost and live tuning sliders for every physics value. Works with keyboard and mouse, gamepad or touch. Similar in style to a 3D Mario movement test level.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
@@ -12,7 +12,7 @@
 <canvas id="view"></canvas>
 
 <div id="hud">
-  <div id="trial" hidden><b id="clock">0.00</b><span id="split"></span></div>
+  <div id="trial" hidden><b id="clock">0.00</b><span id="split"></span><span id="ring"></span></div>
   <div id="corner">
     <button id="tuneBtn" type="button">Tune</button>
     <button id="pauseBtn" type="button">Pause</button>
@@ -39,9 +39,10 @@
 <main id="menu">
   <section>
     <h1 id="menuTitle">Movement gym</h1>
-    <p id="menuText">Greybox build for judging how the controls feel. Roam the stations, or run through the ring ahead of you to start the time trial.</p>
-    <div class="go"><button id="play" type="button">Play</button><button id="trialBtn" type="button">Go to time trial</button></div>
-    <p id="best"></p>
+    <p id="menuText">Greybox build for judging how the controls feel. Practise each move in the gym, then take on the obstacle courses.</p>
+    <div class="go"><button id="play" type="button">Play</button><button id="gymBtn" type="button" hidden>Back to gym</button></div>
+    <h2>Courses</h2>
+    <div id="courses"></div>
   </section>
   <section class="moves">
     <table>
@@ -53,7 +54,7 @@
         <tr><th>Dive</th><td><kbd>E</kbd> Click</td><td><kbd>X</kbd></td></tr>
         <tr><th>Lasso</th><td><kbd>F</kbd> Middle click</td><td><kbd>Y</kbd></td></tr>
         <tr><th>Camera behind</th><td><kbd>Q</kbd></td><td>Right stick press</td></tr>
-        <tr><th>Reset, trial start</th><td><kbd>R</kbd> <kbd>T</kbd></td><td><kbd>View</kbd> for trial</td></tr>
+        <tr><th>Retry, restart course</th><td><kbd>R</kbd> <kbd>T</kbd></td><td><kbd>View</kbd> to restart</td></tr>
         <tr><th>Tuning panel</th><td><kbd>Tab</kbd></td><td></td></tr>
       </tbody>
     </table>

@@ -5,7 +5,7 @@ import { Bot } from './bot';
 it('the time trial can be finished without a fall, passing every gate', () => {
   const bot = new Bot();
   const time = bot.run();
-  expect(bot.g.finished!.splits.length).toBe(bot.g.level.gates.length - 1);
+  expect(bot.g.finished!.splits.length).toBe(bot.g.gates.length - 1);
   expect(time).toBeLessThan(60);
 });
 it('the simulation is deterministic', () => {
