@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { HubLevel, Prop } from '../sim/adventure';
 import { champion, keg } from './bull';
+import { guns, lamp, outlaw, thief, torn } from './outlaw';
 import { bill } from './paint';
 import { boss, statue } from './vulture';
 
@@ -185,15 +186,9 @@ const KINDS: Record<string, (q: Prop, hub: HubLevel) => Drawn> = {
   blank: () => ({ root: new THREE.Group() }),
   /** Rides the rail in a stolen hat, sack over the shoulder. */
   thief() {
-    const root = new THREE.Group(), g = new THREE.Group(), coat = mat(0x5a3f8a), skin = mat(0xc98a6a), dark = mat(0x2a2030), gold = mat(0xffc21f, { roughness: 0.25, metalness: 0.25, emissive: 0xff9d00, emissiveIntensity: 0.35 });
-    mesh(g, cone, coat, [0, 0.75, 0], [0.42, 1, 0.42]); mesh(g, ball, skin, [0, 1.3, 0], [0.27, 0.27, 0.27]);
-    mesh(g, cube, dark, [0, 1.32, 0.2], [0.44, 0.12, 0.2]);
-    mesh(g, ball, mat(0xd8c090), [-0.3, 0.95, -0.38], [0.36, 0.42, 0.36]);
-    for (const s of [-1, 1]) { mesh(g, can, dark, [0.02, 0.18, s * 0.26], [0.09, 0.36, 0.09]); mesh(g, can, coat, [s * 0.42, 0.95, 0], [0.08, 0.5, 0.08], [0, 0, s * 1]); }
-    const hat = new THREE.Group(); for (const q of hatGeometry()) mesh(hat, q, gold); hat.position.y = 1.5; hat.scale.setScalar(0.85); g.add(hat);
-    const beam = mesh(root, new THREE.CylinderGeometry(0.28, 0.28, 34, 16, 1, true), glowMat, [0, 19, 0]); beam.castShadow = false;
-    root.add(g);
-    return { root, sync: (p, t) => { g.rotation.z = Math.sin(t * 5) * 0.1; g.rotation.x = p.a ? 0.35 + Math.sin(t * 14) * 0.08 : 0.12; hat.rotation.y = t * 0.6; } };
+    const gold = mat(0xffc21f, { roughness: 0.25, metalness: 0.25, emissive: 0xff9d00, emissiveIntensity: 0.35 }), hat = new THREE.Group(); for (const q of hatGeometry()) mesh(hat, q, gold);
+    const beam = mesh(new THREE.Group(), new THREE.CylinderGeometry(0.28, 0.28, 34, 16, 1, true), glowMat, [0, 19, 0]); beam.castShadow = false;
+    return thief(hat, beam);
   },
   water(q) {
     const root = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0x2b86a8, roughness: 0.15, transparent: true, opacity: 0.86, emissive: 0x0f4a63, emissiveIntensity: 0.6 });
@@ -227,55 +222,10 @@ const KINDS: Record<string, (q: Prop, hub: HubLevel) => Drawn> = {
     mesh(root, new THREE.TubeGeometry(c as unknown as THREE.Curve<THREE.Vector3>, 160, 0.11, 6), mat(0x8a5a34)).castShadow = false;
     return { root };
   },
-  /** Everything on the train that isn't its solid sides. Built round the middle of the loop. */
-  train() {
-    // Anything this close to the lens would only be in the way.
-    const near = <T extends THREE.Material>(m: T) => { m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vViewPosition.z < 3.6) discard;'); }; return m; };
-    const root = new THREE.Group(), iron = near(mat(0x2a363d, { metalness: 0.3 })), red = near(mat(0xb8402c)), brass = near(mat(GOLD, { metalness: 0.3, roughness: 0.35 })), glow = mat(0xffd23c, { emissive: 0xffb000, emissiveIntensity: 1.6 });
-    const at = (a: number, r: number, y: number, parent = root) => { const g = new THREE.Group(); g.position.set(Math.sin(a) * r, y, Math.cos(a) * r); g.rotation.y = a + Math.PI / 2; parent.add(g); return g; };
-    const wheels: THREE.Object3D[] = [];
-    for (let i = 0; i < 5; i++) {
-      for (const d of [-0.2, 0, 0.2]) { const w = at(i * 0.7 + d, 22.45, -1.5); const o = new THREE.Group(); mesh(o, can, iron, [0, 0, 0], [0.95, 0.25, 0.95], [Math.PI / 2, 0, 0]); mesh(o, cube, brass, [0, 0, 0], [1.5, 0.16, 0.34]); w.add(o); wheels.push(o); }
-      for (const y of [0.1, 5]) { const n = 8; for (let k = 0; k < n; k++) mesh(at(i * 0.7 - 0.26 + (k * 0.52) / (n - 1), 22.36, y), cube, i === 4 ? red : brass, [0, 0, 0], [1.75, 0.22, 0.1]); }
-    }
-    // The outlaw's face: lamp eyes over a bandana, and a cow-catcher for teeth.
-    const f = at(4 * 0.7 + 0.3, 24.9, 0); f.rotation.y -= Math.PI / 2;
-    mesh(f, cube, iron, [0.3, 2.2, 0], [0.8, 7.2, 4.9]);
-    mesh(f, can, iron, [0.9, 3.2, 0], [2.3, 1, 2.3], [0, 0, Math.PI / 2]);
-    mesh(f, new THREE.TorusGeometry(2.3, 0.2, 8, 36).rotateY(Math.PI / 2), brass, [1.4, 3.2, 0]);
-    // Bandana: a triangle knotted across the boiler.
-    const cloth = new THREE.Shape(); cloth.moveTo(-2.5, 0.35); cloth.lineTo(2.5, 0.35); cloth.quadraticCurveTo(1.6, -1.4, 0, -2.9); cloth.quadraticCurveTo(-1.6, -1.4, -2.5, 0.35);
-    mesh(f, new THREE.ExtrudeGeometry(cloth, { depth: 0.18, bevelEnabled: true, bevelSize: 0.06, bevelThickness: 0.06, bevelSegments: 1 }).rotateY(Math.PI / 2), red, [1.5, 3, 0]);
-    for (let k = -2; k <= 2; k++) for (const y of [2.8, 2]) if (Math.abs(k) < (y > 2.5 ? 3 : 2)) mesh(f, ball, mat(CREAM), [1.74, y, k * 0.8], [0.08, 0.13, 0.13]);
-    const eyes = [-1, 1].map((s) => { const g = new THREE.Group(); g.position.set(1.45, 4.25, s * 0.95); mesh(g, ball, glow, [0, 0, 0], [0.3, 0.5, 0.56]); mesh(g, cube, iron, [0.22, 0.42, 0], [0.4, 0.34, 1.5], [s * -0.4, 0, 0]); f.add(g); return g; });
-    for (let k = -3; k <= 3; k++) mesh(f, cube, brass, [2 - Math.abs(k) * 0.25, -0.7, k * 0.62], [0.22, 2.1, 0.22], [0, 0, 0.6]);
-    const smoke = Array.from({ length: 7 }, () => { const m = new THREE.Mesh(ball, new THREE.MeshStandardMaterial({ color: 0xf4ead8, transparent: true, opacity: 0.7, roughness: 1 })); root.add(m); return m; });
-    return { root, sync: (p, t) => {
-      const turned = Math.atan2(Math.sin(p.yaw - p.prevYaw), Math.cos(p.yaw - p.prevYaw));
-      for (const w of wheels) w.rotation.z -= turned * 24 * 1.4;
-      smoke.forEach((s, i) => { const k = (t * 0.55 + i / 7) % 1, a = 2.8 - k * 0.7; s.position.set(Math.sin(a) * 24.9, 9 + k * 5, Math.cos(a) * 24.9); s.scale.setScalar(0.5 + k * 1.5); (s.material as THREE.MeshStandardMaterial).opacity = 0.7 * (1 - k); });
-      glow.emissiveIntensity = p.a ? 0.2 + Math.abs(Math.sin(t * 20)) * 0.6 : 1.6 + p.b * 0.5;
-      eyes.forEach((q, i) => { q.rotation.x = p.a ? Math.sin(t * 9 + i) * 0.4 : 0; });
-    } };
-  },
-  lamp() {
-    const root = new THREE.Group(), m = mat(GOLD, { emissive: 0xffa000, emissiveIntensity: 1 }), rim = mat(INK);
-    mesh(root, can, rim, [0, 0, 0], [1.05, 0.12, 1.05], [Math.PI / 2, 0, 0]); mesh(root, can, m, [0, 0, 0.05], [0.8, 0.16, 0.8], [Math.PI / 2, 0, 0]);
-    return { root, sync: (p, t) => { m.color.set(p.a ? 0x3fd0a4 : GOLD); m.emissive.set(p.a ? 0x18a070 : 0xffa000); m.emissiveIntensity = p.a ? 0.7 : 0.7 + Math.sin(t * 7) * 0.5; } };
-  },
-  gun() {
-    const root = new THREE.Group(), m = mat(0x39464d, { emissive: 0xff3a14, emissiveIntensity: 0 });
-    for (const y of [0.6, 1.8, 3, 4.2, 5.4]) { mesh(root, can, m, [0, y, 0.1], [0.24, 0.5, 0.24], [Math.PI / 2, 0, 0]); }
-    mesh(root, cube, mat(INK), [0, 3, 0], [0.7, 6.4, 0.16]);
-    return { root, sync: (p, t) => { m.emissiveIntensity = Math.min(1, p.a) * (1.4 + Math.sin(t * 40) * 0.4); } };
-  },
-  part(q) {
-    const root = new THREE.Group(), iron = mat(0x3a464d, { metalness: 0.3 }), brass = mat(GOLD, { metalness: 0.3, roughness: 0.35 }), red = mat(0xb8402c);
-    if (q.a === 0) { mesh(root, can, iron, [0, 0.6, 0], [1.7, 1.2, 1.7]); mesh(root, can, red, [0, 1.9, 1.4], [0.55, 3.6, 0.55], [1.2, Math.PI, 0]); mesh(root, ball, iron, [0, 1.6, 0], [1.2, 1.1, 1.2]); }
-    else if (q.a === 1) { mesh(root, new THREE.TorusGeometry(1.7, 0.4, 10, 28), brass, [0, 2, 0], [1, 1, 1], [0, Math.PI / 2, 0]); for (let i = 0; i < 4; i++) mesh(root, cube, iron, [0, 2, 0], [0.3, 3.6, 0.3], [0, Math.PI / 2, 0]).rotation.x = i * 0.785; mesh(root, cube, iron, [0, 0.3, 0], [1.6, 0.6, 2]); }
-    else { mesh(root, can, iron, [0, 1.2, 0], [0.8, 2.6, 0.8]); mesh(root, new THREE.CylinderGeometry(1.5, 0.8, 1.2, 24), red, [0, 3, 0]); mesh(root, new THREE.TorusGeometry(1.5, 0.14, 8, 28).rotateX(Math.PI / 2), brass, [0, 3.6, 0]); }
-    return { root };
-  },
+  train: () => outlaw(),
+  lamp: () => lamp(),
+  gun: () => guns(),
+  part: (q) => torn(q),
   /** A burning floor with a hole or two in it. */
   fan(q) {
     const root = new THREE.Group(), step = (Math.PI * 2) / q.c, clear = (color: number) => new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide }), hot = clear(0xf0431f), rim = clear(0xffe0b8);

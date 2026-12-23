@@ -49,6 +49,7 @@ export class Frame {
 /** What a block is dressed as, once a hub has a look. Only the drawing cares. */
 export const SKIN = { street: 0, felt: 1, chip: 2, deco: 3, wood: 4, steel: 5, card: 6, dice: 7, roulette: 8, carpet: 9, door: 10, brass: 11,
   rock: 20, road: 21, timber: 22, shack: 23, adobe: 24, hull: 25, crate: 26, tank: 27, arena: 28, fence: 29, poster: 30, mast: 31, gate: 32,
+  deck: 40, flats: 41, cargo: 42, vat: 43, tower: 44, ad: 45, shutter: 46, pier: 47, hot: 48, car: 49, flyover: 50, lid: 51, turntable: 52,
   /** Solid, but not drawn: something in the view stands here. */
   clear: 99 } as const;
 export type Skin = keyof typeof SKIN;

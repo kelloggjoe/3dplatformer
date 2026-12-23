@@ -53,8 +53,11 @@ export class Train implements Boss {
 
   constructor(private k: HubKit, private c: Vector3) {
     this.start = c.clone().add(new Vector3(0, 0, 9));
+    k.paint('pier', c);
     k.pillar(c.x, c.y - 2.2, c.z, 29.6, 5, 56);
+    k.paint('turntable', c);
     k.pillar(c.x, c.y, c.z, ISLAND, 3, 48);
+    k.paint('pier', c);
     // Track bed under the cars.
     k.parts.push(sector(NEAR + 0.6, FAR - 0.6, 0, Math.PI * 2, -2.3, -1.95).translate(c.x, c.y, c.z));
     // Hot, so nobody takes it for a floor.

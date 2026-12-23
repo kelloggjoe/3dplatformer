@@ -280,5 +280,33 @@ export const BRUSHES = `
     for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) { vec2 g = vec2(float(x), float(y)), o = g + vec2(h2(i + g), h2(i + g + 37.)) * .8 + .1 - f; float d = dot(o, o); if (d < a) { b = a; a = d; } else if (d < b) b = d; }
     return sqrt(b) - sqrt(a);
   }`;
+/** A cel material whose colour is worked out from the paint on each block. `body` sets `base`, and may add to `glow`. */
+export function painted(key: string, uniforms: Record<string, THREE.IUniform>, common: string, body: string, lift = '0.') {
+  const m = cel(0xffffff);
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, uniforms);
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 box, ext; varying vec3 vP, vN, vW; varying vec4 vBox, vExt; varying mat3 vTurn;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvP = position; vN = normal; vBox = box; vExt = ext; vW = (modelMatrix * vec4(position, 1.)).xyz; vTurn = mat3(modelMatrix);\ntransformed += normal * (${lift});`)
+      // Sides sit a hair behind the tops they meet, or joins between floors show as dotted lines.
+      .replace('#include <project_vertex>', '#include <project_vertex>\nif (abs(normal.y) < .3) gl_Position.z += min(5e-4 * max(gl_Position.w, .5), .06 / max(gl_Position.w, .5));');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vP, vN, vW; varying vec4 vBox, vExt; varying mat3 vTurn;\n${BRUSHES}\n${common}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec3 gn = normalize(vN), base = vec3(1.), glow = vec3(0.), rel = vP - vBox.xyz;
+        float skin = floor(vExt.w + .5), id = floor(vExt.z + .5), r = length(rel.xz), ang = atan(rel.x, rel.z);
+        bool top = gn.y > .64;
+        float along = gn.z * vP.x - gn.x * vP.z;
+        // Where on this face: across from the middle, up from the foot. And how far in from the edge of the top.
+        vec2 q = vec2(dot(rel.xz, vec2(gn.z, -gn.x)), rel.y + vExt.y); float hw = abs(gn.z) * vBox.w + abs(gn.x) * vExt.x, rim = min(vBox.w - abs(rel.x), vExt.x - abs(rel.z));
+        // The sun, for shade that changes colour as well as brightness.
+        float lit = smoothstep(.08, .16, dot(normalize(vTurn * gn), vec3(.343, .839, .42)));
+        ${body}
+        diffuseColor.rgb = base;`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += glow;');
+  };
+  m.customProgramCacheKey = () => key;
+  return m;
+}
 /** Repeatable dice. */
 export const dice = (seed: number) => { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; };

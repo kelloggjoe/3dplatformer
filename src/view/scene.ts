@@ -6,6 +6,7 @@ import { DRONE_R } from '../sim/player';
 import { City, coat } from './city';
 import { Frontier } from './frontier';
 import type { Stage } from './stage';
+import { Sunport } from './sunport';
 import { PropsView } from './props';
 
 const C = {
@@ -140,7 +141,7 @@ export class SceneView {
     this.renderer.toneMapping = THREE.NoToneMapping;
     const s = this.scene;
     const hub = 'boss' in level ? (level as HubLevel) : null;
-    const stage: Stage | null = this.stage = hub?.index === 2 ? new City(hub) : hub?.index === 0 ? new Frontier(hub) : null;
+    const stage: Stage | null = this.stage = hub?.index === 2 ? new City(hub) : hub?.index === 1 ? new Sunport(hub) : hub?.index === 0 ? new Frontier(hub) : null;
     s.fog = stage?.fog ?? new THREE.Fog(C.haze, 60, 210);
 
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 16), new THREE.ShaderMaterial({

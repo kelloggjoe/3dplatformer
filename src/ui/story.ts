@@ -5,7 +5,7 @@ import { HUB_COUNT } from '../sim/hubs';
 
 const $ = (id: string) => document.getElementById(id)!;
 const el = (tag: string, cls = '', text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
-export const HUB_NAMES = ['The Golden Frontier', 'Switchback Junction', 'The Lonesome Strip'];
+export const HUB_NAMES = ['The Golden Frontier', 'Sunport', 'The Lonesome Strip'];
 export const PATCH_NAMES = ['Horseshoe patch', 'Wagon wheel patch', 'Feather patch'];
 const GEAR = { boots: 'spur boots', poncho: 'poncho' };
 export const clockText = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { HubLevel } from '../sim/adventure';
 import { dress, type Skin } from '../sim/hubs/kit';
 import { box, circle, crag, facet, join, type Pt } from './crag';
-import { BRUSHES, canvas, cel, dice, fuse, glsl, taper } from './paint';
+import { BRUSHES, canvas, cel, dice, fuse, glsl, painted, taper } from './paint';
 import type { Stage } from './stage';
 
 /** Monument Valley in outer space: hot rock, cool shade, and a sky that is already half night. */
@@ -66,19 +66,9 @@ const clock = { value: 0 };
 const shared: { brand?: THREE.Texture; poster?: THREE.Texture } = {};
 /** Every solid surface out here. */
 export function surface() {
-  const m = cel(0xffffff);
   shared.brand ??= canvas(128, 128, (x) => { x.translate(14, 14); brand(x, '#fff'); });
   shared.poster ??= rodeo(1024, 640);
-  m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uT: clock, uBrand: { value: shared.brand }, uPoster: { value: shared.poster } });
-    s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 box, ext; varying vec3 vP, vN, vW; varying vec4 vBox, vExt; varying mat3 vTurn;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position; vN = normal; vBox = box; vExt = ext; vW = (modelMatrix * vec4(position, 1.)).xyz; vTurn = mat3(modelMatrix);\nif (ext.w > 21.5) transformed += normal * .012;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nif (abs(normal.y) < .3) gl_Position.z += min(5e-4 * max(gl_Position.w, .5), .06 / max(gl_Position.w, .5));');
-    s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>
-        varying vec3 vP, vN, vW; varying vec4 vBox, vExt; varying mat3 vTurn; uniform float uT; uniform sampler2D uBrand, uPoster;
-        ${BRUSHES}
+  return painted('frontier', { uBrand: { value: shared.brand }, uPoster: { value: shared.poster } }, `uniform sampler2D uBrand, uPoster;
         const vec3 SAND = ${glsl(F.sand)}, SUN = ${glsl(F.sun)}, ORANGE = ${glsl(F.orange)}, RED = ${glsl(F.red)}, SHADE = ${glsl(F.shade)}, WOOD = ${glsl(F.wood)}, TURQ = ${glsl(F.turq)}, BONE = ${glsl(F.bone)}, RUST = ${glsl(F.rust)}, IRON = ${glsl(F.iron)};
         // Layers laid down one sea at a time: thick pale sandstone over thin red shale.
         vec3 strata(vec3 p, float along) {
@@ -97,21 +87,14 @@ export function surface() {
         vec3 planks(vec2 p, float w, vec3 a) { float x = p.x / w, i = floor(x); vec3 c = a * (.8 + h1(i + 2.) * .42); c *= 1. + grain(vec2(p.x * 3., p.y * .35), 3.) * .3; float n = p.y / 3.1 + h1(i) * 3.; c *= 1. - max(stripe(x, .045), stripe(n, .012)) * .52; return c; }
         // Sheet iron: ridges, laps, and wherever the paint has given up.
         vec3 tin(vec2 p, vec3 a) { float x = p.x / .42, r = fract(x), f = smoothstep(.3, .9, fwidth(x)); vec3 c = a * mix(mix(.8, 1.12, smoothstep(.0, .5, r) * smoothstep(1., .5, r) * 2.), .97, f); vec2 sh = vec2(p.x / 2.52, p.y / 3.6); float o = h2(floor(sh)); c = mix(c, c * .86, step(.6, o)); float e = soft(p * .5) * .75 + soft(p * 1.9) * .25 + (o - .5) * .3; c = mix(c, RUST * (.9 + r * .3), smoothstep(.62, .67, e)); return c * (1. - max(stripe(sh.x, .012), stripe(sh.y, .012)) * .4); }
+        vec2 longSide(vec2 p, float a, float b) { return a > b ? p : p.yx; }
         vec3 plates(vec2 p, vec3 a, float id) { vec2 q = vec2(p.x / 2.6, p.y / 1.7); q.x += h1(floor(q.y) + id) * .6; vec2 i = floor(q), f = fract(q); vec3 c = a * (.9 + h2(i + id) * .2); c = mix(c, TURQ * .8, step(.84, h2(i + id + 4.))); float e = soft(p * .42 + id) * .75 + soft(p * 1.7) * .25; c = mix(c, RUST, smoothstep(.62, .66, e)); c = mix(c, c * vec3(.86, .74, .62), smoothstep(.54, .6, e) * .8); vec2 d = min(f, 1. - f) * vec2(2.6, 1.7); float g = min(d.x, d.y), w = fwidth(p.x) + fwidth(p.y); c *= 1. - (1. - smoothstep(.02, .035 + w, g)) * .5 * (1. - smoothstep(.2, .7, w)); vec2 rv = abs(fract(p / .43) - .5); c *= 1. + (1. - smoothstep(.1, .16, length(rv))) * step(g, .24) * step(.1, g) * .22 * (1. - smoothstep(.05, .2, w)); return c; }
         vec3 ground(vec3 p) {
           float n = soft(p.xz * .11) * .6 + soft(p.xz * .37) * .4, w = soft(p.xz * 1.9) * .6 + soft(p.xz * 6.) * .4;
           vec3 c = mix(SAND, SUN, smoothstep(.4, .66, n) * .55 + (w - .5) * .16);
           float r = sin((p.x * .5 + p.z * 1.1 + soft(p.xz * .35) * 5.) * 3.2); c *= 1. + r * .035 * smoothstep(.55, .4, n) * (1. - smoothstep(.3, 1., fwidth(p.x) * 3.));
           return c * (1. + brush(p.xz) * .1);
-        }`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
-        vec3 gn = normalize(vN), base, rel = vP - vBox.xyz;
-        float skin = floor(vExt.w + .5), id = floor(vExt.z + .5), r = length(rel.xz), ang = atan(rel.x, rel.z);
-        bool top = gn.y > .64;
-        float along = gn.z * vP.x - gn.x * vP.z;
-        // Where on this face: across from the middle, up from the foot.
-        vec2 q = vec2(dot(rel.xz, vec2(gn.z, -gn.x)), rel.y + vExt.y); float hw = abs(gn.z) * vBox.w + abs(gn.x) * vExt.x;
-        float rim = min(vBox.w - abs(rel.x), vExt.x - abs(rel.z));
+        }`, `
         if (skin == 20. || skin == 21.) {
           if (top) {
             base = ground(vP);
@@ -184,13 +167,8 @@ export function surface() {
           float dent = soft(vP.xy * .8 + vP.z); base = IRON * (1.9 + dent * .8) * (1. + brush(vec2(vP.x + vP.z, vP.y)) * .2); base = mix(base, RUST, smoothstep(.55, .7, dent) * .7); base *= 1. - max(stripe(q.x / 1.5, .03), stripe(q.y / 1.75, .03)) * .5; float e = min(hw - abs(q.x), min(q.y, vExt.y - q.y)); if (vExt.y > 2.) { base = mix(base, step(.5, fract((q.x + q.y) * .8)) > .5 ? ${glsl(0xd8a030)} : IRON * .9, step(q.y, 1.) * step(.25, q.y)); vec2 u = vec2(q.x / 4.6 + .5, (q.y - 1.7) / 4.6); base = mix(base, BONE, texture2D(uBrand, u).a * step(abs(u.x - .5), .5) * step(abs(u.y - .5), .5) * .85); } else base = mix(base, step(.5, fract(vP.x * .7 + vP.y * .7)) > .5 ? ${glsl(0xd8a030)} : IRON, .85); base *= 1. - ring(e, .12, .03) * .4;
         }
         // Whatever the sun misses goes violet, and the canyon keeps its own dusk.
-        float lit = dot(normalize(vTurn * gn), vec3(.343, .839, .42)); base *= mix(vec3(.66, .5, .74), vec3(1.), smoothstep(.08, .16, lit));
-        if (skin == 20. || skin == 28.) base = mix(base, base * vec3(.5, .4, .72) + SHADE * .12, smoothstep(-6., -34., vW.y) * .8);
-        diffuseColor.rgb = base;`)
-      .replace('vec3 plates(', 'vec2 longSide(vec2 p, float a, float b) { return a > b ? p : p.yx; }\nvec3 plates(');
-  };
-  m.customProgramCacheKey = () => 'frontier';
-  return m;
+        base *= mix(vec3(.66, .5, .74), vec3(1.), lit);
+        if (skin == 20. || skin == 28.) base = mix(base, base * vec3(.5, .4, .72) + SHADE * .12, smoothstep(-6., -34., vW.y) * .8);`, 'ext.w > 21.5 && abs(ext.w - 28.) > .5 ? .02 : 0.');
 }
 
 // ───────────── Sky ─────────────

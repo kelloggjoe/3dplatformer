@@ -8,20 +8,33 @@ import { Train } from './train';
 
 const mod = (x: number, n: number) => ((x % n) + n) % n;
 
-/** Switchback Junction: a rail yard hung in a canyon. Rails and walls, at speed. */
+/** What stands about on the plaza, drawn by the view: x0, z0, x1, z1, height. */
+export const STALLS: [number, number, number, number, number][] = [
+  [-38, 40.4, -32.4, 43, 2.7], [-29.4, 43.4, -24, 45.8, 2.7], [31.4, 43, 37, 45.6, 2.7], [23.4, 43.8, 28.6, 46.2, 2.7],
+  [-19.4, -25.6, -14.6, -23.4, 2.7], [-39.4, -24.6, -37.4, -20.4, 0.1], [20.4, -25.2, 24.6, -23.2, 1.7], [26.4, 11, 28.4, 13.8, 1.8],
+];
+/** Old apartment blocks along the edge of the plaza, tall enough that nobody looks for a way up: middle x, z, size, roof. */
+export const BLOCKS: [number, number, number, number, number][] = [[12, 58, 15, 13, 19], [30, 59, 17, 14, 25], [-29, 58, 19, 13, 22], [54, 40, 13, 20, 21]];
+
+/** Sunport: a railway plaza built out over the harbour. Rails and walls, at speed. */
 export function buildHub2(): HubLevel {
   const k = new HubKit(), { box, pillar, launcher, spring } = k;
+  k.paint('deck');
 
   // ───────────── The yard ─────────────
   box(-32, -4, -26, 32, 0, 40);
   for (const [x, z, r] of [[-30, 36, 12], [30, 36, 12], [-32, -20, 11]]) pillar(x, 0, z, r, 4, 12);
   // Engine shed, and three water tanks behind it, off to one side of the view to the gate.
-  box(5.5, 0, -2, 18, 3.6, 10); box(2.5, 0, 2, 5.5, 1.8, 7);
+  k.paint('flats'); box(5.5, 0, -2, 18, 3.6, 10); k.paint('cargo'); box(2.5, 0, 2, 5.5, 1.8, 7);
   const tanks = [V(8.4, 6.2, -6.4), V(15.8, 6.2, -6.4), V(12.1, 6.2, -11.9)];
-  for (const [i, t] of tanks.entries()) if (i < 2) pillar(t.x, t.y, t.z, 3.2, 6.2, 24);
+  k.paint('vat'); for (const [i, t] of tanks.entries()) if (i < 2) pillar(t.x, t.y, t.z, 3.2, 6.2, 24);
+  k.paint('cargo');
   // Steps up to the loop line.
   box(-15, 0, 20, -10, 2.4, 26); box(-19.6, 0, 20, -15, 4.6, 26);
   box(8, 0, 19, 13, 2.4, 25); box(13, 0, 19, 18.4, 4.8, 25);
+  k.paint('flats'); for (const [x, z, w, d, h] of BLOCKS) box(x - w / 2, -4, z - d / 2, x + w / 2, h, z + d / 2);
+  k.paint('clear'); for (const [x0, z0, x1, z1, h] of STALLS) box(x0, 0, z0, x1, h, z1);
+  k.paint('deck');
 
   // ───────────── Lane Change ─────────────
   {
@@ -53,7 +66,7 @@ export function buildHub2(): HubLevel {
     // One wall with a floor under it, and a spring back up.
     w.block(-1, 18, -5, 3.4, -4.6, -3);
     w.spring(14.5, -3, -3, 5.5);
-    w.block(2.5, 15.5, 2.1, 3.3, -4.6, 7);
+    k.paint('ad'); w.block(2.5, 15.5, 2.1, 3.3, -4.6, 7); k.paint('deck');
     w.plat(21.5, 0, 0, 8, 9);
     const z = w.to(25.5);
     for (let i = 0; i < 3; i++) wall(z, i, 0);
@@ -62,10 +75,12 @@ export function buildHub2(): HubLevel {
     for (let i = 0; i < 4; i++) {
       const side = i % 2 ? -1 : 1, f = 3 + i * 10.5, in0 = side > 0 ? 2.1 : -3.1;
       // A frame that stays put, so the opening always reads as a doorway.
+      k.paint('cargo');
       for (const e of [f - 0.5, f + 11.5]) s.block(e - 0.3, e + 0.3, side > 0 ? 3.1 : -4.6, side > 0 ? 4.6 : -3.1, -5 + i * 2, 7.6 + i * 3.4);
       const b = s.slab(f, f + 11, in0, in0 + 1, -4 + i * 2, 7 + i * 3.4, (t, o) => { o[1] = side * 2.8 * (1 - shutter(t, i)); }, 'door');
       b.grip = true;
     }
+    k.paint('deck');
     s.plat(56.5, 0, 6, 13, 11);
     k.hat({ id: 'shutters', name: 'Shutter Canyon', hint: 'West of the yard the walls keep opening and closing. They keep good time.', solve: 'Run along the first wall, kick from wall to wall up the zigzag, then watch the four shutters close one after another and set off as the first one comes out.' },
       s.P(59, 0, 7.2), V(-30, 0, 8));
@@ -118,10 +133,11 @@ export function buildHub2(): HubLevel {
     const c = V(39, 0, -14);
     box(30, -4, -23, 48, 0, 14.1);
     // Three walls and a glass front, so you can see the whole climb from the yard.
-    box(30, 0, -23, 31, 30, -5); box(47, 0, -23, 48, 30, -5); box(31, 0, -23, 47, 30, -22);
+    k.paint('tower'); box(30, 0, -23, 31, 30, -5); box(47, 0, -23, 48, 30, -5); box(31, 0, -23, 47, 30, -22);
     for (const [x0, y0, x1, y1] of [[31, 0, 37, 30], [41, 0, 47, 30], [37, 4, 41, 30]]) k.fences.push(new Body(new Collider(clean(new BoxGeometry(x1 - x0, y1 - y0, 0.4).translate((x0 + x1) / 2, (y0 + y1) / 2, -5.4))), 'fence'));
     k.prop('glass', V(39, 0, -5.4), 16).a = 30;
     // Back and forth along the back wall.
+    k.paint('deck');
     const ledge = (x: number, top: number, w = 3.6) => box(x - w / 2, top - 0.8, -22, x + w / 2, top, -17.4);
     ledge(33.2, 2, 4.4); ledge(45.2, 4.2); ledge(32.8, 6.4); ledge(45.2, 8.6);
     // Then up the middle between two walls.
@@ -174,11 +190,11 @@ export function buildHub2(): HubLevel {
     for (let i = 0; i < 2; i++) wall(e, i, 0, -1);
     e.plat(33.5, 0, 2, 9, 10);
     const top = e.P(38, 0, 2);
-    k.road([top, V(top.x + 6, 2, -65), V(top.x + 20, -2, -67), V(top.x + 34, -5, -61), V(top.x + 46, -6, -62)], 4);
+    k.paint('flyover'); k.road([top, V(top.x + 6, 2, -65), V(top.x + 20, -2, -67), V(top.x + 34, -5, -61), V(top.x + 46, -6, -62)], 4);
     const f = k.frame(top.x + 46, -6, -62, EAST);
-    f.block(-0.2, 18, -8, 8, -2, 0);
+    k.paint('deck'); f.block(-0.2, 18, -8, 8, -2, 0); k.paint('cargo');
     for (const s of [-1, 1]) f.block(7, 14, s > 0 ? 2.5 : -7, s > 0 ? 7 : -2.5, 0, 4.6);
-    f.block(13, 14, -2.5, 2.5, 0, 4.6);
+    f.block(13, 14, -2.5, 2.5, 0, 4.6); k.paint('deck');
     const hat = k.hat({ id: 'spark', name: 'Beat the Spark', hint: 'Light the fuse at the north-west corner, then get to the far end and stamp it out.', solve: 'Cross the plate and go: rail, two rings, four drones, two walls, then roll down the hill and ground pound the post before the spark gets there.' },
       f.P(10.8, 0, 1.1), V(-37, 0, -22));
     const T = 29, plate = k.prop('plate', V(-41, 0, -22), 5, WEST), spark = k.prop('spark', V(-41, 0, -18), 1, 0, false);
@@ -212,6 +228,7 @@ export function buildHub2(): HubLevel {
   // ───────────── Tapped Out (secret) ─────────────
   {
     const t = tanks[2];
+    k.paint('vat', V(t.x, 0, t.z));
     k.parts.push(sector(2.5, 3.2, 0, Math.PI, 0, 6.2).translate(t.x, 0, t.z), sector(2.5, 3.2, Math.PI, Math.PI * 2, 0, 6.2).translate(t.x, 0, t.z));
     const lid = k.mover(new CylinderGeometry(2.5, 2.5, 0.4, 24), (_, b) => { b.pos.set(t.x, 6, t.z); }, 'crack');
     const hat = k.hat({ id: 'tank', name: 'Tapped Out', secret: true, hint: 'Three water tanks. One of them sounds hollow.', solve: 'Climb the engine shed, hop onto the tanks and ground pound the cracked lid of the one at the back.' }, V(t.x, 1.2, t.z), V(3, 3.6, 0));
@@ -222,7 +239,7 @@ export function buildHub2(): HubLevel {
 
   // ───────────── Updraft (secret, poncho) ─────────────
   {
-    box(-46, -4, 30, -38, 0, 40);
+    k.paint('deck'); box(-46, -4, 30, -38, 0, 40);
     k.vent(-44, 0, 35, 2.3, 15, 12);
     // Off the top of the wind onto a rail that hangs in the air, down it, and off the end with the poncho open.
     const sky = new Rail([V(-51, 11.5, 39), V(-60, 9.4, 45), V(-69, 7, 55), V(-73, 6.4, 67), V(-73, 7.6, 76)]);
@@ -236,8 +253,9 @@ export function buildHub2(): HubLevel {
 
   // ───────────── The Outlaw Train ─────────────
   const c = V(0, 8, -116), boss = new Train(k, c);
+  k.paint('cargo');
   for (const x of [-1, 1]) box(x > 0 ? 4.5 : -6.5, -4, -28, x > 0 ? 6.5 : -4.5, 9, -26);
-  box(-6.5, -4, -38, 6.5, 0, -26);
+  k.paint('deck'); box(-6.5, -4, -38, 6.5, 0, -26);
   k.mover(new BoxGeometry(9, 7, 0.8), (_, b) => { b.pos.set(0, 3.5 - gate.a * 7.2, -27); }, 'door');
   const gate = k.prop('gate', V(0, 0, -27), 9);
   const there = launcher(V(0, 0, -34), c.clone().add(V(0, 0.1, 9)), 16, 2.6, NORTH), back = launcher(c.clone().add(V(-9, 0, 6)), V(0, 0.2, -10), 16, 2.6, SOUTH);
@@ -246,14 +264,14 @@ export function buildHub2(): HubLevel {
   wind.on = false;
   const rematch = k.stake(c.clone().add(V(9, 0, 6)), (a) => a.begin(), false, 'gong');
   return k.finish({
-    index: 1, name: 'Switchback Junction', spawn: V(0, 0, 36), spawnFacing: NORTH, killY: -27, boss,
+    index: 1, name: 'Sunport', spawn: V(0, 0, 36), spawnFacing: NORTH, killY: -27, boss,
     arena: { pos: c, radius: 14, name: 'Turntable', zoom: 14 },
     fence: k.ring(c, 28.6, 30), rematch,
     gate: { pos: V(0, 3, -27), look: V(6, 6, -4) },
     gear: { kind: 'poncho', name: 'Poncho', how: 'Jump again in the air and hold to glide. Vents carry you up', prop: k.prop('poncho', c, 1, 0, false) },
     exit: { how: 'Ride the vent out', open: (_, on) => { wind.on = on; }, gone: (a) => a.p.state === 'glide' && a.p.pos.y > c.y + 24 && Math.hypot(a.p.pos.x - c.x, a.p.pos.z - c.z) < 14 },
     tour: [
-      [V(58, 34, 62), V(0, 4, 0)],
+      [V(-54, 27, 22), V(8, 3, -8)],
       [V(-34, 26, -70), V(4, 9, -114)],
       [V(-7, 7, 47), V(0, 4, 20)],
     ],
@@ -262,7 +280,7 @@ export function buildHub2(): HubLevel {
   /** One wall of a zigzag: right, left, right, each 2 m higher. */
   function wall(f: Frame, i: number, u: number, first = 1) {
     const at = 3 + i * 10.5, side = (i % 2 ? -1 : 1) * first;
-    f.block(at, at + 12, side > 0 ? 2.1 : -3.3, side > 0 ? 3.3 : -2.1, u - 5 + i * 2, u + 7 + i * 3.4);
+    k.paint('ad'); f.block(at, at + 12, side > 0 ? 2.1 : -3.3, side > 0 ? 3.3 : -2.1, u - 5 + i * 2, u + 7 + i * 3.4); k.paint('deck');
   }
 }
 
