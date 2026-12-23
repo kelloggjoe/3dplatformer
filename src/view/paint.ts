@@ -250,3 +250,35 @@ export function thin(root: THREE.Object3D, near: { value: number }) {
     q.customProgramCacheKey = () => 'near';
   } });
 }
+
+/** A tube that changes thickness along its length. Beaks, arms, necks. */
+export function taper(pts: [number, number, number][], radii: number[], sides = 9, flat = 1) {
+  const c = new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(...q))), n = 14, g = new THREE.TubeGeometry(c, n, 1, sides, false), p = g.getAttribute('position');
+  for (let i = 0; i <= n; i++) {
+    const m = c.getPointAt(i / n), k = (i / n) * (radii.length - 1), a = Math.floor(Math.min(k, radii.length - 2)), r = radii[a] + (radii[a + 1] - radii[a]) * (k - a);
+    for (let j = 0; j <= sides; j++) { const q = i * (sides + 1) + j; p.setXYZ(q, m.x + (p.getX(q) - m.x) * r * flat, m.y + (p.getY(q) - m.y) * r, m.z + (p.getZ(q) - m.z) * r); }
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Colour as the shader wants it. */
+export const glsl = (hex: number) => { const c = new THREE.Color(hex); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
+/** Noise and line helpers every painted surface shares. */
+export const BRUSHES = `
+  float h1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+  float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  // Blocky brushwork that melts away before it can shimmer.
+  float grain(vec2 p, float n) { vec2 q = p * n; return mix(h2(floor(q)) - .5, 0., smoothstep(.35, 1.1, max(fwidth(q.x), fwidth(q.y)))); }
+  float brush(vec2 p) { return grain(p, 1.3) * .5 + grain(p, 5.) * .5; }
+  float soft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + 1.), f.x), f.y); }
+  float stripe(float x, float w) { float f = fwidth(x) + 1e-4, d = abs(fract(x - .5) - .5); return (1. - smoothstep(w, w + f, d)) * (1. - smoothstep(.3, .9, f)); }
+  float ring(float r, float at, float w) { float f = fwidth(r) + 1e-4; return 1. - smoothstep(w, w + f, abs(r - at)); }
+  // Mud when it dries: how close to the edge of a tile, 0 on the crack.
+  float crack(vec2 p) {
+    vec2 i = floor(p), f = fract(p); float a = 9., b = 9.;
+    for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) { vec2 g = vec2(float(x), float(y)), o = g + vec2(h2(i + g), h2(i + g + 37.)) * .8 + .1 - f; float d = dot(o, o); if (d < a) { b = a; a = d; } else if (d < b) b = d; }
+    return sqrt(b) - sqrt(a);
+  }`;
+/** Repeatable dice. */
+export const dice = (seed: number) => { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; };

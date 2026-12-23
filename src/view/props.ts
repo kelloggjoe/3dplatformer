@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import type { HubLevel, Prop } from '../sim/adventure';
+import { champion, keg } from './bull';
 import { bill } from './paint';
 import { boss, statue } from './vulture';
 
 const mat = (color: number, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, ...extra });
-const INK = 0x17323d, GOLD = 0xffc93c, CORAL = 0xf0503c, CREAM = 0xfff3e0, HIDE = 0x6b3a2a;
+const INK = 0x17323d, GOLD = 0xffc93c, CORAL = 0xf0503c, CREAM = 0xfff3e0;
 type V3 = [number, number, number];
 interface Drawn { root: THREE.Object3D; sync?: (p: Prop, t: number, dt: number, cam: THREE.Camera) => void }
 
@@ -128,9 +129,7 @@ const KINDS: Record<string, (q: Prop, hub: HubLevel) => Drawn> = {
     return { root, sync: (p) => lamps.forEach((h, i) => h.children.forEach((c) => { (c as THREE.Mesh).material = i < p.b ? on : off; })) };
   },
   bomb() {
-    const root = new THREE.Group(), red = mat(CORAL, { emissive: 0xff3000, emissiveIntensity: 0.15 });
-    mesh(root, new THREE.TorusGeometry(1.17, 0.12, 8, 28).rotateX(Math.PI / 2), red, [0, 0.9, 0]);
-    mesh(root, can, red, [0, 2.1, 0], [0.3, 0.35, 0.3]);
+    const { root, red } = keg();
     const spark = mesh(root, ball, new THREE.MeshBasicMaterial({ color: 0xffe28a }), [0, 2.5, 0], [0.16, 0.16, 0.16]);
     const ring = new THREE.Mesh(new THREE.RingGeometry(1.7, 2.1, 40).rotateX(-Math.PI / 2), flat(0xff3a14, 0.85));
     ring.position.y = 0.04;
@@ -142,42 +141,7 @@ const KINDS: Record<string, (q: Prop, hub: HubLevel) => Drawn> = {
     root.add(cage);
     return { root, sync: (p, t) => { cage.visible = p.b > 0.02; cage.position.y = -2.7 * (1 - p.b); red.emissiveIntensity = p.a ? 0.9 + Math.sin(t * 30) * 0.5 : 0.15; ring.visible = p.a > 0; spark.scale.setScalar(0.13 + Math.abs(Math.sin(t * 13)) * 0.08); } };
   },
-  bull() {
-    const root = new THREE.Group(), hide = mat(HIDE, { roughness: 0.85 }), dark = mat(0x3a1f1a), bone = mat(0xfff0d6), eye = mat(0xffd23c, { emissive: 0xffb000, emissiveIntensity: 1 });
-    const body = new THREE.Group();
-    mesh(body, ball, hide, [0, 1.55, 0.35], [1.15, 1.15, 1.3]);
-    mesh(body, ball, hide, [0, 1.35, -0.95], [0.85, 0.85, 1.1]);
-    mesh(body, cube, mat(0xc15333), [0, 1.95, -0.7], [1.5, 0.9, 1.1]);
-    const head = new THREE.Group();
-    head.position.set(0, 1.75, 1.5);
-    mesh(head, ball, dark, [0, 0, 0.2], [0.62, 0.6, 0.72]);
-    mesh(head, ball, mat(0xc98a6a), [0, -0.22, 0.75], [0.42, 0.32, 0.3]);
-    mesh(head, new THREE.TorusGeometry(0.17, 0.045, 8, 20), mat(GOLD), [0, -0.42, 1]);
-    for (const s of [-1, 1]) {
-      mesh(head, new THREE.TorusGeometry(0.75, 0.13, 8, 16, Math.PI * 0.62), bone, [s * 0.55, 0.62, 0.25], [1, 1, 1], [0, 0, s > 0 ? -Math.PI / 2 : Math.PI * 0.88]);
-      mesh(head, ball, eye, [s * 0.3, 0.16, 0.78], [0.1, 0.12, 0.08]);
-    }
-    body.add(head);
-    const legs = ([[-0.7, 0.9], [0.7, 0.9], [-0.55, -1.3], [0.55, -1.3]] as const).map(([x, z]) => mesh(root, can, dark, [x, 0.4, z], [0.24, 0.85, 0.24]));
-    const tail = mesh(body, can, dark, [0, 1.5, -2.1], [0.07, 1, 0.07], [0.7, 0, 0]);
-    const stars = new THREE.Group();
-    for (let i = 0; i < 4; i++) mesh(stars, starShape(0.22), mat(GOLD, { emissive: 0xffa000, emissiveIntensity: 0.6 }), [Math.sin(i * 1.57), 0, Math.cos(i * 1.57)]);
-    stars.position.set(0, 3.2, 1.3);
-    root.add(body, stars);
-    return { root, sync: (p, t) => {
-      const moved = Math.hypot(p.pos.x - p.prev.x, p.pos.z - p.prev.z) * 120, k = Math.min(1, moved / 10);
-      head.rotation.x = p.a * 0.75; head.position.y = 1.75 - p.a * 0.5;
-      body.rotation.x = p.a * 0.1;
-      root.rotation.z = p.c > 1 ? Math.min(1.5, root.rotation.z + 0.08) : p.c ? Math.sin(t * 6) * 0.09 : 0;
-      legs.forEach((l, i) => { l.rotation.x = Math.sin(t * (8 + moved) + (i % 3 ? Math.PI : 0)) * 0.7 * k; l.position.y = 0.4; });
-      // Pawing the dirt: one hoof, faster and faster.
-      if (p.b) { legs[0].rotation.x = -0.5 + Math.sin(p.b * p.b * 16 + p.b * 8) * 0.8; legs[0].position.y = 0.55; body.position.z = -0.25 * p.a; } else body.position.z = 0;
-      tail.rotation.z = Math.sin(t * 5) * 0.4;
-      stars.visible = p.c > 0; stars.rotation.y = t * 4;
-      stars.children.forEach((c) => { c.rotation.y = -t * 4; });
-      eye.emissiveIntensity = 0.6 + p.a * 2;
-    } };
-  },
+  bull: (_, hub) => champion(hub),
   lane() {
     const m = laneMat(), g = new THREE.PlaneGeometry(3, 1).rotateX(-Math.PI / 2).rotateY(Math.PI).translate(0, 0, 0.5), root = new THREE.Group(), o = new THREE.Mesh(g, m);
     o.renderOrder = 1; o.position.y = 0.04;

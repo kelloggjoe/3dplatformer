@@ -47,7 +47,10 @@ export class Frame {
 }
 
 /** What a block is dressed as, once a hub has a look. Only the drawing cares. */
-export const SKIN = { street: 0, felt: 1, chip: 2, deco: 3, wood: 4, steel: 5, card: 6, dice: 7, roulette: 8, carpet: 9, door: 10, brass: 11 } as const;
+export const SKIN = { street: 0, felt: 1, chip: 2, deco: 3, wood: 4, steel: 5, card: 6, dice: 7, roulette: 8, carpet: 9, door: 10, brass: 11,
+  rock: 20, road: 21, timber: 22, shack: 23, adobe: 24, hull: 25, crate: 26, tank: 27, arena: 28, fence: 29, poster: 30, mast: 31, gate: 32,
+  /** Solid, but not drawn: something in the view stands here. */
+  clear: 99 } as const;
 export type Skin = keyof typeof SKIN;
 
 /** Per corner: middle x, top, middle z, half width; then half depth, height, a number of its own, and skin. */
@@ -152,10 +155,12 @@ export class HubKit extends Builder {
   }
 
   finish(rest: Pick<HubLevel, 'index' | 'name' | 'spawn' | 'spawnFacing' | 'killY' | 'arena' | 'gate' | 'exit' | 'tour' | 'fence' | 'gear' | 'rematch'> & { boss: Boss }): HubLevel {
-    const groundGeometry = mergeGeometries(this.parts)!;
-    if (this.coats.length) dress(groundGeometry, this.parts.map((g, i) => ({ g, ...this.coats.reduce((s, c) => (c.from <= i ? { skin: c.skin, mid: c.mid } : s), { skin: 'street' as Skin, mid: undefined as Vector3 | undefined }) })));
+    const solid = mergeGeometries(this.parts)!;
+    const coated = this.parts.map((g, i) => ({ g, ...this.coats.reduce((s, c) => (c.from <= i ? { skin: c.skin, mid: c.mid } : s), { skin: 'street' as Skin, mid: undefined as Vector3 | undefined }) })).filter((q) => q.skin !== 'clear');
+    const groundGeometry = coated.length < this.parts.length ? mergeGeometries(coated.map((q) => q.g))! : solid;
+    if (this.coats.length) dress(groundGeometry, coated);
     return {
-      ground: new Body(new Collider(groundGeometry)), groundGeometry,
+      ground: new Body(new Collider(solid)), groundGeometry,
       movers: this.movers, springs: this.springs, hooks: this.hooks, vents: this.vents, rails: this.rails, lasers: this.lasers,
       drones: this.drones, launchers: this.launchers, signs: this.signs, courses: [], fences: this.fences,
       hats: this.hats, props: this.props, stakes: this.stakes, scripts: this.scripts, patch: this.badge, ...rest,

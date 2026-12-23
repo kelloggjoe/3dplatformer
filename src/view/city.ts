@@ -5,6 +5,7 @@ import { dress, type Skin } from '../sim/hubs/kit';
 import { ALLEY, front, TOWN } from '../sim/hubs/hub3';
 import { THRONE } from '../sim/hubs/vulture';
 import { COIN, CREST, N, billboard, canvas, cards, cel, css, emblem, neon, fuse, bandit, shopWindow, thin } from './paint';
+import type { Stage } from './stage';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const rnd = (seed: number) => { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; };
@@ -392,7 +393,14 @@ function board(q: Sign, art: Map<string, THREE.Texture>) {
 }
 
 /** Everything with no part in the game: the sky, the skyline, the signs, the traffic, the penthouse. */
-export class City {
+export class City implements Stage {
+  fog = new THREE.Fog(N.haze, 60, 290);
+  hemi = { sky: 0xb0a8ff, ground: 0xf07ab0, power: 1.75 };
+  /** Turquoise from behind, so everybody has an edge against the dark. */
+  sun = { color: 0xffdcb0, power: 2.6, rim: 0x40e8e0 };
+  ring = { color: 0xfff0d0, opacity: 0.95 };
+  surface() { return surface(); }
+  look(l: string | undefined): Skin | null { return l === 'felt' || l === 'card' || l === 'chip' || l === 'door' ? l : null; }
   root = new THREE.Group();
   sky: THREE.Group;
   private wheel: THREE.Group;

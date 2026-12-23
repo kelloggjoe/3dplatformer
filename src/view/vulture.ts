@@ -1,20 +1,10 @@
 import * as THREE from 'three';
 import type { Prop } from '../sim/adventure';
-import { N, canvas, cel, css, fuse, thin } from './paint';
+import { N, canvas, cel, css, fuse, taper, thin } from './paint';
 
 type V3 = [number, number, number];
 const v = (p: V3) => new THREE.Vector3(...p);
 
-/** A tube that changes thickness along its length. Beaks, arms, necks. */
-function taper(pts: V3[], radii: number[], sides = 9, flat = 1) {
-  const c = new THREE.CatmullRomCurve3(pts.map(v)), n = 14, g = new THREE.TubeGeometry(c, n, 1, sides, false), p = g.getAttribute('position');
-  for (let i = 0; i <= n; i++) {
-    const m = c.getPointAt(i / n), k = (i / n) * (radii.length - 1), a = Math.floor(Math.min(k, radii.length - 2)), r = radii[a] + (radii[a + 1] - radii[a]) * (k - a);
-    for (let j = 0; j <= sides; j++) { const q = i * (sides + 1) + j; p.setXYZ(q, m.x + (p.getX(q) - m.x) * r * flat, m.y + (p.getY(q) - m.y) * r, m.z + (p.getZ(q) - m.z) * r); }
-  }
-  g.computeVertexNormals();
-  return g;
-}
 /** One long flat feather, root at the origin, pointing down -y. */
 function feather(l: number, w: number) {
   const s = new THREE.Shape(); s.moveTo(-w * 0.3, 0); s.quadraticCurveTo(-w * 0.75, -l * 0.6, -w * 0.1, -l); s.quadraticCurveTo(w * 0.7, -l * 0.75, w * 0.35, 0);

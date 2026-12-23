@@ -9,7 +9,7 @@ import type { Drone, Hook, Launcher, Spring, Vent } from './player';
 
 export interface Sign { text: string; sub?: string; pos: Vector3; yaw: number; flat?: boolean; size: number }
 /** `look` picks the colours; plain movers are mint. */
-export interface Mover { body: Body; geometry: BufferGeometry; look?: 'shaky' | 'door' | 'train' | 'bomb' | 'crack' | 'plate' | 'hot' | 'felt' | 'card' | 'chip' }
+export interface Mover { body: Body; geometry: BufferGeometry; look?: 'shaky' | 'door' | 'train' | 'bomb' | 'crack' | 'plate' | 'hot' | 'felt' | 'card' | 'chip' | 'gate' }
 export interface Level {
   ground: Body;
   groundGeometry: BufferGeometry;

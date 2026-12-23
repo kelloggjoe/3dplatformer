@@ -3,8 +3,9 @@ import type { Game } from '../sim/game';
 import type { Level, Sign } from '../sim/level';
 import type { HubLevel } from '../sim/adventure';
 import { DRONE_R } from '../sim/player';
-import { City, coat, surface } from './city';
-import { N } from './paint';
+import { City, coat } from './city';
+import { Frontier } from './frontier';
+import type { Stage } from './stage';
 import { PropsView } from './props';
 
 const C = {
@@ -129,8 +130,7 @@ export class SceneView {
   private rails: THREE.Object3D[][] = [];
   private winds: THREE.Object3D[][] = [];
   private props: PropsView | null = null;
-  /** The third hub is dressed as a city at night. The rest is still grey boxes. */
-  private city: City | null = null;
+  private stage: Stage | null;
 
   /** Levels come and go; the renderer is handed on from one to the next. */
   constructor(canvas: HTMLCanvasElement, private level: Level, renderer?: THREE.WebGLRenderer) {
@@ -139,8 +139,9 @@ export class SceneView {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.NoToneMapping;
     const s = this.scene;
-    const night = 'boss' in level && (level as HubLevel).index === 2;
-    s.fog = night ? new THREE.Fog(N.haze, 60, 290) : new THREE.Fog(C.haze, 60, 210);
+    const hub = 'boss' in level ? (level as HubLevel) : null;
+    const stage: Stage | null = this.stage = hub?.index === 2 ? new City(hub) : hub?.index === 0 ? new Frontier(hub) : null;
+    s.fog = stage?.fog ?? new THREE.Fog(C.haze, 60, 210);
 
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 16), new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
@@ -152,14 +153,13 @@ export class SceneView {
         }`,
     }));
     this.sky.frustumCulled = false;
-    if (night) { this.city = new City(level as HubLevel); this.sky = this.city.sky; s.add(this.city.root); }
+    if (stage) { this.sky = stage.sky; s.add(stage.root); }
     s.add(this.sky);
 
-    s.add(night ? new THREE.HemisphereLight(0xb0a8ff, 0xf07ab0, 1.75) : new THREE.HemisphereLight(0xd8f0ff, 0xe0a878, 1.35));
-    if (night) {
-      this.sun.color.set(0xffdcb0); this.sun.intensity = 2.6;
-      // Turquoise from behind, so everybody has an edge against the dark.
-      const rim = new THREE.DirectionalLight(0x40e8e0, 1.1); rim.position.set(-30, 18, -40); s.add(rim);
+    s.add(stage ? new THREE.HemisphereLight(stage.hemi.sky, stage.hemi.ground, stage.hemi.power) : new THREE.HemisphereLight(0xd8f0ff, 0xe0a878, 1.35));
+    if (stage) { this.sun.color.set(stage.sun.color); this.sun.intensity = stage.sun.power; }
+    if (stage?.sun.rim) {
+      const rim = new THREE.DirectionalLight(stage.sun.rim, 1.1); rim.position.set(-30, 18, -40); s.add(rim);
     }
     const cam = this.sun.shadow.camera;
     cam.left = cam.bottom = -26; cam.right = cam.top = 26; cam.near = 1; cam.far = 110;
@@ -169,9 +169,12 @@ export class SceneView {
     s.add(this.sun, this.sun.target);
 
     const shade = (m: THREE.Mesh) => { m.castShadow = m.receiveShadow = true; s.add(m); return m; };
-    shade(new THREE.Mesh(level.groundGeometry, night ? surface() : gridMaterial(C.top, C.wall)));
-    const town = night ? surface() : null, looks: Record<string, THREE.Material> = { plain: gridMaterial(C.mover, 0x1f8a78), shaky: gridMaterial(0xf6c78a, 0xb9672c), door: gridMaterial(0xe59a4c, 0x9a4a2a), train: gridMaterial(0x5b6b74, 0x33434c), bomb: gridMaterial(0x5a2a2a, 0x2a1a22), crack: gridMaterial(0xc9b088, 0x7d6748), plate: gridMaterial(0xffd66b, 0xc48a1c), hot: gridMaterial(0xe8603c, 0x8c2f1c) };
-    for (const m of level.movers) { const skin = m.look === 'felt' || m.look === 'card' || m.look === 'chip' || m.look === 'door' ? m.look : null; if (town && skin) coat(m.geometry, skin); this.movers.push(shade(new THREE.Mesh(m.geometry, town && skin ? town : looks[m.look ?? 'plain']))); }
+    const town = stage?.surface() ?? null;
+    shade(new THREE.Mesh(level.groundGeometry, town ?? gridMaterial(C.top, C.wall)));
+    const looks: Record<string, THREE.Material> = { plain: gridMaterial(C.mover, 0x1f8a78), shaky: gridMaterial(0xf6c78a, 0xb9672c), door: gridMaterial(0xe59a4c, 0x9a4a2a), train: gridMaterial(0x5b6b74, 0x33434c), bomb: gridMaterial(0x5a2a2a, 0x2a1a22), crack: gridMaterial(0xc9b088, 0x7d6748), plate: gridMaterial(0xffd66b, 0xc48a1c), hot: gridMaterial(0xe8603c, 0x8c2f1c) };
+    // Something in the props stands in for it.
+    const hidden = new THREE.MeshBasicMaterial({ visible: false });
+    for (const m of level.movers) { const skin = stage?.look(m.look) ?? null; if (town && skin) coat(m.geometry, skin); this.movers.push(shade(new THREE.Mesh(m.geometry, skin === 'clear' ? hidden : town && skin ? town : looks[m.look ?? 'plain']))); }
 
     const pad = new THREE.MeshStandardMaterial({ color: C.spring, roughness: 0.45 });
     const base = new THREE.MeshStandardMaterial({ color: 0x17323d, roughness: 0.7 });
@@ -300,8 +303,8 @@ export class SceneView {
       return m;
     };
     this.blob = flat(new THREE.CircleGeometry(0.42, 32), 0.5);
-    this.ring = flat(new THREE.RingGeometry(0.56, night ? 0.66 : 0.62, 48), night ? 0.95 : 0.6);
-    if (night) (this.ring.material as THREE.MeshBasicMaterial).color.set(0xfff0d0);
+    this.ring = flat(new THREE.RingGeometry(0.56, stage ? 0.66 : 0.62, 48), stage?.ring.opacity ?? 0.6);
+    if (stage) (this.ring.material as THREE.MeshBasicMaterial).color.set(stage.ring.color);
   }
 
   dispose() {
@@ -459,7 +462,7 @@ export class SceneView {
     const texel = 52 / 2048, S = (v: number) => Math.round(v / texel) * texel;
     this.sun.target.position.set(S(pos.x), S(pos.y), S(pos.z));
     this.sun.position.copy(this.sun.target.position).add(new THREE.Vector3(18, 44, 22));
-    if (this.city) this.city.update(game.time, cam.position); else this.sky.position.copy(cam.position);
+    if (this.stage) this.stage.update(game.time, cam.position); else this.sky.position.copy(cam.position);
   }
 }
 
