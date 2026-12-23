@@ -106,7 +106,7 @@ export class HubKit extends Builder {
     if (!hat) { const was = this.coats.at(-1); this.paint('clear'); this.parts.push(clean(g.translate(pos.x, pos.y, pos.z))); if (was) this.paint(was.skin, was.mid); return; }
     q.b = 1; hat.shown = false;
     const m = this.mover(g, (_, b) => { b.pos.copy(pos); }, 'none');
-    this.stake(pos.clone().setY(pos.y + size), (a) => { a.say('smash', pos); a.reveal(hat); }, true, 'blank');
+    this.stake(pos.clone().setY(pos.y + size), (a) => { a.say('smash', pos); a.reveal(hat); }, true, 'blank').reach = size / 2 + 0.25;
     this.scripts.push((a) => { if (a.has(hat)) hat.shown = true; m.off = hat.shown; q.a = hat.shown ? Math.min(1, q.a + TICK * 1.1) : 0; });
   }
   badge!: Patch;

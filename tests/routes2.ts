@@ -145,9 +145,9 @@ export const hub2: Record<string, (b: Rider) => void> = {
     b.go(-55, 39, () => p.rail === sky, { jumpHeld: true }, 600);
     b.ride(sky, sky.length - 1.2);
     b.tick({ x: -0.8, z: 0.5, jump: true, jumpHeld: true });
-    b.go(-138, 77, () => p.vel.y < 0.5, { jumpHeld: true }); (b as unknown as { held: boolean }).held = false; b.tick({ x: -1 }); b.tick({ x: -1 });
-    b.jump(-138, 77); b.go(-138, 77, () => Math.hypot(p.pos.x + 138, p.pos.z - 77) < 2, { jumpHeld: true }, 900);
-    vent(b, -138, 77, 14); b.take('updraft');
+    b.go(-159, 89, () => p.vel.y < 0.5, { jumpHeld: true }); (b as unknown as { held: boolean }).held = false; b.tick({ x: -1 }); b.tick({ x: -1 });
+    b.jump(-159, 89); b.go(-159, 89, () => Math.hypot(p.pos.x + 159, p.pos.z - 89) < 2, { jumpHeld: true }, 900);
+    vent(b, -159, 89, 14); b.take('updraft');
   },
 };
 /** Rise on a vent with the poncho open. */

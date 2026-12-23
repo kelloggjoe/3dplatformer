@@ -46,7 +46,7 @@ export interface Hat {
 export interface Patch { name: string; pos: Vector3; solve: string; prop: Prop }
 
 /** A post to ground pound. */
-export interface Stake { pos: Vector3; down: boolean; prop: Prop; hit?: (a: Adventure) => void }
+export interface Stake { pos: Vector3; down: boolean; prop: Prop; hit?: (a: Adventure) => void; reach?: number }
 
 export interface Boss {
   /** Winding up or coming at you: the camera should have it in view. */
@@ -192,7 +192,7 @@ export class Adventure extends Game {
     this.course0 = way;
     this.bend += ((Math.hypot(p.vel.x, p.vel.z) > 2 && Math.abs(d) < 6 ? d : 0) - this.bend) * 0.06;
     for (const s of hub.stakes) {
-      if (s.down || !s.prop.on || !this.now.some((e) => e.type === 'poundLand') || Math.hypot(p.pos.x - s.pos.x, p.pos.z - s.pos.z) > 1.7 || Math.abs(p.pos.y - s.pos.y) > 0.8) continue;
+      if (s.down || !s.prop.on || !this.now.some((e) => e.type === 'poundLand') || Math.hypot(p.pos.x - s.pos.x, p.pos.z - s.pos.z) > (s.reach ?? 1.7) || Math.abs(p.pos.y - s.pos.y) > 0.8) continue;
       s.down = true;
       this.say('bell', s.pos);
       s.hit?.(this);

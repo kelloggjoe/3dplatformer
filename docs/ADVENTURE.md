@@ -42,7 +42,7 @@ A town on a mesa in the bottom of a canyon. Every place is one hop off the main 
 | *Spurs Required* (secret, needs boots) | Coming back | A rail runs off the tower to a hat you can see from the start |
 | Stampede | Moving stepping stones | Five steers in a row along the herd, faster than you run, and each one bucks if you stay |
 | Rolling Stone | Being chased | A red button at the top lets the boulder go. Fences down a steep cutting, and one pocket to dodge into |
-| Jackalope | Cutting off a runner | It zigzags and turns away when you cut it off, four times. A dive reaches further than a run |
+| Jackalope | Cutting off a runner | It is faster than you. Heading it off tires it, and only a dive holds it |
 | Under the Wire | Teaches the tumbleweed roll | A shutter drops, and only a roll gets under it |
 | Learning the Ropes | Teaches the lasso | One hook between two stands |
 | Nobody Home | Teaches the dive | Dive through the boards |

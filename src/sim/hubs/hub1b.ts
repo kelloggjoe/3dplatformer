@@ -126,33 +126,34 @@ export function canyon(k: HubKit, arena: Vector3) {
     const holes = [0, 1, 2, 3, 4].map((i) => { const a = i * 1.257 + 0.5; return V(c.x + Math.sin(a) * 10.5, FLOOR, c.z + Math.cos(a) * 10.5); });
     for (const h of holes) k.prop('burrow', h, 1);
     k.paint('rock'); for (const [x, z, r, h] of [[0, 0, 1.6, 1.8], [13.5, 5, 1.5, 2], [-13, -6, 1.7, 1.6]]) k.pillar(c.x + x, FLOOR + h, c.z + z, r, h + 1, 9);
-    const hat = k.hat({ id: 'hare', name: 'Jackalope', hint: 'West of town, past the dry well, something with antlers lives in a ring of burrows.', solve: 'Chase it. It zigzags off to the burrow furthest from you and turns if you cut it off, but every dash wears it out. After four it has to stop for breath, and not for long: dive on it.', shown: false },
+    const hat = k.hat({ id: 'hare', name: 'Jackalope', hint: 'West of town, past the dry well, something with antlers lives in a ring of burrows.', solve: 'Chase it. It is faster than you, so cut across its path: every time you make it turn it gets more tired. When it stops for breath, dive on it. Nothing else will hold it.', shown: false },
       V(c.x, FLOOR + 1.2, c.z), V(c.x, FLOOR, c.z + 13));
     // The one rock in the middle is out of the way of every straight line between two holes.
     hare.pos.copy(holes[0]); hare.prev.copy(holes[0]);
-    const to = holes[0].clone(), v = V(0, 0, 0); let wait = 0, wind = 4, alarm = 0, puff = 0, dash = 0, turned = false;
+    const to = holes[0].clone(), v = V(0, 0, 0); let wait = 0, wind = 4, spent = 0, alarm = 0, puff = 0, dash = 0, turned = false;
     const bolt = (p: Vector3) => { to.copy(holes.slice().sort((m, n) => n.distanceTo(p) + n.distanceTo(hare.pos) * -0.3 - (m.distanceTo(p) + m.distanceTo(hare.pos) * -0.3))[0]); dash = 0; };
     k.scripts.push((a) => {
       const p = a.p.pos, got = a.has(hat) || hat.shown, near = Math.hypot(p.x - hare.pos.x, p.z - hare.pos.z), home = Math.hypot(p.x - c.x, p.z - c.z) < R + 12 && p.y < FLOOR + 9;
       hare.on = !got; if (got) return;
       v.copy(to).sub(hare.pos); const l = Math.hypot(v.x, v.z);
       if (l > 0.3) {
-        // Four quick dashes in it, each slower than the last. It never runs straight, and it won't run into you.
-        dash += TICK; const s = [8, 10.4, 12, 13.4, 14.4][wind] * TICK, way = Math.atan2(v.x, v.z) + Math.sin(dash * 7) * 0.75 * Math.min(1, l / 5) * (wind ? 1 : 0.4);
+        // Always quicker than you are. It never runs straight, and it won't run into you.
+        dash += TICK; const s = [11.4, 12, 12.8, 13.6, 14.4][wind] * TICK, way = Math.atan2(v.x, v.z) + Math.sin(dash * 7) * 0.75 * Math.min(1, l / 5) * (wind ? 1 : 0.4);
         hare.pos.x += Math.sin(way) * Math.min(l, s); hare.pos.z += Math.cos(way) * Math.min(l, s);
-        if (wind && !turned && near < 4.5 && l > 5 && (p.x - hare.pos.x) * v.x + (p.z - hare.pos.z) * v.z > 0) { turned = true; bolt(p); a.say('tick', hare.pos, 1); }
+        if (wind && !turned && near < 4.5 && l > 5 && (p.x - hare.pos.x) * v.x + (p.z - hare.pos.z) * v.z > 0) { turned = true; spent++; bolt(p); a.say('tick', hare.pos, 1); }
         hare.yaw = way; if (Math.abs(hare.yaw - hare.prevYaw) > Math.PI) hare.prevYaw = hare.yaw;
         hare.a = 1; wait = 0;
       } else {
         hare.a = 0; wait += TICK;
         alarm = home && near < 8 ? alarm + TICK : 0;
-        // Worn out, it has to sit for a moment. After that it has two more dashes in it.
-        if (alarm > (wind ? 0.12 : 0.9)) { alarm = 0; if (wind) wind--; else wind = 2; turned = false; bolt(p); a.say('tick', hare.pos, 1); }
+        // Heading it off is what wears it out. Trotting along behind takes twice as long. Worn out, it has to sit for a moment.
+        if (alarm > (wind ? 0.12 : 0.65)) { alarm = 0; if (wind) { spent += 0.5; wind = Math.max(0, 4 - Math.floor(spent * 0.75)); } else { spent = 2.8; wind = 2; } turned = false; bolt(p); a.say('tick', hare.pos, 1); }
         if (!home || wait > 5) puff += TICK; else puff = 0;
-        if (puff > 1.2) { puff = 0; wind = Math.min(4, wind + 1); }
+        if (puff > 1.2) { puff = 0; spent = Math.max(0, spent - 1); wind = Math.max(0, 4 - Math.floor(spent * 0.75)); }
       }
       hare.b = wind <= 0 ? 1 : 0;
-      if (near < (a.p.state === 'dive' || a.p.state === 'belly' ? 1.7 : 1.15) && Math.abs(p.y - FLOOR) < 1.8) { hat.pos.set(hare.pos.x, FLOOR + 1.3, hare.pos.z); a.say('poof', hare.pos); a.reveal(hat); }
+      // Too slippery to pick up: it takes a dive.
+      if (!wind && near < 1.8 && (a.p.state === 'dive' || a.p.state === 'belly') && Math.abs(p.y - FLOOR) < 1.8) { hat.pos.set(hare.pos.x, FLOOR + 1.3, hare.pos.z); a.say('poof', hare.pos); a.reveal(hat); }
     });
   }
 
@@ -185,7 +186,7 @@ export function canyon(k: HubKit, arena: Vector3) {
     k.paint('timber'); k.pillar(91, 21, -90, 1.5, 40, 14); for (let i = 1; i < 26; i += 2) { const [x, y, z] = DERBY[i], l = Math.hypot(x - 91, z + 90), g = new BoxGeometry(0.7, 0.7, l - 3).rotateY(Math.atan2(x - 91, z + 90)).translate(91 + (x - 91) * 0.5, y - 1.9, -90 + (z + 90) * 0.5); k.parts.push(clean(g)); }
     box(77.6, 17.2, -62.5, 82.4, 18, -53.6);
     tumble(k, { id: 'derby', name: 'Tumbleweed Derby', hint: 'Behind the hill a road corkscrews down to the canyon. A tumbleweed waits at the top of it, looking smug.', solve: 'Take the pad on the east edge up the hill and cross the short bridge at the back. Step on the red button, wait for the third light, then hold crouch and press dive to roll. Keep pressing dive, steer round the rocks, and beat the other tumbleweed to the bottom.',
-      way: DERBY.map((q) => V(...q)), half: 5, time: 13, posts: [[62, -2], [104, 2.2], [146, -2.2], [186, 2]], road: 'road', deck: 'timber', legs: 'timber', foot: (x) => (x < 73 ? FLOOR - 1 : null),
+      way: DERBY.map((q) => V(...q)), half: 5, time: 12, posts: [[62, -2], [104, 2.2], [146, -2.2], [186, 2]], road: 'road', deck: 'timber', legs: 'timber', foot: (x) => (x < 73 ? FLOOR - 1 : null),
       home: [V(30, 0.2, 12), 14, 3.4], again: [42, 4.6, V(66, 18.2, -46)] });
   }
 

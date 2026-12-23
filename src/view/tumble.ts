@@ -90,6 +90,16 @@ export const TUMBLE: Record<string, (q: Prop) => Drawn> = {
     m.frustumCulled = false; root.add(m);
     return { root, sync: (_, t) => { for (let i = 0; i < n; i++) { const k = Math.max(0, Math.sin(t * 5 - i * 0.8)); m.setColorAt(i, c.setRGB(1, 0.62 + k * 0.35, 0.2 + k * 0.6)); } m.instanceColor!.needsUpdate = true; } };
   },
+  /** Yellow and black across the road: jump now. */
+  hazard(q) {
+    const root = new THREE.Group(), w = q.size - 0.1, N = 10, pts = q.path!, pos: number[] = [], col: number[] = [], c = [[1, 0.78, 0.12], [0.1, 0.06, 0.12]];
+    const side = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z); return [-(b.z - a.z) / l, (b.x - a.x) / l]; });
+    const at = (i: number, f: number) => { const p = pts[i], s = side[i]; return [p.x + s[0] * f * w, p.y + 0.07, p.z + s[1] * f * w]; };
+    for (let i = 0; i + 1 < pts.length; i++) for (let j = 0; j < N; j++) { const f = (j / N) * 2 - 1, g = ((j + 1) / N) * 2 - 1, A = at(i, f), B1 = at(i, g), C = at(i + 1, f), D = at(i + 1, g); pos.push(...A, ...B1, ...C, ...B1, ...D, ...C); for (let k = 0; k < 6; k++) col.push(...c[(i + j) % 2]); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4 })); m.frustumCulled = false; root.add(m);
+    return { root, sync: () => {} };
+  },
   /** The one to beat. A ball of twigs with a neckerchief and an attitude. */
   tumbler() {
     const root = new THREE.Group(), lift = new THREE.Group(), ball = new THREE.Group(), face = new THREE.Group(); root.add(lift); lift.position.y = 0.95; lift.add(ball, face);
@@ -133,7 +143,7 @@ export const TUMBLE: Record<string, (q: Prop) => Drawn> = {
   teach(q) {
     const root = new THREE.Group(), still = new THREE.Group(), wood = cel(WOOD), dark = cel(0x7c5230), n = q.a; root.add(still);
     // The ones over a stand are high enough to walk under. The other is up on a roof.
-    const up = n === 2 ? 1.6 : 3.9; for (const s of [-1, 1]) put(still, B(0.24, up + 1.2, 0.24), dark, [s * 1.66, (up + 1.2) / 2, -0.1]); put(still, B(4.9, 2.6, 0.16), wood, [0, up, 0]); put(still, B(5.2, 0.24, 0.34), dark, [0, up + 1.36, 0]); fuse(still);
+    const up = n === 2 ? 1.6 : 4.4; for (const s of [-1, 1]) put(still, B(0.24, up + 1.2, 0.24), dark, [s * 1.66, (up + 1.2) / 2, -0.1]); put(still, B(4.9, 2.6, 0.16), wood, [0, up, 0]); put(still, B(5.2, 0.24, 0.34), dark, [0, up + 1.36, 0]); fuse(still);
     const c = canvas(768, 384, (x) => lesson(x, n, prompts.device)), face = put(root, new THREE.PlaneGeometry(4.6, 2.3), new THREE.MeshBasicMaterial({ map: c }), [0, up, 0.1]); face.castShadow = false;
     let shown = prompts.device;
     return { root, sync: () => { if (shown === prompts.device) return; shown = prompts.device; const x = (c.image as HTMLCanvasElement).getContext('2d')!; x.clearRect(0, 0, 768, 384); lesson(x, n, shown); c.needsUpdate = true; } };

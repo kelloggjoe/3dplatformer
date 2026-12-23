@@ -264,17 +264,17 @@ export function buildHub2(): HubLevel {
     k.paint('deck'); box(-46, -4, 30, -38, 0, 40);
     k.vent(-44, 0, 35, 2.3, 15, 12);
     // Off the top of the wind onto a rail that hangs in the air, down it, and off the end with the poncho open.
-    const sky = new Rail([V(-51, 11.5, 38), V(-64, 9.2, 41), V(-80, 7.2, 46), V(-95, 6.4, 53), V(-104, 7.6, 58)]);
+    const sky = new Rail([V(-51, 11.5, 38), V(-64, 9.2, 41), V(-80, 7.2, 46), V(-95, 6.4, 53), V(-112, 6.6, 62), V(-125, 7.8, 69)]);
     sky.oneWay = true; k.rails.push(sky);
     // Too far from anything for a poncho, except the end of that rail.
-    const c = V(-138, -3, 77);
+    const c = V(-159, -3, 89);
     pillar(c.x, c.y, c.z, 5.6, 7, 14);
     k.vent(c.x, c.y, c.z, 2.6, 18, 13);
-    launcher(c.clone().add(V(3.8, 0, -1.2)), V(-42, 0.1, 32), 16, 3.8, NORTH);
+    launcher(c.clone().add(V(3.8, 0, -1.2)), V(-42, 0.1, 32), 16, 4.2, NORTH);
     const hat = k.hat({ id: 'updraft', name: 'Updraft', secret: true, needs: 'poncho', hint: 'A hat floats far out over the sea to the south-west, past the end of a rail that starts in mid-air.', solve: 'After beating the train, open the poncho over the vent on the south-west corner, ride it up and glide onto the rail that hangs in the air. Jump off the end, open the poncho and make for the second column. It lifts you to the hat.' },
       c.clone().setY(15.6), V(-41, 0, 35));
     k.jar(hat, 1); let rode = false;
-    k.scripts.push((a) => { if (a.p.rail === sky && a.p.railS > sky.length * 0.8) rode = true; else if (a.p.grounded && a.p.pos.x > -120) rode = false; a.earn(hat, rode ? 1 : 0); });
+    k.scripts.push((a) => { if (a.p.rail === sky && a.p.railS > sky.length * 0.8) rode = true; else if (a.p.grounded && a.p.pos.x > -140) rode = false; a.earn(hat, rode ? 1 : 0); });
   }
 
   docks(k);

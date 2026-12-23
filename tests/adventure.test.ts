@@ -289,3 +289,16 @@ describe('boss fights stay honest', () => {
     if (i < 2) expect(b.p.gear[i ? 'poncho' : 'boots']).toBe(true); else expect(b.a.progress.done).toBe(true);
   });
 });
+
+describe('each lesson needs its own move', () => {
+  const shed = (how: 'run' | 'long' | 'roll') => {
+    const b = new Rider(0), p = b.p; p.spawn(new Vector3(8.5, 3.5, 35), Math.PI / 2); b.wait(0.3);
+    for (let n = 0; n < 700 && !b.has('quick'); n++) b.tick({ ...b.toward(46, 35), ...(how === 'long' ? { crouch: p.grounded && n % 2 === 0, crouchHeld: true, jump: p.grounded && n % 2 === 1, jumpHeld: true } : how === 'roll' ? { crouchHeld: true, crouch: n === 1, dive: n === 5 } : {}) });
+    return b.has('quick');
+  };
+  it('only a roll gets under the wire', () => { expect(shed('run')).toBe(false); expect(shed('long')).toBe(false); expect(shed('roll')).toBe(true); });
+  it('the jackalope is not caught by running after it', () => {
+    const b = new Rider(0), p = b.p, q = b.hub.props.find((m) => m.kind === 'hare')!, h = b.hub.hats.find((m) => m.id === 'hare')!;
+    p.spawn(new Vector3(-58, -17.5, 44), 0); for (let n = 0; n < 120 * 30; n++) b.tick(b.toward(q.pos.x, q.pos.z)); expect(h.shown).toBe(false);
+  });
+});

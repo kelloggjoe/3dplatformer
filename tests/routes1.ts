@@ -92,7 +92,12 @@ export const hub1: Record<string, (b: Rider) => void> = {
   hare(b) {
     const p = b.p, q = b.hub.props.find((m) => m.kind === 'hare')!;
     b.path([-4, 14], [-26, 14], [-39, 21]); b.go(-46, 50, () => p.pos.y < -10 && p.grounded); b.path([-58, 44]);
-    for (let n = 0; n < 120 * 60 && !b.has('hare'); n++) b.tick(b.toward(q.pos.x, q.pos.z));
+    for (let n = 0; n < 120 * 90 && !b.has('hare'); n++) {
+      // Aim ahead of it to turn it, and dive once it's sitting there out of breath.
+      const near = Math.hypot(q.pos.x - p.pos.x, q.pos.z - p.pos.z), l = q.b ? 0 : Math.min(1, near / 12) * 120;
+      if (q.b && q.a < 0.5 && near < 4.6 && p.grounded && p.state !== 'belly') b.tick({ ...b.toward(q.pos.x, q.pos.z), dive: true });
+      else b.tick(b.toward(q.pos.x + (q.pos.x - q.prev.x) * l, q.pos.z + (q.pos.z - q.prev.z) * l));
+    }
     if (!b.has('hare')) b.fail('never caught it');
   },
   dive(b) {

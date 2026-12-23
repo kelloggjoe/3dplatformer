@@ -313,13 +313,21 @@ function celebrate(at: Vector3, what: number) {
   cheer = { t: 0, what }; input.drain(); fx.burst(at, 22, 7, 0.16); fx.ring(at, 3);
   // Toward where you're already looking from, so the camera only ever has to come closer.
   const p = game.player.pos, way = cheerCam.way.subVectors(camera.cam.position, p).setY(0); if (way.length() < 0.3) way.set(0, 0, 1); way.normalize().setY(0.1).normalize();
-  const hit = game.world.raycast(new Vector3(p.x, p.y + 1.2, p.z), way, 4.4); cheerCam.arm = hit ? Math.max(1.4, hit.t - 0.3) : 4;
+  // Indoors, whichever side has the most room, and a wider lens if none has much.
+  const from = new Vector3(p.x, p.y + 1.2, p.z), base = Math.atan2(way.x, way.z), t = new Vector3(); let best = -1;
+  for (const turn of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, 3.1]) {
+    t.set(Math.sin(base + turn), 0.1, Math.cos(base + turn)).normalize();
+    const hit = game.world.raycast(from, t, 4.4), room = hit ? Math.max(1.4, hit.t - 0.3) : 4;
+    if (room > best + 0.4) { best = room; way.copy(t); } if (best > 3.4) break;
+  }
+  cheerCam.arm = best;
 }
 /** After the ordinary camera has had its say. */
 function closeUp(real: number, cam: PerspectiveCamera) {
   near = Math.min(1, Math.max(0, near + (cheer ? real / 0.42 : -real / 0.4))); if (!near) return;
   const e = near * near * (3 - 2 * near), eye = new Vector3(drawn.x, drawn.y + 1.25, drawn.z), dir = cam.getWorldDirection(new Vector3()).multiplyScalar(6).add(cam.position);
-  cam.position.lerp(eye.clone().addScaledVector(cheerCam.way, cheerCam.arm), e); cam.lookAt(dir.lerp(eye, e));
+  cam.position.lerp(eye.clone().addScaledVector(cheerCam.way, cheerCam.arm), e); cam.lookAt(dir.lerp(eye.setY(eye.y + (4 - cheerCam.arm) * 0.12), e));
+  const wide = Math.max(cam.fov, 2 * Math.atan(1.75 / cheerCam.arm) * 180 / Math.PI); if (wide > cam.fov + 0.1) { cam.fov += (Math.min(92, wide) - cam.fov) * e; cam.updateProjectionMatrix(); }
 }
 
 /** Over the shoulder while somebody's talking. */
@@ -565,7 +573,7 @@ function update(real: number) {
     if (shot.t > shot.hold || (shot.t > 0.25 && input.skip())) { shots.shift(); if (!shots.length) { camera.snap(p.pos, camera.yaw); hero.reset(p); } }
   }
   hitStop = Math.max(0, hitStop - real);
-  if (cheer && playing) { cheer.t += real; if (cheer.t > CHEER || (cheer.t > 0.6 && input.skip())) { cheer = null; input.drain(); hero.reset(p); hero.cheer(0, -1, drawn, 0); } }
+  if (cheer && playing) { cheer.t += real; if (cheer.t > CHEER || (cheer.t > 1.7 && input.skip())) { cheer = null; input.drain(); hero.reset(p); hero.cheer(0, -1, drawn, 0); } }
   const frozen = !!shot && !shot.live || !!cheer;
   const dt = playing && !frozen ? real * settings.timeScale * (hitStop > 0 ? 0.06 : 1) : 0;
   if (playing && frozen) a?.idle(real);

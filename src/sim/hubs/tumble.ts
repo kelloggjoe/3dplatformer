@@ -38,6 +38,8 @@ export function tumble(k: HubKit, o: Race): Track {
   for (const [f, q] of [[-7, S], [8, E]] as const) { const c = q.P(f), y = o.foot(c.x, c.z); if (y !== null) k.pillar(c.x, c.y - 1.7, c.z, 2.2, c.y - 1.7 - y, 12); }
   for (let s = 12; s < L - 6; s += 19) { const c = at(s), y = o.foot(c.x, c.z); if (y !== null && c.y - y > 3 && runs.some(([a, b]) => s > a + 2 && s < b - 2)) k.pillar(c.x, c.y - 1.2, c.z, 0.9, c.y - 1.2 - y, 9); }
   for (const [s, side] of o.posts ?? []) { const c = at(s, side); k.pillar(c.x, c.y + 1.9, c.z, 0.7, 3.4, 10); }
+  // Striped floor before anything you have to jump.
+  for (const s of [...(o.wires ?? []), ...runs.slice(0, -1).map(([, b]) => b)]) { const n = k.prop('hazard', V(0, 0, 0), half); n.path = [0, 1, 2, 3].map((i) => at(s - 6 + i * 1.95)); }
   for (const s of o.wires ?? []) k.laser(at(s, -half - 0.4, 0.55), at(s, half + 0.4, 0.55));
 
   const button = S.P(-5), start = S.P(-8), red = k.prop('bigred', button, 1, h), gate = k.prop('startgate', S.P(0), half, h), rival = k.prop('tumbler', at(3, half * 0.5), 1, h);
@@ -64,7 +66,7 @@ export function tumble(k: HubKit, o: Race): Track {
       for (let i = 0; i < 12; i++) { way.at(Math.min(L, u + 0.5), p, t); if ((q.x - p.x) * t.x + (q.z - p.z) * t.z < 0) break; if (Math.hypot(q.x - p.x, q.z - p.z) > half + 2.5 || Math.abs(q.y - p.y) > 9) break; u += 0.5; if (u >= L) break; }
       a.p.safe.copy(start);
       way.at(Math.min(L, u), p, t); stray = Math.hypot(q.x - p.x, q.z - p.z) > half + 6 ? stray + TICK : 0;
-      if (a.respawns !== falls || stray > 2.5) { if (a.respawns !== falls) a.p.facing = h; idle(); }
+      if (a.respawns !== falls || stray > 2.5) { const down = a.respawns === falls && q.y < p.y - 8; if (a.respawns !== falls) a.p.facing = h; idle(); if (down) { a.p.facing = h; a.respawn(); } }
       else if (u >= L - 0.6) { st = 'over'; a.clock = null; if (!got) a.earn(hat, 1); a.say('bell', q); }
       else if (c >= o.time) { st = 'over'; a.clock = null; a.say('warn', q); }
     } else {
