@@ -104,7 +104,7 @@ export class StoryUI {
     $('endPatches').textContent = `${n} of 6`;
     $('endTime').textContent = clockText(p.time);
     $('endFalls').textContent = String(p.falls);
-    $('endText').textContent = total === TOTAL && n === 6 ? 'Every hat and every patch. There is nothing left to find.' : 'The Vulture is out of business and the sky is quiet. There are still hats out there if you want them.';
+    $('endText').textContent = total === TOTAL && n === 6 ? 'Every hat and every patch. The golden hat is yours.' : 'The Vulture is out of business and the sky is quiet. Find every hat and every patch and your own hat turns to gold.';
   }
 }
 
@@ -115,4 +115,6 @@ export const IDS = [
   ['flight', 'faithful', 'drop', 'stars', 'tour', 'under', 'point', 'sevens', 'felt', 'roller', 'die', 'neon', 'eye', 'jalopy'],
 ];
 const TOTAL = IDS.flat().length;
+/** What finding everything earns: gold cloth for all three poncho patches, and a gold hat for every hat and every patch there is. */
+export const golden = (p: Progress) => { const poncho = [1, 2, 3].every((n) => p.met.includes(n)); return { poncho, hat: poncho && p.patches.every(Boolean) && IDS.every((l, i) => count(p, i) === l.length) }; };
 export const count = (p: Progress, i: number) => p.hats.filter((h) => IDS[i].includes(h)).length;

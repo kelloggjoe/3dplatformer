@@ -12,7 +12,7 @@ import { buildLevel } from './sim/level';
 import { IDLE, type GameEvent } from './sim/player';
 import { DEFAULTS, type Tuning } from './sim/tuning';
 import { buildSounds, jukebox } from './ui/sounds';
-import { StoryUI } from './ui/story';
+import { StoryUI, golden } from './ui/story';
 import { Menu } from './ui/menu';
 import { buildOptions, buildPanel, load, save, SETTINGS, type Settings } from './ui/panel';
 import { OrbitCamera } from './view/camera';
@@ -283,7 +283,9 @@ function goHub(i: number, arrive = false) {
 }
 
 /** Everything you've been given, sewn on. */
-function dress(who = hero) { who.wear(progress.patches); who.sew([1, 2, 3].map((n) => progress.met.includes(n))); }
+function dress(who = hero, hat = true) { const g = golden(progress); who.wear(progress.patches); who.sew([1, 2, 3].map((n) => progress.met.includes(n))); who.gild(hat ? g.hat : who.gilded, g.poncho); }
+/** The very last thing found was a patch, not a hat: the golden hat still gets its moment, once everything else has had its own. */
+let owed = false;
 
 // ── The short before the level ──
 const lens = { pos: new Vector3(), look: new Vector3(), fov: 58 };
@@ -339,7 +341,7 @@ function celebrate(at: Vector3, what: number) {
 }
 /** On it goes, over the old one: gold off the brim in every direction. */
 function hatsOn() {
-  const at = new Vector3(drawn.x, drawn.y + 1.7, drawn.z); fx.fountain(at, 54); fx.ring(at.setY(drawn.y + 1.45), 2.4); fx.ring(at.setY(drawn.y + 0.05), 3.2); camera.shake(0.35); input.rumble(0.9, 0.9, 200); sound.play('thunk');
+  const at = new Vector3(drawn.x, drawn.y + 1.7, drawn.z); fx.fountain(at, 54); fx.ring(at.setY(drawn.y + 1.45), 2.4); fx.ring(at.setY(drawn.y + 0.05), 3.2); dress(); camera.shake(0.35); input.rumble(0.9, 0.9, 200); sound.play('thunk');
 }
 /** After the ordinary camera has had its say. */
 function closeUp(real: number, cam: PerspectiveCamera) {
@@ -407,8 +409,8 @@ function storyBeat(e: GameEvent, a: Adventure) {
       keep();
       break;
     }
-    case 'patch': celebrate(e.pos, 1 + a.hub.index); dress(); keep(); break;
-    case 'pinned': hero.kick(7); fx.burst(e.pos.clone().setY(e.pos.y + 0.8), 22, 6, 0.14); dress(); keep(); break;
+    case 'patch': celebrate(e.pos, 1 + a.hub.index); dress(hero, false); owed = golden(progress).hat; keep(); break;
+    case 'pinned': hero.kick(7); fx.burst(e.pos.clone().setY(e.pos.y + 0.8), 22, 6, 0.14); dress(hero, false); owed = golden(progress).hat; keep(); if (golden(progress).poncho) { fx.burst(e.pos.clone().setY(e.pos.y + 1), 46, 9, 0.18); fx.ring(e.pos, 5); sound.play('open'); input.rumble(0.6, 0.9, 300); } break;
     case 'talk': input.rumble(0.3, 0.4, 90); break;
     case 'reveal': {
       fx.burst(e.pos, 14, 5, 0.15);
@@ -638,6 +640,7 @@ function update(real: number) {
   if (a && (a.held || a.lamps >= 0) && !shots.some((q) => q.set === 'gate')) { a.held = false; a.lamps = -1; }
   hitStop = Math.max(0, hitStop - real);
   if (cheer && playing) { const was = cheer.t; cheer.t += real; if (!cheer.what && was < Character.ON && cheer.t >= Character.ON) hatsOn(); if (cheer.t > CHEER || (cheer.t > 1.8 && input.skip())) { cheer = null; input.drain(); hero.reset(p); hero.cheer(0, -1, drawn, 0); } }
+  if (owed && playing && !cheer && !shot && !a?.talk && p.grounded) { owed = false; if (!hero.gilded) celebrate(p.pos, 0); }
   const frozen = !!shot && !shot.live || !!cheer;
   const dt = playing && !frozen ? real * settings.timeScale * (hitStop > 0 ? 0.06 : 1) : 0;
   if (playing && frozen) a?.idle(real);

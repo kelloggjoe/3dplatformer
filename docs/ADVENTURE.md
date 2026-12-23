@@ -116,6 +116,12 @@ One cloth patch per hub, apart from the hats and much harder to reach. A found p
 
 Antlers Pearson gives out three more, for the back of the poncho: Broadway hockey, Big Blue football and Gang Green football.
 
+## Golden prizes
+
+- All three poncho patches: the poncho turns to gold.
+- All 45 hats, all three hat patches and all three poncho patches: your own hat turns to gold. If the last thing found is a patch, the golden hat gets its own moment straight after.
+- `golden()` in `src/ui/story.ts` decides both, so an old save with everything in it has them at once.
+
 ## People
 
 Both start talking when you walk up. Jump, dive, lasso or a tap goes to the next line.
@@ -138,6 +144,8 @@ A short wordless film plays the first time you reach a hub, and again from the p
 Every hub is dressed without touching what you collide with. `HubKit.paint()` records what each block is made of, and each hub's own `Stage` in `src/view/` (`frontier.ts`, `sunport.ts`, `city.ts`) has one shader that paints it, plus a sky, a light and everything that is only scenery. The bosses are built and posed in `bull.ts`, `outlaw.ts` and `vulture.ts`. Shared brushes and pictures live in `paint.ts`, rocks in `crag.ts`. Signs are pictures: nothing in the world is announced in words.
 
 `src/view/detail.ts` adds the small things: soft dark lines where walls meet floors, foam where anything meets the sea, frames on crates and containers, and each hub's litter (gravel, sage and horseshoes; rope, cans and weeds; cards, chips and bottles). It is all decoration, never solid. Litter is merged into 44 m squares and only drawn near the camera.
+
+`src/view/dressing.ts` lists a second, larger layer: boulders, poppies and shrubs on the Frontier's cliffs; pots, gulls, window boxes and air conditioners in Sunport; hydrants, pigeons, crossings and ducts on the Strip. It is scattered from fixed dice, lines up with the painted windows, keeps off scuffed walls and the tramway, and none of it is solid.
 
 `src/view/slice.ts` keeps shadows cheap: only the part of each large mesh that can reach the shadow box is drawn into the shadow map. If frames still run late, `steady()` in `src/main.ts` lowers the resolution a step.
 

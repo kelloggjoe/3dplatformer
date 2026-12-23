@@ -193,7 +193,9 @@ export const TUMBLE: Record<string, (q: Prop) => Drawn> = {
   teach(q) {
     const root = new THREE.Group(), still = new THREE.Group(), wood = cel(WOOD), dark = cel(0x7c5230), n = q.a; root.add(still);
     // The ones over a stand are high enough to walk under. The other is up on a roof.
-    root.scale.setScalar(q.size); const up = n === 2 || n === 3 ? 1.6 : 4.4; for (const s of [-1, 1]) put(still, B(0.24, up + 1.2, 0.24), dark, [s * 1.66, (up + 1.2) / 2, -0.1]); put(still, B(4.9, 2.6, 0.16), wood, [0, up, 0]); put(still, B(5.2, 0.24, 0.34), dark, [0, up + 1.36, 0]); fuse(still);
+    root.scale.setScalar(q.size); const up = n === 2 || n === 3 ? 1.6 : 4.4; for (const s of [-1, 1]) put(still, B(0.24, up + 1.2, 0.24), dark, [s * 1.66, (up + 1.2) / 2, -0.1]); put(still, B(4.9, 2.6, 0.16), wood, [0, up, 0]); put(still, B(5.2, 0.24, 0.34), dark, [0, up + 1.36, 0]);
+    // The back: battens, a brace, the gaps between the boards, and a patch where one split.
+    for (const y of [-0.85, 0.85]) put(still, B(4.7, 0.2, 0.08), dark, [0, up + y, -0.12]); put(still, B(3.6, 0.16, 0.07), dark, [0, up, -0.12], [0, 0, 0.46]); for (const y of [-0.43, 0, 0.43]) put(still, B(4.86, 0.035, 0.02), cel(0x4a3040), [0, up + y, -0.085]); put(still, B(0.9, 0.5, 0.05), cel(0x8a9088), [1.4, up - 0.3, -0.13], [0, 0, 0.12]); fuse(still);
     const c = canvas(768, 384, (x) => lesson(x, n, prompts.device)), face = put(root, new THREE.PlaneGeometry(4.6, 2.3), new THREE.MeshBasicMaterial({ map: c }), [0, up, 0.1]); face.castShadow = false;
     let shown = prompts.device;
     return { root, sync: () => { if (shown === prompts.device) return; shown = prompts.device; const x = (c.image as HTMLCanvasElement).getContext('2d')!; x.clearRect(0, 0, 768, 384); lesson(x, n, shown); c.needsUpdate = true; } };
