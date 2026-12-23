@@ -1,10 +1,9 @@
 import type { Rider } from './rider';
 import { at } from './rider';
-import { BARS, blowing, FIELD, rock, SPIRE, SPOT } from '../src/sim/hubs/hub3';
+import { blowing, FANS, holed, FIELD, rock, SPIRE, SPOT } from '../src/sim/hubs/hub3';
 import { frame, vent, zigzag } from './routes2';
-import { roll } from './routes1';
 
-const EAST = Math.PI / 2, WEST = -EAST, NORTH = Math.PI;
+const EAST = Math.PI / 2, WEST = -EAST;
 const WIND = at(-4.6, 7);
 /** Up the big wind to `top`. */
 function bigWind(b: Rider, top: number) { b.path([-4, 14]); b.jump(WIND.x, WIND.z); vent(b, WIND.x, WIND.z, top); }
@@ -42,22 +41,22 @@ export const hub3: Record<string, (b: Rider) => void> = {
   },
   drop(b) {
     const p = b.p, { x, z } = SPIRE;
-    bigWind(b, 38); flyTo(b, x + 7.4, z + 1); b.land(x + 7.4, z + 1); b.settle(x + 6.6, z);
+    bigWind(b, 36); flyTo(b, x + 7.4, z + 1); b.land(x + 7.4, z + 1); b.settle(x + 6.6, z);
     b.jump(x + 3, z); b.go(x + 3, z, () => p.pos.y < 32);
+    let go = false;
     for (let n = 0; !b.has('drop'); n++) {
-      if (n > 3600 || b.g.respawns) b.fail('burned on the way down');
-      const y = p.pos.y, next = BARS.find((q) => q[0] < y + 1.7), a = Math.atan2(p.pos.x - x, p.pos.z - z), r = Math.hypot(p.pos.x - x, p.pos.z - z), wind = y < 18.2 && y > 9.4;
-      let want = a, hold = !wind;
-      if (next) {
-        // Stay on the far side from the next bar.
-        const [, rate, arms, a0] = next, bar = a0 + b.g.time * rate;
-        want = arms === 1 ? bar + Math.PI : bar + (wrap(a - bar) > 0 ? Math.PI / 2 : -Math.PI / 2);
-        const gap = Math.min(...Array.from({ length: arms }, (_, i) => Math.abs(wrap(a - bar - i * Math.PI))));
-        if (gap > 1.1 && y - next[0] < 3) hold = false;
-      } else hold = false;
-      const rr = 3, tx = x + Math.sin(want) * rr, tz = z + Math.cos(want) * rr;
-      const goal = y < 3 ? b.toward(x, z) : r < 0.5 || Math.abs(wrap(want - a)) < 1.6 ? b.toward(tx, tz) : (() => { const s = a + Math.sign(wrap(want - a)) * 0.8; return b.toward(x + Math.sin(s) * rr, z + Math.cos(s) * rr); })();
-      b.tick({ ...goal, jumpHeld: hold, jump: hold && p.state === 'air' && n % 14 === 0 });
+      if (n > 6000 || b.g.respawns) b.fail('burned on the way down');
+      const y = p.pos.y, k = FANS.findIndex((q) => q[0] < y + 0.3);
+      if (k < 0) { b.tick({ ...b.toward(x, z) }); continue; }
+      const f = FANS[k], below = [f, ...(k === 3 ? [FANS[4]] : [])], dx = p.pos.x - x, dz = p.pos.z - z, a = Math.atan2(dx, dz), t = b.g.time;
+      // Follow the nearest hole round.
+      const mid = Array.from({ length: f[2] }, (_, i) => f[4] + (t + 0.3) * f[1] + (i * Math.PI * 2) / f[2]).sort((u, v) => Math.abs(wrap(u - a)) - Math.abs(wrap(v - a)))[0];
+      // The last pair always meet at the same two places.
+      const d = k === 3 ? wrap((Math.abs(a) < Math.PI / 2 ? 0 : Math.PI) - a) : wrap(mid - a), w = a + Math.max(-0.8, Math.min(0.8, d)), g = b.toward(x + Math.sin(w) * 3, z + Math.cos(w) * 3), e = Math.hypot(p.pos.x - x - Math.sin(w) * 3, p.pos.z - z - Math.cos(w) * 3);
+      const clear = [0, 0.15, 0.3, 0.45, 0.6].every((u) => below.every((q) => holed(q, t + u, dx + p.vel.x * u * 0.5, dz + p.vel.z * u * 0.5, 0.2)));
+      go = go ? y > f[0] - 1.7 && y < f[0] + 4 : clear && y - f[0] < 1.6;
+      const sink = y - f[0] > 1.5;
+      b.tick({ x: g.x * Math.min(1, e), z: g.z * Math.min(1, e), jumpHeld: !go && !sink || (sink && p.vel.y < -6) });
     }
   },
   stars(b) {
@@ -72,18 +71,31 @@ export const hub3: Record<string, (b: Rider) => void> = {
     b.land(P(-4, 10).x, P(-4, 10).z); b.take('stars');
   },
   tour(b) {
-    const p = b.p, a = frame(21.6, -4, EAST), r = b.hub.rails.find((q) => Math.abs(q.pts[0].x - 24.2) < 0.1)!, h = b.hub.hooks;
-    b.path([8, 24], [10, 3], [12, -4]); b.runTo(at(21, -4)); b.jump(30, -4); b.board(r);
-    b.ride(r, r.length * 0.5 - p.speed * 0.3); b.jump(p.pos.x + p.vel.x, p.pos.z + p.vel.z); for (let i = 0; i < 40; i++) b.tick({ jumpHeld: true }); b.waitFor(() => { if (!p.rail) b.tick({ jumpHeld: true }); return p.rail === r || p.grounded; });
-    b.ride(r, r.length - 2); const l = a.P(65); b.jump(l.x, l.z); b.glide([a.P(63)]); b.land(l.x, l.z);
-    const z = frame(a.P(69.5).x, -4, EAST); b.runTo(z.P(-0.4)); zigzag(b, z, 3, 2, 34); const s = z.P(35); b.settle(s.x, s.z + 1);
-    const n = frame(s.x, s.z, NORTH), v = n.P(11.5);
-    b.runTo(n.P(5.4)); b.jump(v.x, v.z); vent(b, v.x, v.z, 14.6); flyTo(b, n.P(21).x, n.P(21).z); b.land(n.P(22).x, n.P(22).z);
-    b.runTo(n.P(26)); b.jump(h[0].pos.x, h[0].pos.z); b.swing([h[0].pos, h[1].pos], n.P(61)); b.land(n.P(61).x, n.P(61).z);
-    const e = n.P(61.5), w = frame(e.x - 6, e.z, WEST); b.settle(w.P(-3).x, w.P(-3).z); b.runTo(w.P(-0.4));
-    b.drones(b.hub.drones.map((d) => d.home), w.P(35)); b.settle(w.P(35).x, w.P(35).z);
-    const q = [40, 46, 60, 72, 79].map((f) => [w.P(f).x, w.P(f).z] as [number, number]); roll(b, q);
-    const end = w.P(118); b.runTo(w.P(79.5), { crouchHeld: true }); b.jump(end.x, end.z); b.glide([w.P(110)]); flyTo(b, end.x, end.z, 1.4); b.take('tour');
+    const p = b.p, a = frame(21.6, -4, EAST), v = b.hub.vents.find((q) => q.radius === 3.2)!, h = b.hub.hooks;
+    b.path([8, 24], [10, 3], [12, -4], [20.6, -4]);
+    /** Stay inside it until it lets go near `end`; duck under anything hot. */
+    const ride = (end: { x: number; z: number }) => {
+      for (let n = 0; Math.hypot(p.pos.x - end.x, p.pos.z - end.z) > 1.2; n++) {
+        if (n > 4000 || b.g.respawns || p.grounded) b.fail('lost the storm');
+        const l = Math.hypot(v.pos.x - v0.x, v.pos.z - v0.z) * 120, gx = v.pos.x + (v.pos.x - v0.x) * 24, gz = v.pos.z + (v.pos.z - v0.z) * 24; v0.x = v.pos.x; v0.z = v.pos.z;
+        const m = Math.hypot(gx - p.pos.x, gz - p.pos.z), t = b.toward(gx, gz), k = Math.min(1, m / 1.2);
+        const wire = b.g.level.lasers.some((q) => q.a.y > 10 && Math.hypot((q.a.x + q.b.x) / 2 - p.pos.x, (q.a.z + q.b.z) / 2 - p.pos.z) < 5.5 && p.pos.y + 1.9 > q.a.y && ((q.a.x + q.b.x) / 2 - p.pos.x) * p.vel.x + ((q.a.z + q.b.z) / 2 - p.pos.z) * p.vel.z > -4);
+        void l;
+        b.tick({ x: t.x * k, z: t.z * k, jumpHeld: !wire });
+      }
+    };
+    const v0 = v.pos.clone();
+    b.jump(v.pos.x, v.pos.z); vent(b, v.pos.x, v.pos.z, 4); v0.copy(v.pos); ride(a.P(57.6)); flyTo(b, a.P(65).x, a.P(65).z); b.land(a.P(66).x, a.P(66).z);
+    b.settle(a.P(62.5).x, a.P(62.5).z); b.runTo(a.P(71)); zigzag(b, a, 74, 2, 104); b.settle(a.P(104).x, a.P(104).z);
+    b.waitFor(() => Math.hypot(v.pos.x - a.P(116).x, v.pos.z - a.P(116).z) < 0.5);
+    b.runTo(a.P(107.6)); b.jump(v.pos.x, v.pos.z); vent(b, v.pos.x, v.pos.z, 8); v0.copy(v.pos); ride(a.P(136, -63.5));
+    const n = frame(a.P(140).x, -74, WEST); flyTo(b, n.P(0).x, n.P(0).z); b.land(n.P(0).x, n.P(0).z); b.settle(n.P(-3).x, n.P(-3).z);
+    b.runTo(n.P(5.4)); b.jump(h[0].pos.x, h[0].pos.z); b.swing([h[0].pos, h[1].pos], n.P(39)); b.land(n.P(39).x, n.P(39).z); b.settle(n.P(36).x, n.P(36).z);
+    b.waitFor(() => Math.hypot(v.pos.x - n.P(68).x, v.pos.z - n.P(68).z) < 0.5);
+    b.runTo(n.P(43.8)); b.jump(b.hub.drones[0].home.x, b.hub.drones[0].home.z);
+    for (const d of b.hub.drones) { const c = p.combo; b.go(d.home.x, d.home.z, () => p.combo > c || p.grounded, { jumpHeld: true }, 400); }
+    b.go(v.pos.x, v.pos.z, () => p.vel.y < 0.5, { jumpHeld: true }); b.tick({}); b.tick({}); b.jump(v.pos.x, v.pos.z);
+    vent(b, v.pos.x, v.pos.z, 8); v0.copy(v.pos); ride(at(55.8, -40)); flyTo(b, 50, -40, 1.7); (b as unknown as { held: boolean }).held = false; b.take('tour');
   },
   under(b) {
     b.path([0, 38], [0, 44.6]); b.runTo(at(0, 46)); b.go(0, 48, () => b.p.pos.y < -8); b.tick({}); b.jump(0, 48);
@@ -92,9 +104,9 @@ export const hub3: Record<string, (b: Rider) => void> = {
     b.path([0, 33]); b.runTo(at(0, 33.8)); b.jump(0, 48); b.go(0, 48, () => b.p.vel.y < 0); b.tick({}); b.jump(0, 48); vent(b, 0, 48, 5.5); flyTo(b, 0, 37); b.land(0, 36);
   },
   point(b) {
-    const r = rock(SPOT); bigWind(b, 39.5); flyTo(b, r.x, r.z, 0.5); b.drop(at(r.x, r.z)); b.settle(r.x, r.z); b.pound(); b.take('point');
+    const r = rock(SPOT); bigWind(b, 36); flyTo(b, r.x, r.z, 0.5); b.drop(at(r.x, r.z)); b.settle(r.x, r.z); b.pound(); b.take('point');
     // Home on the middle vent.
     b.jump(FIELD.x, FIELD.z); vent(b, FIELD.x, FIELD.z, 32); flyTo(b, 8, 26); b.land(4, 20);
   },
 };
-export function patch3(b: Rider) { bigWind(b, 40); flyTo(b, 12, 164, 0.8); b.drop(at(12, 164)); b.settle(12, 164, 0.6); }
+export function patch3(b: Rider) { bigWind(b, 36.2); flyTo(b, 12, 146, 0.8); b.drop(at(12, 146)); b.settle(12, 146, 0.6); }

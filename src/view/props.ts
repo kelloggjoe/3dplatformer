@@ -178,7 +178,7 @@ const KINDS: Record<string, (q: Prop, hub: HubLevel) => Drawn> = {
     const m = laneMat(), g = new THREE.PlaneGeometry(3, 1).rotateX(-Math.PI / 2).rotateY(Math.PI).translate(0, 0, 0.5), root = new THREE.Group(), o = new THREE.Mesh(g, m);
     o.renderOrder = 1; o.position.y = 0.04;
     root.add(o);
-    return { root, sync: (p, t) => { o.scale.z = p.size; m.uniforms.t.value = t; m.uniforms.len.value = p.size; m.uniforms.hot.value = p.b; m.uniforms.fill.value = 0.12 + p.a * 0.9; } };
+    return { root, sync: (p, t) => { o.scale.z = p.size; o.scale.x = p.c || 1; m.uniforms.t.value = t; m.uniforms.len.value = p.size; m.uniforms.hot.value = p.b; m.uniforms.fill.value = 0.12 + p.a * 0.9; } };
   },
   shock() {
     const root = new THREE.Group(), r = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.5, 72, 1, true), new THREE.MeshBasicMaterial({ color: 0xf0431f, side: THREE.DoubleSide }));
@@ -343,6 +343,33 @@ const KINDS: Record<string, (q: Prop, hub: HubLevel) => Drawn> = {
     else if (q.a === 1) { mesh(root, new THREE.TorusGeometry(1.7, 0.4, 10, 28), brass, [0, 2, 0], [1, 1, 1], [0, Math.PI / 2, 0]); for (let i = 0; i < 4; i++) mesh(root, cube, iron, [0, 2, 0], [0.3, 3.6, 0.3], [0, Math.PI / 2, 0]).rotation.x = i * 0.785; mesh(root, cube, iron, [0, 0.3, 0], [1.6, 0.6, 2]); }
     else { mesh(root, can, iron, [0, 1.2, 0], [0.8, 2.6, 0.8]); mesh(root, new THREE.CylinderGeometry(1.5, 0.8, 1.2, 24), red, [0, 3, 0]); mesh(root, new THREE.TorusGeometry(1.5, 0.14, 8, 28).rotateX(Math.PI / 2), brass, [0, 3.6, 0]); }
     return { root };
+  },
+  /** A burning floor with a hole or two in it. */
+  fan(q) {
+    const root = new THREE.Group(), step = (Math.PI * 2) / q.c, clear = (color: number) => new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide }), hot = clear(0xf0431f), rim = clear(0xffe0b8);
+    for (let i = 0; i < q.c; i++) {
+      const a = i * step + q.b, b = (i + 1) * step - q.b;
+      // RingGeometry measures from +x toward +y; laid flat, that is a quarter turn off our headings.
+      const g = new THREE.RingGeometry(0.01, q.size, 48, 1, a, b - a).rotateX(Math.PI / 2).rotateY(-Math.PI / 2).scale(-1, 1, 1);
+      const m = mesh(root, g, hot); m.castShadow = false;
+      for (const e of [a, b]) mesh(root, cube, rim, [Math.sin(e) * q.size / 2, 0, Math.cos(e) * q.size / 2], [0.12, 0.12, q.size], [0, e, 0]).castShadow = false;
+    }
+    // Only the one you're about to reach glows. The rest are a hint of what's coming.
+    return { root, sync: (p) => { hot.opacity = 0.1 + p.a * 0.72; rim.opacity = 0.12 + p.a * 0.88; } };
+  },
+  /** A line of dots, for showing a way through the air. */
+  trail(q) {
+    const root = new THREE.Group(), c = new THREE.CatmullRomCurve3(q.path!, false, 'centripetal'), n = Math.round(c.getLength() / 1.7), dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75 }), n), m = new THREE.Matrix4();
+    for (let i = 0; i < n; i++) dots.setMatrixAt(i, m.setPosition(c.getPointAt((i + 0.5) / n)));
+    dots.frustumCulled = false;
+    root.add(dots);
+    return { root };
+  },
+  /** A dust devil: hoops of grit, wider toward the top. */
+  storm(q) {
+    const root = new THREE.Group(), dust = new THREE.MeshBasicMaterial({ color: 0xc98d52, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide });
+    const hoops = Array.from({ length: 12 }, (_, i) => { const r = q.size * (0.45 + 0.6 * (i / 11)), o = mesh(root, new THREE.TorusGeometry(r, 0.09 + 0.012 * i, 6, 40, 4.4).rotateX(Math.PI / 2), dust, [0, 1 + i * 1.45, 0]); o.castShadow = false; return o; });
+    return { root, sync: (p, t) => { hoops.forEach((o, i) => { o.rotation.set(Math.sin(t * 2 + i) * 0.1, t * (5 + p.a * 4) + i * 1.3, 0); o.position.x = Math.sin(t * 1.7 + i * 0.5) * 0.25; }); } };
   },
   star() {
     const root = new THREE.Group();

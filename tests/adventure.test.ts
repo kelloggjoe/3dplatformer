@@ -150,3 +150,44 @@ describe.each(ROUTES.map((_, i) => i))('hub %i under random play', (i) => {
     }
   });
 });
+
+/** Ways of cheating a fight, or being cheated by one, that have been closed off. */
+describe('boss fights stay honest', () => {
+  const inFight = (i: number) => {
+    const b = i === 1 ? toTrain() : i === 2 ? toBird() : new Rider(0, { hats: [...five] });
+    if (i === 0) { b.path([0, 20], [0, -30], [0, -70]); b.go(0, -90, () => b.a.mode === 'fight'); }
+    return b;
+  };
+  /** Run rings round the middle for a minute. */
+  const circle = (b: Rider, r: number, secs = 60) => {
+    const c = b.hub.arena.pos, p = b.p;
+    for (let n = 0; n < 120 * secs && !b.a.losses; n++) { const x = p.pos.x - c.x, z = p.pos.z - c.z, d = Math.hypot(x, z) || 1, k = (r - d) * 0.5, X = z / d + (x / d) * k, Z = -x / d + (z / d) * k, l = Math.hypot(X, Z); b.tick({ x: X / l, z: Z / l }); }
+    return b.a.losses ? 3 : 3 - b.a.hearts;
+  };
+  it.each([[0, 12], [1, 10], [2, 5.5]])('boss %i hurts someone who just runs in circles', (i, r) => {
+    const n = circle(inFight(i), r);
+    console.log('circling', i, 'cost', n);
+    expect(n).toBeGreaterThan(0);
+  });
+  it('keeps you off the ring wall', () => {
+    const b = inFight(0), c = b.hub.arena.pos;
+    let top = -99;
+    for (let n = 0; n < 120 * 14 && !b.a.losses; n++) { b.tick({ x: 1, z: -0.4, jump: n % 60 === 0, jumpHeld: true }); if (b.p.grounded) top = Math.max(top, b.p.pos.y - c.y); }
+    expect(top).toBeLessThan(2.5);
+  });
+  it.each([0, 1, 2])('boss %i: starting over puts you at the start with everything reset', (i) => {
+    const b = inFight(i);
+    b.wait(5); for (let n = 0; n < 60; n++) b.tick({ x: 1 });
+    b.a.retry();
+    expect([b.a.quick, b.a.hearts, b.hub.boss.hp, b.a.mode]).toEqual([true, 3, 3, 'fight']);
+    expect(b.p.pos.distanceTo(b.hub.boss.start)).toBeLessThan(0.1);
+  });
+  it.each([0, 1, 2])('boss %i: the reward waits if you leave without it', (i) => {
+    const b = inFight(i), g = b.hub.gear.prop;
+    b.a.win(); b.a.home(); b.wait(1);
+    expect(g.on).toBe(true);
+    b.p.spawn(g.pos.clone().setY(g.pos.y - 0.9), 0); b.wait(0.2);
+    expect(g.on).toBe(false);
+    if (i < 2) expect(b.p.gear[i ? 'poncho' : 'boots']).toBe(true); else expect(b.a.progress.done).toBe(true);
+  });
+});

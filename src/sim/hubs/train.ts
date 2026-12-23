@@ -45,6 +45,8 @@ export class Train implements Boss {
   private bar: { car: number; on: boolean } = { car: 0, on: false };
   private t = 0;
   private aim = 0;
+  /** Seconds spent loitering on the roof. */
+  private perch = 0;
   private sink = 0;
   private gone = false;
 
@@ -75,7 +77,7 @@ export class Train implements Boss {
       for (const y of [0.6, 1.8, 3, 4.2, 5.4]) k.laser(new Vector3(), new Vector3(), () => this.firing(g), (_, l) => { const up = this.st === 'run' && this.targets.includes(car) ? y : -900; this.spot(car, at, NEAR, up, l.a); this.spot(car, at, NEAR - 2.1, up, l.b); });
     };
     gun(2, 0.085, 0); // Pairs fire one after the other, so you can follow the burst along.
-    gun(1, -0.085, 0); gun(1, 0.085, 2.25); gun(3, 0, 0); gun(4, -0.085, 0.6); gun(4, 0.085, 0.25);
+    gun(1, -0.085, 0); gun(1, 0.085, 2.25); gun(3, 0, 0); gun(4, -0.085, 0.6); gun(4, 0.085, 0.45);
     // An arm across the loop, trailing the car you want.
     k.laser(new Vector3(), new Vector3(), () => this.bar.on && this.st === 'run', (_, l) => { const up = this.bar.on && this.st === 'run' ? 1.3 : -900; this.spot(this.bar.car, -0.62, LOOP - 1.5, up, l.a); this.spot(this.bar.car, -0.62, NEAR, up, l.b); });
     this.parts = [2, 1, 4].map((car) => ({ car, prop: k.prop('part', c), v: new Vector3(), loose: false }));
@@ -98,7 +100,7 @@ export class Train implements Boss {
   }
   get phase() { return Math.min(2, this.max - this.hp); }
   /** Cars whose locks matter this round. */
-  get targets() { return [[2], [1], [3, 4]][this.phase]; }
+  get targets() { return [[2], [1], [4]][this.phase]; }
   /** The one to go for next. */
   get target() { return this.targets.find((q) => this.locks.some((l) => l.car === q && !l.lit)) ?? this.targets[this.targets.length - 1]; }
   /** 0..1 as a gun heats up, above 1 while it fires. */
@@ -134,16 +136,16 @@ export class Train implements Boss {
     this.rest(a);
     this.gone = this.body.off = false;
     for (const q of this.parts) q.prop.on = true;
-    this.st = 'enter'; this.t = a.losses ? INTRO - 0.8 : 0;
+    this.st = 'enter'; this.t = a.quick ? INTRO - 0.8 : 0;
     this.aim = 0;
   }
   private whole(on: boolean) { this.loop.hidden = !on; for (const r of this.arcs) r.hidden = on; }
-  private unlock() { this.hook.off = true; for (const l of this.locks) l.lit = false; this.bar.on = this.phase > 0; this.bar.car = this.target; }
+  private unlock() { this.hook.off = true; for (const l of this.locks) l.lit = false; this.bar.on = this.phase === 1; this.bar.car = this.target; }
 
   /** Runs whether or not anybody is fighting it. */
   private roll(_a: Adventure) {
     if (this.gone) return;
-    const want = this.st === 'down' ? 0.1 : this.st === 'daze' || this.st === 'tear' ? 0.3 : [0.4, 0.43, 0.46][this.phase];
+    const want = this.st === 'down' ? 0.1 : this.st === 'daze' || this.st === 'tear' ? 0.3 : [0.4, 0.43, 0.43][this.phase];
     this.speed += (want - this.speed) * 0.02;
     this.turn = wrap(this.turn + this.speed * TICK);
     if (this.st !== 'enter' && this.st !== 'rest') return;
@@ -164,6 +166,7 @@ export class Train implements Boss {
         this.spring(a);
         this.shell(a);
         this.crush(a);
+        this.steam(a);
         if (p.hook === this.hook) { this.st = 'tear'; this.t = 0; a.say('warn', this.hook.pos); }
         break;
       case 'tear':
@@ -220,7 +223,10 @@ export class Train implements Boss {
     if (this.aim > [2.6, 2.2, 1.8][this.phase] && free) {
       this.aim = 0; free.t = 0; free.prop.on = true;
       // Where you'll be in a moment, if you keep going.
-      free.prop.pos.set(p.pos.x + p.vel.x * 0.35, p.pos.y, p.pos.z + p.vel.z * 0.35); free.prop.prev.copy(free.prop.pos);
+      a.ahead(1.25, free.prop.pos);
+      const x = free.prop.pos.x - this.c.x, z = free.prop.pos.z - this.c.z, r = Math.hypot(x, z);
+      if (r > ISLAND - 1.5) { free.prop.pos.x = this.c.x + (x / r) * (ISLAND - 1.5); free.prop.pos.z = this.c.z + (z / r) * (ISLAND - 1.5); }
+      free.prop.prev.copy(free.prop.pos);
       a.say('windup', this.spot(this.parts[this.phase].car, 0, 24, 8), 2);
     }
     for (const s of this.shells) {
@@ -240,6 +246,14 @@ export class Train implements Boss {
     const at = wrap(Math.atan2(x, z) - this.turn), end = 4 * PITCH + CAR / 2;
     const d = ((at + CAR / 2 + Math.PI * 2) % (Math.PI * 2)) - CAR / 2;
     if (d < end + 0.06) a.hurt(new Vector3(this.c.x + x * 2, 0, this.c.z + z * 2), 12, 9);
+  }
+
+  /** The roof is a way across, not a place to wait. */
+  private steam(a: Adventure) {
+    const p = a.p, up = p.grounded && p.ground === this.body && p.pos.y > this.c.y + 4;
+    this.perch = up ? this.perch + TICK : Math.max(0, this.perch - TICK);
+    if (this.perch > 0.8 && Math.floor(this.perch * 6) !== Math.floor((this.perch - TICK) * 6)) a.say('poof', p.pos);
+    if (this.perch > 2) { this.perch = 0; a.say('wind', p.pos); a.hurt(p.pos.clone().sub(this.c).setY(0).multiplyScalar(2).add(this.c), 12, 10); }
   }
 
   private fly() {

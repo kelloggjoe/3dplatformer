@@ -77,9 +77,9 @@ export function buildHub2(): HubLevel {
     const inner = loop([[22, 5.6, 25], [22, 6, 18], [22, 8.5, 3], [22, 8.5, -9.5], [17, 8, -14.8], [7, 7, -15.6], [-7, 6, -15.6], [-17, 5.5, -14.8], [-22, 5.5, -9.5], [-22, 5, 8], [-22, 5, 25], [-17, 5, 29.4], [0, 5.5, 30.4], [17, 5.5, 29.4]]);
     k.rails.push(outer, inner);
     const line = [outer, inner], thief = k.prop('thief', V(0, 5.5, 30)), at = V(0, 0, 0), t = V(0, 0, 0);
-    const hat = k.hat({ id: 'rustler', name: 'The Rustler', hint: 'Somebody is riding the loop line round the yard with a hat that is not theirs.', solve: 'Climb the crates to the loop line and lean forward to catch up. The rustler hops to the other track twice when you get close: hop after them.', shown: false },
+    const hat = k.hat({ id: 'rustler', name: 'The Rustler', hint: 'Somebody is riding the loop line round the yard with a hat that is not theirs.', solve: 'Climb the crates to the loop line and lean forward to catch up. The rustler hops to the other track three times when you get right behind: hop after them each time.', shown: false },
       V(0, 6.5, 30), V(-17, 4.6, 23));
-    let on = 1, s = 0, rush = 0, dodges = 2, calm = 0, hop = 0;
+    let on = 1, s = 0, rush = 0, dodges = 3, calm = 0, hop = 0;
     const from = V(0, 0, 0);
     k.scripts.push((a) => {
       const got = a.has(hat), p = a.p;
@@ -93,7 +93,8 @@ export function buildHub2(): HubLevel {
       if (hop > 0) { thief.pos.lerp(from.add(tmp.copy(t).multiplyScalar(14 * TICK)), hop * hop * (3 - 2 * hop)); thief.pos.y += Math.sin(hop * Math.PI) * 2; }
       thief.yaw = Math.atan2(t.x, t.z);
       const d = thief.pos.distanceTo(p.pos);
-      if (d < 7 && p.state === 'grind' && dodges > 0 && rush <= 0) {
+      // Only from right behind: you have to follow them across each time.
+      if (d < 7 && p.rail === line[on] && dodges > 0 && rush <= 0) {
         // Spooked: onto the other line, and a burst of speed.
         dodges--; rush = 1.5; hop = 1; calm = 0;
         from.copy(thief.pos);
@@ -101,7 +102,7 @@ export function buildHub2(): HubLevel {
         a.say('tick', thief.pos, 2);
       }
       calm = d > 34 ? calm + TICK : 0;
-      if (calm > 8) dodges = 2;
+      if (calm > 8) dodges = 3;
       thief.a = dodges === 0 && rush <= 0 ? 1 : 0;
       // Only another rider can catch them: no grabbing from the crates.
       if (d < 2 && hop <= 0 && dodges === 0 && (p.rail || p.move === 'Rail jump')) { hat.pos.copy(p.pos).y += 0.8; hat.shown = true; }
@@ -117,19 +118,19 @@ export function buildHub2(): HubLevel {
     for (const [x0, y0, x1, y1] of [[31, 0, 37, 30], [41, 0, 47, 30], [37, 4, 41, 30]]) k.fences.push(new Body(new Collider(clean(new BoxGeometry(x1 - x0, y1 - y0, 0.4).translate((x0 + x1) / 2, (y0 + y1) / 2, -5.4))), 'fence'));
     k.prop('glass', V(39, 0, -5.4), 16).a = 30;
     // Back and forth along the back wall.
-    const ledge = (x: number, top: number, w = 4.4) => box(x - w / 2, top - 0.8, -22, x + w / 2, top, -17.4);
-    ledge(33.2, 2); ledge(44.8, 4.2); ledge(33.2, 6.4); ledge(44.8, 8.6);
+    const ledge = (x: number, top: number, w = 3.6) => box(x - w / 2, top - 0.8, -22, x + w / 2, top, -17.4);
+    ledge(33.2, 2, 4.4); ledge(45.2, 4.2); ledge(32.8, 6.4); ledge(45.2, 8.6);
     // Then up the middle between two walls.
-    const w = k.frame(39, 10.2, -16, NORTH);
-    w.block(0, 6, -3.2, 3.2, -0.8, 0);
-    w.block(1, 6, 2.2, 3.2, -0.8, 6.4); w.block(1, 6, -3.2, -2.2, -0.8, 8.6);
-    box(42.2, 15.8, -22, 47, 16.6, -17.4);
-    ledge(33.2, 18.8);
+    const w = k.frame(39, 10.8, -16, NORTH);
+    w.block(0, 6, -3.2, 3.2, -0.25, 0);
+    w.block(1, 6, 2.2, 3.2, -0.25, 6.4); w.block(1, 6, -3.2, -2.2, -0.25, 8.6);
+    box(42.2, 16.6, -22, 47, 17.4, -17.4);
+    ledge(33.2, 19.6, 4.4);
     const hat = k.hat({ id: 'water', name: 'High Water', hint: 'The glass tower by the yard floods when you touch the plate. The hat is at the top.', solve: 'Step on the plate, run back and forth along the back wall from ledge to ledge, wall jump up the middle and run the last stretch to the hat, all ahead of the water.' },
-      V(32.6, 20, -19.8), V(39, 0, 0));
+      V(32.6, 20.8, -19.8), V(39, 0, 0));
     const plate = k.prop('plate', c.clone(), 2), water = k.prop('water', c.clone().add(V(0, 0, 0.3)), 16, 0, false);
     // The hat is boxed in until the water runs.
-    const cage = k.mover(new BoxGeometry(3, 3.2, 3.4), (_, b) => { b.pos.set(32.6, 20.4, -20); }, 'door');
+    const cage = k.mover(new BoxGeometry(3, 3.2, 3.4), (_, b) => { b.pos.set(32.6, 21.2, -20); }, 'door');
     let level = -1, run = false, shut = 0;
     k.mover(new BoxGeometry(4, 4, 0.5), (_, b) => { b.pos.set(39, 2 - (1 - shut) * 4.1, -5.4); }, 'door');
     k.scripts.push((a) => {
@@ -137,13 +138,15 @@ export function buildHub2(): HubLevel {
       if (!run && !got && inside && a.p.grounded && Math.abs(p.x - c.x) < 2 && Math.abs(p.z - c.z) < 1 && p.y < 1) { run = true; level = -2.6; a.say('warn', p); }
       if (run && inside && p.y < level - 0.3) { a.p.safe.set(39, 0, -1); a.respawn(); run = false; }
       if (!inside || got) run = false;
-      if (run) level += 0.72 * TICK; else level = Math.max(-1, level - 14 * TICK);
+      // It keeps up with you: never far below, never so fast that a slip is the end.
+      if (run) level += (0.72 + Math.max(0, p.y - level - 5) * 0.3) * TICK; else level = Math.max(-1, level - 14 * TICK);
+      a.stage = inside && (run || p.y > 1) ? { yaw: Math.PI, pitch: 0.1, dist: 17 } : null;
       plate.a = run || got ? 1 : 0;
       cage.off = run || got;
       shut += ((run && p.z < -8 ? 1 : 0) - shut) * 0.08;
       water.on = level > -0.9; water.pos.y = level;
     });
-    launcher(V(34.4, 18.8, -18.4), V(0, 0.2, 20), 18, 2.6, NORTH);
+    launcher(V(34.4, 19.6, -18.4), V(0, 0.2, 20), 18, 2.6, NORTH);
     // The patch: round the back of the tower, where only a run off the loop line goes.
     box(31.6, 7.4, -28, 37, 8.2, -23);
     k.patch('Wagon wheel', V(34.6, 9.4, -25.4), 'Ride the loop line north along the east side, hop off right at the tall shaft, run its outside wall to the corner and turn in behind it.');
@@ -171,21 +174,21 @@ export function buildHub2(): HubLevel {
     const f = k.frame(top.x + 46, -6, -62, EAST);
     f.block(-0.2, 18, -8, 8, -2, 0);
     for (const s of [-1, 1]) f.block(7, 14, s > 0 ? 2.5 : -7, s > 0 ? 7 : -2.5, 0, 4.6);
-    f.block(13, 14, -2.5, 2.5, 0, 4.6); f.block(7, 14, -2.5, 2.5, 3.6, 4.6);
-    const hat = k.hat({ id: 'spark', name: 'Beat the Spark', hint: 'Light the fuse at the north-west corner, then get to the far end before the spark does.', solve: 'Cross the plate and go: rail, two rings, four drones, two walls, then roll down the hill and in under the door.' },
-      f.P(10.5, 0, 1.1), V(-37, 0, -22));
-    const T = 34, plate = k.prop('plate', V(-41, 0, -22), 5, WEST), spark = k.prop('spark', V(-41, 0, -18), 1, 0, false);
-    const way = [a.P(0, 5), a.P(51, 6), a.P(92, 7, -1), d.P(36, -7, 1), e.P(33, -6, 2), f.P(0, -5.4, 1), f.P(7, -3, 1)];
+    f.block(13, 14, -2.5, 2.5, 0, 4.6);
+    const hat = k.hat({ id: 'spark', name: 'Beat the Spark', hint: 'Light the fuse at the north-west corner, then get to the far end and stamp it out.', solve: 'Cross the plate and go: rail, two rings, four drones, two walls, then roll down the hill and ground pound the post before the spark gets there.' },
+      f.P(10.8, 0, 1.1), V(-37, 0, -22));
+    const T = 29, plate = k.prop('plate', V(-41, 0, -22), 5, WEST), spark = k.prop('spark', V(-41, 0, -18), 1, 0, false);
+    const way = [a.P(0, 5), a.P(51, 6), a.P(92, 7, -1), d.P(18, 4, 3), d.P(34, -5.7, 1.35), d.P(42.2, -5.7, 1.35), e.P(-1, -5.6, 0.9), e.P(16, -4.6, 6), e.P(33, 0, 2.3), top.clone().add(V(20, -3.6, 1)), f.P(-6, 3, 1), f.P(3, 0, 0.3)];
     const cum = [0]; for (let i = 1; i < way.length; i++) cum.push(cum[i - 1] + way[i].distanceTo(way[i - 1]));
     k.prop('fuse', V(0, 0, 0)).path = way;
-    let left = 0, shut = 1;
-    f.slab(7.2, 7.8, -2.5, 2.5, 0, 3.6, (_, o) => { o[2] = 3.55 * (1 - shut); }, 'door');
-    const home = f.P(10.5);
+    let left = 0, shut = 1, out = false;
+    f.slab(7.2, 7.8, -2.5, 2.5, 0, 3.6, (_, o) => { o[2] = -3.65 * (1 - shut); }, 'door');
+    const home = f.P(10.5), post = k.stake(f.P(3), (g) => { if (left > 0) { out = true; left = 0; g.clock = null; g.say('open', home, 0); } });
     k.scripts.push((g) => {
       const p = g.p.pos, on = Math.abs(p.x + 41) < 1.2 && Math.abs(p.z + 22) < 5 && p.y < 1.5 && p.y > -0.5, got = g.has(hat);
-      if (on && !got && (left <= 0 || left < T - 1)) { left = T; g.clock = { left: T, total: T, stays: true }; g.say('tick', p, 2); }
+      if (on && !got && (left <= 0 || left < T - 1)) { left = T; out = false; post.down = false; g.clock = { left: T, total: T, stays: true }; g.say('tick', p, 2); }
       if (left > 0) {
-        if (got) { g.clock = null; left = 0; } else if (!g.clock) { left = 0; g.say('boom', way[way.length - 1]); } else left = g.clock.left;
+        if (!g.clock) { left = 0; g.say('boom', way[way.length - 1]); } else left = g.clock.left;
       }
       plate.a = left > 0 ? 1 : 0;
       spark.on = left > 0;
@@ -194,7 +197,9 @@ export function buildHub2(): HubLevel {
         while (i < cum.length - 1 && cum[i] < s) i++;
         spark.pos.lerpVectors(way[i - 1], way[i], Math.min(1, (s - cum[i - 1]) / (cum[i] - cum[i - 1])));
       }
-      const want = got || left > 0 || p.distanceTo(home) < 4 ? 0 : 1;
+      // Pound the post and the shed opens for good.
+      if (!out && left <= 0) post.down = false;
+      const want = got || out || p.distanceTo(home) < 4 ? 0 : 1;
       shut += Math.max(-0.05, Math.min(0.05, want - shut));
     });
     launcher(f.P(16, -5.5), V(-20, 0.2, -10), 12, 2.2, SOUTH);
@@ -255,7 +260,7 @@ export function buildHub2(): HubLevel {
 
 const TICK = 1 / 120, tmp = new Vector3();
 /** 1 when shutter `i` is out and can be run on. They close in a wave you can run with. */
-export const shutter = (t: number, i: number) => { const u = mod(t - i * 0.92, 3.1); return Math.min(1, u / 0.2) * Math.max(0, Math.min(1, (1.75 - u) / 0.2)); };
+export const shutter = (t: number, i: number) => { const u = mod(t - i * 0.92, 3.1); return Math.min(1, u / 0.2) * Math.max(0, Math.min(1, (2.05 - u) / 0.2)); };
 
 const loop = (p: [number, number, number][]) => new Rail(p.map((q) => V(...q)), true);
 

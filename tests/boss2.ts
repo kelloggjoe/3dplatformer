@@ -17,6 +17,9 @@ export function fightTrain(b: Rider) {
     if (!T.hook.off && !p.grounded && p.target === T.hook) { go(1, 0, { lasso: true, jumpHeld: true }); continue; }
     if (p.grounded) {
       if (p.pos.y < c.y - 1) { go(0.2, -1, { jump: n % 50 === 0, jumpHeld: true }); continue; }
+      // Something coming down where we're going? Go some other way until it lands.
+      const shell = b.hub.props.find((q) => q.kind === 'mark' && q.on && q.a > 0.35 && b.a.ahead((1 - q.a) * 1.25, q.pos.clone()).distanceTo(q.pos) < 3);
+      if (shell) { const sx = p.pos.x - shell.pos.x, sz = p.pos.z - shell.pos.z, s = sx * on.x + sz * on.z; go(s > 0 ? 1 : -1, -0.5); continue; }
       const want = T.hook.off ? -0.75 : 0.1;
       const off = wrap(a - T.turn - car * 0.7 - want);
       if (Math.abs(off) < 0.16 && r > 13) { hold = true; go(0.5, 1, { jump: r > 13.6, jumpHeld: true }); continue; }

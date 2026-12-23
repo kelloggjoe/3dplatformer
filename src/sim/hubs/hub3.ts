@@ -11,8 +11,13 @@ const TICK = 1 / 120;
 /** Geysers: how long each one blows, and how long until the next. */
 export const BLOW = 2.5, BEAT = 2.3;
 export const blowing = (t: number, i: number) => mod(t - i * BEAT, BEAT * 3) < BLOW;
-/** The bars in the Long Drop: height, turning speed, number of arms, starting angle. */
-export const BARS: [y: number, rate: number, arms: number, at: number][] = [[28, 1.1, 1, 0], [21.5, -1.0, 2, 1], [6.8, 1.3, 1, 2], [3.6, -1.5, 1, 0]];
+/** Burning floors in the Long Drop, each with a hole or two: height, turning speed, holes, half the angle of a hole, starting angle. */
+export const FANS: [y: number, rate: number, holes: number, half: number, at: number][] = [[26.5, 0, 1, 0.8, 1.4], [20.5, 0.75, 1, 0.72, 0], [14.5, -0.8, 2, 0.58, 1], [8, 0.8, 1, 0.95, 0], [6.4, -0.8, 1, 0.95, 0]];
+/** Is this spot in the shaft over a hole? `slack` trims the edges. */
+export const holed = (f: (typeof FANS)[number], t: number, x: number, z: number, slack = 0) => {
+  const r = Math.hypot(x, z), step = (Math.PI * 2) / f[2], a = mod(Math.atan2(x, z) - f[4] - t * f[1] + step / 2, step) - step / 2;
+  return r > 0.7 && Math.abs(a) < f[3] - (0.2 + slack) / r;
+};
 export const SPIRE = V(-17, 0, 2);
 /** The rock all three statues point at. */
 export const SPOT = 2;
@@ -28,7 +33,7 @@ export function buildHub3(): HubLevel {
   box(-6.5, -4, -26, 6.5, 0, -8);
   // Steps and a lookout, so there's something to climb on the ground too.
   box(12, 0, 6, 18, 2.2, 14); box(15, 0, 0, 21, 4.4, 6);
-  k.vent(-4.6, 0, 7, 2.6, 41, 13);
+  k.vent(-4.6, 0, 7, 2.6, 36.5, 13);
 
   // ───────────── The Long Drop ─────────────
   {
@@ -36,18 +41,22 @@ export function buildHub3(): HubLevel {
     const add = (r0: number, r1: number, a0: number, a1: number, y0: number, y1: number) => k.parts.push(sector(r0, r1, a0, a1, y0, y1).translate(x, 0, z));
     add(R, 7, gap, Math.PI, 0, 34); add(R, 7, Math.PI, Math.PI * 2 - gap, 0, 34); add(R, 7, -gap, gap, 3.6, 34);
     add(R, 9.4, 0, Math.PI, 32.8, 34); add(R, 9.4, Math.PI, Math.PI * 2, 32.8, 34);
-    for (const [y, rate, arms, at] of BARS) for (let i = 0; i < arms; i++) {
-      const c = V(x, y, z);
-      k.laser(V(0, 0, 0), V(0, 0, 0), undefined, (t, l) => { const a = at + t * rate + i * Math.PI; l.a.copy(c); l.b.set(x + Math.sin(a) * (R - 0.1), y, z + Math.cos(a) * (R - 0.1)); });
-    }
-    // Air that only lets you through with the poncho shut.
-    k.vent(x, 10.5, z, R - 0.4, 7, 9).bare = true;
-    const hat = k.hat({ id: 'drop', name: 'The Long Drop', hint: 'The spire is hollow. The only way in is from the top.', solve: 'Ride the big wind to the top of the spire and drop in. Open the poncho to wait for a gap in the turning bars, shut it to fall through, and keep it shut to sink through the rising air.' },
+    const fans = FANS.map(([y, , holes, half]) => { const q = k.prop('fan', V(x, y, z), R); q.b = half; q.c = holes; return q; });
+    // Rising air all the way down: poncho open and you hang there, shut and you fall.
+    k.vent(x, 1, z, R - 0.2, 30, 0.7).bare = true;
+    const hat = k.hat({ id: 'drop', name: 'The Long Drop', hint: 'The spire is hollow. The only way in is from the top, and the floors are hot.', solve: 'Ride the big wind to the top of the spire and drop in. Hold jump to hang in the air under the poncho, move round with the hole in the burning floor below, then let go to fall through. The last two floors turn opposite ways: go when the holes line up.' },
       V(x, 1.1, z), V(x + 8, 34, z + 2));
     let shut = 1;
     k.mover(new BoxGeometry(4.4, 3.6, 0.8), (_, b) => { b.pos.set(x, 1.8 - (1 - shut) * 3.7, z + 6.1); }, 'door');
     k.scripts.push((a) => {
       const q = a.p.pos, d = Math.hypot(q.x - x, q.z - z);
+      FANS.forEach((f, i) => {
+        const next = i === 0 || q.y < FANS[i - 1][0] - 0.8, pair = i === 4 && fans[3].a > 0.5;
+        fans[i].yaw = f[4] + a.time * f[1];
+        fans[i].on = q.y > f[0] - 1.2 || d > R;
+        fans[i].a += (((next && (d < R || i === 0)) || pair ? (i === 4 && q.y > FANS[3][0] - 0.8 ? 0.55 : 1) : 0) - fans[i].a) * 0.08;
+        if (d < R && q.y < f[0] - 0.1 && q.y > f[0] - 1.4 && !holed(f, a.time, q.x - x, q.z - z)) a.zap();
+      });
       a.peer = d < R && q.y > 2 && q.y < 35 && !a.p.grounded ? 1 : 0;
       shut += Math.max(-0.03, Math.min(0.03, (a.has(hat) ? 0 : 1) - shut));
     });
@@ -90,6 +99,12 @@ export function buildHub3(): HubLevel {
       });
     }
     pillar(c.x, 30, c.z, 4, 30, 10);
+    // Riding one, look toward the next.
+    k.scripts.push((a) => {
+      const q = a.p.pos, i = [0, 1, 2, 3, 4].find((n) => Math.hypot(q.x - at(n).x, q.z - at(n).z) < 3.4 && q.y > at(n).y + 1 && q.y < at(n).y + 13);
+      if (Math.hypot(q.x - c.x, q.z - c.z) > 30) return;
+      if (a.p.grounded) a.gaze = null; else if (i !== undefined && a.p.state === 'glide') a.gaze = i < 4 ? at(i + 1).setY(i * 6 + 6) : V(c.x, 30, c.z);
+    });
     k.hat({ id: 'faithful', name: 'Old Faithful', hint: 'West of the mesa the geysers blow in turn, round and up. Be there when the next one goes.', solve: 'Ride each geyser to its top and glide to the next as it starts. The last two have nowhere to stand, so go straight on. Finish on the middle column.' },
       V(c.x, 31.1, c.z), at(0));
     launcher(V(c.x + 2.4, 30, c.z), V(-14, 0.2, 26), 8, 2.6, EAST);
@@ -106,9 +121,11 @@ export function buildHub3(): HubLevel {
     const stars = spots.map((p) => k.prop('star', p, 1));
     const hat = k.hat({ id: 'stars', name: 'Feet Off the Floor', hint: 'Six stars over the north-west rock. They all come back if you touch the ground.', solve: 'Go up the west vent for the first star, glide round the north side for two more on the way to the east vent, take the one at its top, then glide home round the south side.', shown: false },
       P(0, 1.1, 2), P(0, 0, 8));
-    const got = spots.map(() => false);
+    const got = spots.map(() => false), trail = k.prop('trail', V(0, 0, 0));
+    trail.path = [P(-9, 1, 0), ...spots, P(0, 1.5, 2)];
     k.scripts.push((a) => {
       const done = a.has(hat) || hat.shown;
+      trail.on = !done;
       if (!done && a.p.grounded && got.some(Boolean)) { got.fill(false); a.say('bonk', a.p.pos); }
       spots.forEach((s, i) => {
         if (!done && !got[i] && s.distanceTo(tmp.copy(a.p.pos).setY(a.p.pos.y + 0.8)) < 2.5) { got[i] = true; a.say('star', s, got.filter(Boolean).length); }
@@ -119,37 +136,72 @@ export function buildHub3(): HubLevel {
     launcher(P(16, 0, 15), V(-8, 0.1, 16), 9, 1.9, EAST);
   }
 
-  // ───────────── The Grand Tour ─────────────
+  // ───────────── Storm Chaser ─────────────
   {
     const a = k.frame(21.6, 0, -4, EAST);
     box(12, -4, -8, 22, 0, 2);
-    const r = a.rail([2.6, 0, 0.9], [13, 2, 1.8], [24, -1, 2.6], [35, 0, 3]);
-    beam(k, r, r.length * 0.5);
-    // Off the end of the rail and into a glide: too far for any jump.
-    a.plat(65, 0, 0, 9, 10);
-    const z = a.to(69.5);
-    for (let i = 0; i < 2; i++) { const at = 3 + i * 10.5, side = i % 2 ? -1 : 1; z.block(at, at + 12, side > 0 ? 2.1 : -3.3, side > 0 ? 3.3 : -2.1, -5 + i * 2, 7 + i * 3.4); }
-    z.plat(34, 0, 2, 11, 12);
-    const n = k.frame(z.P(35).x, 2, a.o.z, NORTH);
-    // Straight up the face, then two rings.
-    n.round(11.5, 0, 0, 3, 3, 12); n.vent(11.5, 0, 0, 2.4, 14, 13);
-    n.plat(22, 0, 10, 9, 10);
-    n.hook(34.5, 0, 17.2); n.hook(46.5, 1.5, 17.7);
-    n.plat(61.5, 0, 10.6, 12, 12);
-    const e = n.P(61.5, 0, 10.6), w = k.frame(e.x - 6, e.y, e.z, WEST);
-    for (let i = 0; i < 4; i++) w.drone(5 + i * 6.4, i % 2 ? 1.5 : -1.5, 0.3 + i * 0.3);
-    w.plat(35, 0, 1.4, 10, 11);
-    // Roll down, off the lip, and open up while you still have the speed.
-    k.road([w.P(40, 0, 1.4), w.P(46, 0, 1), w.P(60, 0, -5), w.P(72, 0, -8.4), w.P(80, 0, -8)], 4);
-    const last = w.P(118, 0, -15);
-    pillar(last.x, last.y, last.z, 4.2, 4, 12);
-    const hat = k.hat({ id: 'tour', name: 'The Grand Tour', hint: 'The rail off the north-east corner starts a long way round. Bring everything you know.', solve: 'Rail, glide, two walls, a vent, two rings, four drones, then roll down the slope and open the poncho as you leave the lip.' },
-      last.clone().add(V(0, 1.1, 0)), V(18, 0, -4));
-    const cage = k.mover(new BoxGeometry(3, 3.2, 3), (_, b) => { b.pos.copy(last).y += 1.6; }, 'door');
-    let ran = false;
-    const top = w.P(35, 0, 1.4);
-    k.scripts.push((g) => { if (g.p.grounded && g.p.pos.distanceTo(top) < 7) ran = true; cage.off = ran || g.has(hat); });
-    launcher(last.clone().add(V(-2.6, 0, 0)), V(4, 0.1, -4), 8, 2, SOUTH);
+    // First stop: a cliff the storm goes straight through. You go round, along the walls.
+    a.plat(66, 0, 1, 11, 12);
+    a.block(75, 100, -14, -5.2, -14, 18);
+    for (let i = 0; i < 2; i++) { const at = 74 + i * 10.5, side = i % 2 ? -1 : 1; a.block(at, at + 12, side > 0 ? 2.1 : -3.3, side > 0 ? 3.3 : -2.1, -5 + i * 2, 8 + i * 3.4); }
+    a.plat(103.5, 0, 3, 10, 12);
+    // Second stop: over a gap on the rings, then drones out to where it waits.
+    const n = k.frame(a.P(140).x, 0, -74, WEST);
+    n.plat(0, 0, 4, 12, 13);
+    n.hook(13, 0, 11.2); n.hook(25, 1.2, 11.7);
+    n.plat(39, 0, 4.4, 11, 11);
+    for (let i = 0; i < 3; i++) n.drone(48.5 + i * 6.2, i % 2 ? 1.2 : -1.2, 5.6 + i * 0.4);
+    const end = V(50, 13, -40);
+    pillar(end.x, end.y, end.z, 4.4, 16, 12);
+    const p0 = a.P(8.6, 0, 0), p1 = a.P(116, 0, 0), p2 = n.P(68, 0, 0);
+    // Its three runs. Straight, then weaving between posts, then low under the wires.
+    const runs = [
+      new Rail([p0, a.P(34, 0), a.P(57.6, 0)]),
+      new Rail([p1, a.P(128, -8), a.P(133, -22), a.P(121, -34), a.P(119, -47), a.P(130, -58), a.P(136, -63.5)]),
+      new Rail([p2, V(p2.x - 12, 0, -72), V(p2.x - 18, 0, -56), V(66, 0, -44), V(end.x + 5.8, 0, -40)]),
+    ];
+    for (const [f, s] of [[121, -16], [131.5, -35], [121, -56]]) a.round(f, s, 14, 1.3, 30, 14);
+    const q = V(0, 0, 0), t = V(0, 0, 0);
+    // Wires across the last run at the height it holds you: let go for a moment to drop under.
+    const wires = [0.3, 0.52, 0.74];
+    for (const u of wires) {
+      runs[2].at(runs[2].length * u, q, t);
+      for (const dy of [0, 1.1, 2.2]) k.laser(V(q.x + t.z * 4.6, base(u) + 17.2 + dy, q.z - t.x * 4.6), V(q.x - t.z * 4.6, base(u) + 17.2 + dy, q.z + t.x * 4.6));
+    }
+    const vent = k.vent(p0.x, -10, p0.z, 3.2, 18, 11), storm = k.prop('storm', p0, 3);
+    vent.bare = true;
+    const hat = k.hat({ id: 'tour', name: 'Storm Chaser', hint: 'A dust devil hangs about off the north-east corner. It is waiting for somebody to ride along.', solve: 'Jump into the dust devil with the poncho open and it sets off. Steer to stay inside it. When it goes through a cliff, get off, take the walls, or the rings and drones, and climb back in where it waits. On the last run let go for a moment to drop under each set of wires.' },
+      end.clone().add(V(0, 1.1, 0)), V(18, 0, -4));
+    const cage = k.mover(new BoxGeometry(3, 3.2, 3), (_, b) => { b.pos.copy(end).y += 1.6; }, 'door');
+    /** Which run it's on, how far along, and whether it's moving. */
+    let leg = 0, s = 0, go = false, lost = 0, falls = 0;
+    const speed = [7.6, 7.8, 7.2];
+    k.scripts.push((g) => {
+      const p = g.p.pos, r = runs[Math.min(leg, 2)], done = g.has(hat);
+      if (g.respawns !== falls) { falls = g.respawns; go = false; s = 0; }
+      // Back on the mesa: it comes home too.
+      if (g.p.grounded && p.x < 24 && p.y < 8 && p.z > -30) { leg = 0; s = 0; go = false; }
+      const near = Math.hypot(p.x - vent.pos.x, p.z - vent.pos.z);
+      if (leg < 3 && !go && near < 2.6 && g.p.state === 'glide' && p.y > vent.pos.y + 5) { go = true; g.say('wind', p); }
+      if (go) {
+        s = Math.min(r.length, s + speed[leg] * TICK * Math.min(1, 0.35 + s / 6));
+        lost = near > 9 ? lost + TICK : 0;
+        if (lost > 1.5 && s < r.length - 14) { go = false; s = 0; lost = 0; }
+        // Drops you off, and goes on ahead to wait.
+        if (s >= r.length && (near > 4 || g.p.grounded)) { go = false; leg++; s = 0; g.say('tick', p); }
+      }
+      (runs[Math.min(leg, 2)]).at(leg > 2 ? runs[2].length : s, q, t);
+      const y = leg < 2 ? [-10, -5][leg] : base(leg > 2 ? 1 : s / runs[2].length);
+      // It hurries from place to place rather than jumping.
+      const far = Math.hypot(q.x - vent.pos.x, q.z - vent.pos.z), k1 = go ? 1 : Math.min(1, (26 * TICK) / Math.max(far, 0.001));
+      vent.pos.x += (q.x - vent.pos.x) * k1; vent.pos.z += (q.z - vent.pos.z) * k1; vent.pos.y += (y - vent.pos.y) * (go ? 1 : 0.03);
+      storm.pos.copy(vent.pos); storm.a = go ? 1 : 0; storm.on = !(leg > 2 && done);
+      cage.off = leg > 2 || done || (leg === 2 && s > runs[2].length * 0.85);
+      // Look where it's taking you.
+      if (go && near < 6) { r.at(Math.min(r.length, s + 13), q, t); storm.path ??= [V(0, 0, 0)]; g.gaze = storm.path[0].copy(q).setY(p.y); } else if (storm.path && g.gaze === storm.path[0]) g.gaze = null;
+    });
+    const home = launcher(end.clone().add(V(-2.6, 0, 0)), V(4, 0.1, -4), 8, 2, SOUTH);
+    k.scripts.push((g) => { home.off = !g.has(hat); });
   }
 
   // ───────────── Under the Table (secret) ─────────────
@@ -165,7 +217,15 @@ export function buildHub3(): HubLevel {
     for (const x of [-3.6, 3.6]) for (const z of [24.4, 33.6]) box(x - 0.3, -12, z - 0.3, x + 0.3, -4.5, z + 0.3);
     const hat = k.hat({ id: 'under', name: 'Under the Table', secret: true, hint: 'There is a plank behind the way in. Somebody must have had a reason to walk it.', solve: 'Drop off the end of the plank at the south edge and open the poncho over the vent far below. Ride it up and glide back under the mesa to the hanging ledge.' },
       V(0, -10.9, 27), V(0, 0, 40));
-    k.scripts.push((a) => { up.on = a.has(hat); });
+    // Miss the ledge once and the wind blows harder, so nobody is stuck riding a vent to nowhere.
+    let tries = 0, on = false;
+    k.scripts.push((a) => {
+      const low = a.p.grounded && Math.abs(a.p.pos.y + 24) < 1 && Math.hypot(a.p.pos.x, a.p.pos.z - 48) < 4.5;
+      if (low && !on) tries++;
+      on = low || (on && a.p.pos.y < -20);
+      if (a.p.grounded && a.p.pos.y > -2) tries = 0;
+      up.on = a.has(hat) || tries > 1;
+    });
   }
 
   // ───────────── Three Point Landing (secret) ─────────────
@@ -176,8 +236,18 @@ export function buildHub3(): HubLevel {
       rock(SPOT).add(V(0, 1.1, 0)), V(SPIRE.x + 8, 34, SPIRE.z + 2));
     for (let i = 0; i < 8; i++) {
       const p = rock(i);
-      pillar(p.x, p.y, p.z, 2.6, 3 + (i % 3), 9);
-      k.stake(p, (a) => { if (i === SPOT) { a.say('boom', p); a.reveal(hat); } else a.say('poof', p); }, true, 'blank');
+      if (i === SPOT) { pillar(p.x, p.y, p.z, 2.6, 3 + (i % 3), 9); k.stake(p, (a) => { a.say('boom', p); a.reveal(hat); }, true, 'blank'); continue; }
+      // The wrong ones don't take a pounding: a shake, then down they go for a while.
+      const h = 3 + (i % 3);
+      let hit = -1;
+      const m = k.mover(new CylinderGeometry(2.6, 2.2, h, 9).translate(0, -h / 2, 0), (t, b) => {
+        const u = hit < 0 ? 0 : t - hit;
+        b.pos.set(p.x + (u > 0 && u < 0.45 ? Math.sin(t * 60) * 0.06 : 0), p.y - (u < 0.45 ? 0 : u < 7 ? 20 * (u - 0.45) ** 2 : Math.max(0, 9 - u) * 30), p.z);
+        if (u > 9) hit = -1;
+      }, 'shaky');
+      void m;
+      const st = k.stake(p, (a) => { hit = a.time; a.say('crumble', p); }, true, 'blank');
+      k.scripts.push(() => { if (hit < 0) st.down = false; });
     }
     for (const [x, y, z] of [[13, 0, 30], [SPIRE.x + 4.6, 34, SPIRE.z + 6.4], [-60, 0, 46]]) {
       const s = k.prop('statue', V(x, y, z), 1), to = rock(SPOT).add(V(0, 1, 0)).sub(V(x, y + 2.6, z));
@@ -187,9 +257,9 @@ export function buildHub3(): HubLevel {
   }
 
   // The patch: as far as the poncho can possibly carry you.
-  pillar(12, -3, 164, 3.6, 4, 9);
-  k.patch('Feather', V(12, -1.8, 164), 'From the very top of the big wind, turn south and glide straight out into the haze. There is one small rock out there, and it is just within reach.');
-  launcher(V(14, -3, 163), V(0, 0.2, 30), 22, 4, NORTH);
+  pillar(12, -3, 146, 3.6, 4, 9);
+  k.patch('Feather', V(12, -1.8, 146), 'From the very top of the big wind, turn south and glide straight out into the haze. There is one small rock out there, and it is just within reach.');
+  launcher(V(14, -3, 145), V(0, 0.2, 30), 22, 4, NORTH);
 
   // ───────────── The Buzzard ─────────────
   const c = V(0, 10, -116), boss = new Buzzard(k, c);
@@ -219,8 +289,5 @@ const tmp = new Vector3();
 /** A stone point, sides too steep to stand on. */
 function cone(p: Vector3, r: number, h: number) { const g = new CylinderGeometry(0.25, r, 6, 12).translate(p.x, p.y - 3, p.z); const q = new CylinderGeometry(r, r, Math.max(1, h - 6), 12).translate(p.x, p.y - 6 - Math.max(1, h - 6) / 2, p.z); return join(g, q); }
 const join = (...g: CylinderGeometry[]) => mergeGeometries(g.map(clean))!;
-function beam(k: HubKit, r: Rail, s: number) {
-  const p = V(0, 0, 0), t = V(0, 0, 0);
-  r.at(s, p, t);
-  k.laser(V(p.x + t.z * 1.6, p.y + 0.75, p.z - t.x * 1.6), V(p.x - t.z * 1.6, p.y + 0.75, p.z + t.x * 1.6));
-}
+/** Height of the storm's foot along its last run. */
+const base = (u: number) => -2 + u * 5;

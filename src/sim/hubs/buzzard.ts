@@ -15,10 +15,14 @@ const INTRO = 4.4;
 export const CORE = 8, FLOOR = 18;
 /** Height of its back while the beak is stuck. */
 const BACK = 6.6;
+/** Seconds between a blow picking its spot and starting to fall; and how long the sweep winds up. */
+const LOCK = 0.42, LINE = 1.35;
 
-type State = 'rest' | 'enter' | 'circle' | 'brace' | 'gust' | 'aim' | 'dive' | 'lift' | 'stuck' | 'daze' | 'down';
-type Attack = 'gust' | 'fake' | 'dive';
-const PLAN: Attack[][] = [['gust', 'dive'], ['gust', 'fake', 'dive'], ['gust', 'fake', 'fake', 'dive']];
+type State = 'rest' | 'enter' | 'circle' | 'brace' | 'gust' | 'line' | 'sweep' | 'aim' | 'dive' | 'lift' | 'stuck' | 'daze' | 'down';
+type Attack = 'gust' | 'sweep' | 'fake' | 'dive';
+const PLAN: Attack[][] = [['gust', 'dive'], ['gust', 'sweep', 'dive'], ['sweep', 'gust', 'fake', 'dive']];
+/** A sweep: half the width of its path, and how long it takes to cross. */
+export const SWATHE = 3.6, CROSS = 1;
 
 /**
  * It circles, blows you about, then drops on you beak first. Miss, and the last dive of the set jams
@@ -43,6 +47,8 @@ export class Buzzard implements Boss {
   private orbit = 0;
   private from = new Vector3();
   private bird: Prop;
+  private lane: Prop;
+  private to = new Vector3();
   private ring: Prop;
   private wind: Prop;
   private floor: { body: Body; fall: number; loose: boolean }[] = [];
@@ -75,6 +81,7 @@ export class Buzzard implements Boss {
     this.pads = [k.launcher(e.P(34.6, 3), this.start.clone(), 9, 1.7), k.launcher(w.P(31.2, -3, 2), this.start.clone(), 8, 1.7)];
     this.bird = k.prop('buzzard', c);
     this.ring = k.prop('mark', c, 2.7, 0, false);
+    this.lane = k.prop('lane', c, 56, 0, false); this.lane.c = (SWATHE * 2) / 3; this.lane.b = 1;
     this.wind = k.prop('gust', c, 22, 0, false);
     k.scripts.push((a) => { if (a.mode !== 'fight') this.idle(); });
   }
@@ -85,6 +92,8 @@ export class Buzzard implements Boss {
   get hold() { return [11, 17, 21][this.phase]; }
   get left() { return this.st === 'stuck' ? this.hold - this.t : 0; }
   safe() { return this.start.clone().sub(this.c).multiplyScalar(this.focus.distanceTo(this.start) < 5 ? -1 : 1).add(this.c); }
+  /** True once the next blow has picked its spot. */
+  get locked() { return this.st === 'dive' || this.st === 'sweep' || (this.st === 'aim' && this.t >= [1.5, 1.25, 1.1][this.phase] - LOCK) || (this.st === 'line' && this.t >= LINE - LOCK); }
   private go(s: State) { this.st = s; this.t = 0; this.from.copy(this.focus); }
 
   intro() {
@@ -102,19 +111,19 @@ export class Buzzard implements Boss {
     this.bird.c = 0;
     this.whole();
     for (const v of this.vents) v.on = false;
-    this.ring.on = this.wind.on = false;
+    this.ring.on = this.wind.on = this.lane.on = false;
     this.idle();
   }
   reset(a: Adventure) {
     this.whole();
     for (const v of this.vents) v.on = false;
-    this.ring.on = this.wind.on = false;
+    this.ring.on = this.wind.on = this.lane.on = false;
     this.bird.on = true; this.bird.c = 0;
     this.gone = false;
     this.step = 0;
     this.focus.set(this.c.x, this.c.y + 22, this.c.z - 34);
     this.go('enter');
-    if (a.losses) { this.focus.set(this.c.x, this.c.y + 9, this.c.z - 22); this.go('circle'); }
+    if (a.quick) { this.focus.set(this.c.x, this.c.y + 9, this.c.z - 22); this.go('circle'); }
     this.pitch = 0; this.yaw = 0;
     this.draw();
   }
@@ -154,14 +163,14 @@ export class Buzzard implements Boss {
       }
       case 'circle': {
         // Swing out wide and come round.
-        const r = Math.hypot(me.x - c.x, me.z - c.z), at = Math.atan2(me.x - c.x, me.z - c.z) + 1.1 * TICK, R = r + (23 - r) * 0.03;
-        me.x = c.x + Math.sin(at) * R; me.z = c.z + Math.cos(at) * R; me.y += (c.y + 9 - me.y) * 0.03;
+        const r = Math.hypot(me.x - c.x, me.z - c.z), at = Math.atan2(me.x - c.x, me.z - c.z) + 1.1 * TICK, R = r + (21 - r) * 0.03;
+        me.x = c.x + Math.sin(at) * R; me.z = c.z + Math.cos(at) * R; me.y += (c.y + 6 - me.y) * 0.03;
         this.yaw = wrap(this.yaw + wrap(at + Math.PI / 2 - this.yaw) * 0.08); tip(0.05);
         if (this.t > [1.9, 1.5, 1.2][ph]) this.next(a);
         break;
       }
       case 'brace':
-        face(c.x, c.z, 7); tip(-0.55);
+        face(c.x, c.z, 7); tip(-0.55); me.y += (c.y + 4.6 - me.y) * 0.05;
         this.wind.on = true; this.wind.yaw = this.wind.prevYaw = this.yaw; this.wind.a = Math.min(0.4, this.t);
         if (this.t > 1.2) { this.go('gust'); a.say('wind', me); }
         break;
@@ -174,10 +183,33 @@ export class Buzzard implements Boss {
         if (this.t > 1.9) { this.wind.on = false; this.next(a); }
         break;
       }
+      case 'line': {
+        // Down at floor level, off the edge, with its path marked out. Jump it, or get out of the way.
+        const d = Math.hypot(me.x - c.x, me.z - c.z) || 1, x = c.x + ((me.x - c.x) / d) * 25, z = c.z + ((me.z - c.z) / d) * 25;
+        me.x += (x - me.x) * 0.05; me.z += (z - me.z) * 0.05; me.y += (c.y + 1.1 - me.y) * 0.05;
+        if (this.t < LINE - LOCK) { this.mark.set(p.pos.x, c.y, p.pos.z); face(p.pos.x, p.pos.z, 9); }
+        tip(-0.15);
+        this.lane.on = this.t > 0.35;
+        this.lane.pos.copy(me).setY(c.y); this.lane.prev.copy(this.lane.pos); this.lane.yaw = this.lane.prevYaw = this.yaw; this.lane.a = Math.min(1, this.t / LINE);
+        if (this.t >= LINE - LOCK && this.t - TICK < LINE - LOCK) a.say('screech', me);
+        if (this.t > LINE) { this.go('sweep'); this.to.set(me.x + Math.sin(this.yaw) * 54, c.y + 1.1, me.z + Math.cos(this.yaw) * 54); a.say('wind', me); }
+        break;
+      }
+      case 'sweep': {
+        me.lerpVectors(this.from, this.to, Math.min(1, this.t / CROSS));
+        tip(0);
+        const x = p.pos.x - me.x, z = p.pos.z - me.z, s = Math.sin(this.yaw), k = Math.cos(this.yaw);
+        if (Math.abs(x * k - z * s) < SWATHE && Math.abs(x * s + z * k) < 2 && p.pos.y - c.y < 1.4 && p.pos.y > c.y - 1) a.hurt(tmp.set(p.pos.x - s, 0, p.pos.z - k), 10, 9);
+        if (this.st !== 'sweep') break;
+        this.lane.a = 1;
+        if (this.t > CROSS) { this.lane.on = false; this.mark.copy(c); this.next(a); }
+        break;
+      }
       case 'aim': {
         // High overhead. The ring follows you, then stops: that's when to move.
-        const T = [1.5, 1.25, 1.1][ph], lock = 0.42;
-        if (this.t < T - lock) this.mark.set(p.pos.x, 0, p.pos.z);
+        const T = [1.5, 1.25, 1.1][ph], lock = LOCK;
+        // Aimed at where you're heading: keep going and it finds you, stop or turn and it doesn't.
+        if (this.t < T - lock) a.ahead(p.grounded ? LOCK + 0.3 : 0.3, this.mark);
         const r = Math.hypot(this.mark.x - c.x, this.mark.z - c.z), max = r > 27 ? 60 : ph ? FLOOR - 3 : FLOOR - 2;
         if (r > max) { this.mark.x = c.x + ((this.mark.x - c.x) * max) / r; this.mark.z = c.z + ((this.mark.z - c.z) * max) / r; }
         this.mark.y = r > 27 && this.mark.x < c.x ? c.y + 2 : c.y;
@@ -246,7 +278,7 @@ export class Buzzard implements Boss {
     if (!first) this.step = (this.step + (this.st === 'circle' ? 0 : 1)) % PLAN[this.phase].length;
     const what = PLAN[this.phase][this.step];
     if (what === 'gust' && this.st !== 'circle') { this.go('circle'); return; }
-    this.go(what === 'gust' ? 'brace' : 'aim');
+    this.go(what === 'gust' ? 'brace' : what === 'sweep' ? 'line' : 'aim');
     a.say('windup', this.focus, this.phase);
   }
 
@@ -280,7 +312,7 @@ export class Buzzard implements Boss {
     if (Math.abs(b.yaw - b.prevYaw) > Math.PI) b.prevYaw = b.yaw;
     // a: nose down, b: how hard it's flapping, c: 1 stuck, 2 beaten.
     b.a = this.pitch;
-    b.b = this.st === 'gust' ? 3 : this.st === 'brace' || this.st === 'enter' || this.st === 'lift' || this.st === 'daze' ? 1.6 : this.st === 'dive' ? 0 : this.st === 'circle' || this.st === 'rest' ? 0.35 : 1;
+    b.b = this.st === 'gust' ? 3 : this.st === 'brace' || this.st === 'enter' || this.st === 'lift' || this.st === 'daze' ? 1.6 : this.st === 'dive' ? 0 : this.st === 'sweep' ? 0.35 : this.st === 'circle' || this.st === 'rest' ? 0.35 : 1;
     b.c = this.st === 'stuck' ? (this.left < 2 ? 1.5 : 1) : this.st === 'down' ? 2 : 0;
   }
 }

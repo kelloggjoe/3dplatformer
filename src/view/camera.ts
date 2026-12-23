@@ -25,6 +25,11 @@ export class OrbitCamera {
   zoom = 0;
   /** 0..1: look straight down, for long drops. */
   peer = 0;
+  /** Something worth turning toward, without changing the framing. */
+  gaze: Vector3 | null = null;
+  /** A fixed angle, seen straight through whatever is in the way. */
+  stage: { yaw: number; pitch: number; dist: number } | null = null;
+  private fixed = 0;
   private down = 0;
   private wide = 0;
 
@@ -38,6 +43,7 @@ export class OrbitCamera {
   private lift = 0;
   private trauma = 0;
   private bank = 0;
+  private low = 0;
   private time = 0;
 
   snap(p: Vector3, yaw?: number) {
@@ -45,7 +51,7 @@ export class OrbitCamera {
     if (yaw !== undefined) this.yaw = yaw;
     this.look.set(0, 0, 0);
     this.arm = this.distance;
-    this.fallTilt = this.lift = 0;
+    this.fallTilt = this.lift = this.low = 0;
   }
   shake(x: number) { this.trauma = Math.min(1, this.trauma + x); }
   recenter() { this.recentre = true; }
@@ -69,6 +75,11 @@ export class OrbitCamera {
       if (Math.abs(d) < 0.02) this.recentre = false;
     } else if (p.state === 'fling' && p.flight?.l.yaw !== undefined) {
       this.yaw = wrap(this.yaw + wrap(p.flight.l.yaw - this.yaw) * (1 - Math.exp(-2.6 * dt)) * smooth(0.4, 1.2, this.idle));
+    } else if (this.stage) {
+      this.yaw = wrap(this.yaw + wrap(this.stage.yaw - this.yaw) * (1 - Math.exp(-4 * dt)));
+    } else if (this.gaze) {
+      const d = wrap(Math.atan2(this.gaze.x - pos.x, this.gaze.z - pos.z) - this.yaw);
+      this.yaw = wrap(this.yaw + clamp(d * 2.6, -2.8, 2.8) * smooth(0.6, 1.8, this.idle) * dt);
     } else if (this.watch) {
       // Drift round until the boss is ahead, slower when they are close and swinging past.
       const dx = this.watch.x - pos.x, dz = this.watch.z - pos.z, far = Math.hypot(dx, dz);
@@ -106,14 +117,32 @@ export class OrbitCamera {
     const pivot = new Vector3(this.focus.x + this.look.x, this.focus.y + 1.35 + this.lift, this.focus.z + this.look.z);
     this.wide = damp(this.wide, this.watch ? 1 : 0, 2, dt);
     this.down = damp(this.down, this.peer, 3.5, dt);
-    const level = clamp(this.pitch + this.fallTilt + this.wide * 0.2, -0.45, 1.35), pitch = level + (1.42 - level) * this.down;
+    this.fixed = damp(this.fixed, this.stage ? 1 : 0, 3, dt);
+    const free0 = clamp(this.pitch + this.fallTilt + this.wide * 0.2, -0.45, 1.35);
+    // Under a low roof, or just out from one, get down and look along the tunnel instead of at the top of a hat.
+    let low = false;
+    if (p.grounded && !this.stage && free0 > 0.12) for (const t of speed > 2 ? [0, 0.3] : [0]) {
+      const o = new Vector3(pos.x, pos.y + 0.75, pos.z);
+      if (t) {
+        const way = new Vector3(vx, 0, vz).divideScalar(speed);
+        if (world.raycast(o, way, speed * t + 0.4)) break;
+        o.addScaledVector(way, speed * t);
+      }
+      const ray = (tilt: number) => world.raycast(o, new Vector3(-Math.sin(this.yaw) * Math.cos(tilt), Math.sin(tilt), -Math.cos(this.yaw) * Math.cos(tilt)), 5)?.t ?? 5;
+      const high = ray(free0);
+      if ((low = high < 3 && ray(0.04) > high + 1.5)) break;
+    }
+    this.low = damp(this.low, low ? 1 : 0, low ? 20 : 4, dt);
+    pivot.y -= this.low * 0.6;
+    const own = free0 + (0.04 - free0) * this.low, level = this.stage ? own + (this.stage.pitch - own) * this.fixed : own, pitch = level + (1.42 - level) * this.down;
     const back = new Vector3(-Math.sin(this.yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(this.yaw) * Math.cos(pitch));
 
     // ── Collision ──
     const fast = smooth(p.T.runSpeed * 1.1, p.T.slideMax, speed);
-    const want = (this.distance + this.wide * Math.max(0, this.zoom - this.distance)) * (1 + fast * 0.14 + (p.hook ? 0.32 : 0)) * (pitch < 0 ? 1 + pitch * 0.8 : 1);
+    const want = this.stage ? this.distance + (this.stage.dist - this.distance) * this.fixed : (this.distance + this.wide * Math.max(0, this.zoom - this.distance)) * (1 + fast * 0.14 + (p.hook ? 0.32 : 0)) * (pitch < 0 ? 1 + pitch * 0.8 : 1);
     // Start from the head, which is always in open space, and sweep out to the pivot first.
-    const head = new Vector3(pos.x, pos.y + 1.2, pos.z);
+    const roof = world.raycast(new Vector3(pos.x, pos.y + 0.6, pos.z), new Vector3(0, 1, 0), 0.8);
+    const head = new Vector3(pos.x, pos.y + (roof ? Math.min(1.2, 0.35 + roof.t) : 1.2), pos.z);
     const toPivot = pivot.clone().sub(head), pl = toPivot.length();
     if (pl > 0.01) {
       const h = world.raycast(head, toPivot.divideScalar(pl), pl + 0.25);
@@ -123,7 +152,7 @@ export class OrbitCamera {
     const side = new Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw)), up = new Vector3().crossVectors(back, side);
     for (const [a, b] of [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.22], [0, -0.22]]) {
       const o = pivot.clone().addScaledVector(side, a).addScaledVector(up, b);
-      const h = world.raycast(o, back, want + 0.3);
+      const h = this.stage ? null : world.raycast(o, back, want + 0.3);
       if (h) free = Math.min(free, h.t - 0.3);
     }
     free = Math.max(0.7, free);
@@ -138,9 +167,8 @@ export class OrbitCamera {
         break;
       }
     }
-    // In fast so walls never clip, out slowly so posts don't make it pump.
-    this.arm = free < this.arm ? damp(this.arm, free, 40, dt) : damp(this.arm, free, 3.5, dt);
-    if (this.arm > free + 0.4) this.arm = free + 0.4;
+    // In quickly, but as a move you can follow rather than a cut; out slowly so posts don't make it pump.
+    this.arm = free < this.arm ? damp(this.arm, free, 22, dt) : damp(this.arm, free, low ? 12 : 3.5, dt);
 
     this.cam.position.copy(pivot).addScaledVector(back, this.arm);
     this.cam.lookAt(pivot);

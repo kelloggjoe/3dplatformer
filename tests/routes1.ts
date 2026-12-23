@@ -20,8 +20,8 @@ export const hub1: Record<string, (b: Rider) => void> = {
     b.jumpTo(at(16, -18)); b.take('tower');
   },
   closing(b) {
-    b.path([3, 10], [33, 8]);
-    b.pad(37, 4);
+    b.path([3, 10], [28, 9]);
+    b.pad(33, 9);
     b.settle(71, -44);
     b.runTo(at(71, -41));
     roll(b, [[71.4, -30], [75, -16], [81.4, -4], [81.4, 13], [74, 26], [65.4, 41], [65, 50]]);

@@ -172,7 +172,7 @@ export class CollisionWorld {
   raycast(o: Vector3, d: Vector3, maxT: number, only?: Body): RayHit | null {
     let best: RayHit | null = null;
     for (const body of this.bodies) {
-      if (body.off || body.kind === 'fence' || (only && body !== only)) continue;
+      if (body.off || (body.kind === 'fence' && !only) || (only && body !== only)) continue;
       if (body.motion) {
         lo.subVectors(o, body.pos);
         const along = Math.max(0, Math.min(maxT, -lo.dot(d)));

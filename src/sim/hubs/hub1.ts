@@ -62,7 +62,9 @@ export function buildHub1(): HubLevel {
 
   // ───────────── Closing Time ─────────────
   {
-    launcher(V(37, 0, 4), V(70, 18, -45), 8, 1.8, 0);
+    launcher(V(33, 0, 9), V(70, 18, -45), 8, 1.8, 0);
+    // Dots in the air from the pad to the top of the hill, so the way up can be seen from town.
+    k.prop('trail', V(0, 0, 0)).path = Array.from({ length: 9 }, (_, i) => { const t = i / 8; return V(33 + 37 * t, 1 + 17.5 * t + 4 * 11 * t * (1 - t), 9 - 54 * t); });
     box(61, 14, -54, 81, 18, -36);
     k.road([V(71, 18, -37), V(71, 17.4, -30), V(74, 14.6, -16), V(82, 11.4, -2), V(82, 8.6, 14), V(72, 6.4, 28), V(65, 4.2, 42), V(65, 4.8, 50)], 5);
     // Posts to steer around.
@@ -143,7 +145,7 @@ export function buildHub1(): HubLevel {
 
   // ───────────── Pound for Pound ─────────────
   {
-    const T = 40, spots = [V(17, 5, 21), V(17, 6.5, 0), V(-22, 3.6, -9), V(-53, 1, 24)];
+    const T = 34, spots = [V(17, 5, 21), V(17, 6.5, 0), V(-22, 3.6, -9), V(-53, 1, 24)];
     pillar(-53, 1, 24, 4.4, 5, 10);
     const hat = k.hat({ id: 'pound', name: 'Pound for Pound', hint: 'Pound the post in the main street, then the four others around town before time runs out.', solve: 'Pound the street post, then the saloon roof, the bank roof, the stable roof and the rock off the west edge, in any order.', shown: false },
       V(0, 1.4, 13), V(0, 0, 13));
@@ -205,8 +207,10 @@ export function buildHub1(): HubLevel {
   const gate = k.prop('gate', V(0, 0, -39.5), 9);
   k.mover(new BoxGeometry(12.4, 1.5, 1), (_, b) => { b.pos.set(0, c.y - 0.8 + closed * 1.55, c.z + R + 0.1); }, 'door');
   let closed = 0;
+  // For anyone who finds a way in over the wall before the gate opens.
+  const out = launcher(V(c.x + 5, c.y, c.z + 17), V(0, 0.2, -28), 8, 1.8, 0);
   for (const x of [-1, 1]) box(x > 0 ? 4.5 : -6.5, -4, -40.5, x > 0 ? 6.5 : -4.5, 9, -38.5);
-  k.scripts.push((a) => { gate.a = a.door; gate.b = a.found; closed += ((a.mode === 'fight' ? 1 : 0) - closed) * 0.06; });
+  k.scripts.push((a) => { out.off = a.open; gate.a = a.door; gate.b = a.found; closed += ((a.mode === 'fight' ? 1 : 0) - closed) * 0.06; });
 
   const way = k.rail([0, 9, -104], [0, 9.6, -110], [0, 13, -122], [6, 17, -150], [26, 20, -200], [60, 26, -260], [100, 40, -340]);
   way.hidden = true;
@@ -214,7 +218,7 @@ export function buildHub1(): HubLevel {
   return k.finish({
     index: 0, name: 'Dry Gulch', spawn: V(0, 0, 36), spawnFacing: NORTH, killY: -27, boss,
     arena: { pos: c, radius: R - 2.5, name: 'Bull Ring', zoom: 13.5 },
-    fence: k.ring(c, R + 0.6), rematch,
+    fence: k.ring(c, R - 0.1), rematch,
     gate: { pos: V(0, 3, -39.5), look: V(5, 6, -14) },
     gear: { kind: 'boots', name: 'Spur Boots', how: 'Land on rails to grind. Jump along walls to run', prop: k.prop('boots', c, 1, 0, false) },
     exit: { how: 'Ride the rail out', open: (_, on) => { way.hidden = !on; }, gone: (a) => a.p.rail === way && a.p.railS > 46 },

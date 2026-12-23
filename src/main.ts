@@ -157,7 +157,7 @@ input.onCommand = (c) => {
     setPlaying(!playing);
   } else if (c === 'start') setPlaying(true);
   else if (c === 'tune') toggleTune();
-  else if (c === 'restart' && story()) { if (playing) (story()!.mode === 'fight' ? story()!.begin() : story()!.home()); }
+  else if (c === 'restart' && story()) { if (playing) (story()!.mode === 'fight' ? story()!.retry() : story()!.home()); }
   else if (c === 'restart') { if (!game.course) toGym(); else if (game.running) game.respawn(); else startCourse(game.course); }
   else if (c === 'trial' && playing && !story()) startCourse(game.course);
   else if (c === 'recenter') camera.recenter();
@@ -266,13 +266,15 @@ function storyBeat(e: GameEvent, a: Adventure) {
       break;
     }
     case 'open': {
+      // Small doors open where you can see them. Only the hub's gate is worth cutting away for.
+      if (!e.power) { fx.burst(e.pos, 12, 5, 0.15); break; }
       const g = a.hub.gate;
       shoot({ from: g.look, look: g.pos, hold: 2.6 });
       break;
     }
     case 'bell': fx.burst(e.pos, 12, 5, 0.15); input.rumble(0.6, 0.6, 120); break;
     case 'begin':
-      if (a.losses) break;
+      if (a.quick) break;
       shoot(...a.hub.boss.intro().map((q) => ({ ...q, live: true })));
       ui.banner(e.label!, 3.6, 'boss');
       break;
@@ -459,6 +461,8 @@ function update(real: number) {
   hero.update(dt, p, drawn);
   camera.watch = a && a.mode === 'fight' ? a.hub.boss.focus : null;
   camera.peer = a ? a.peer : 0;
+  camera.gaze = a ? a.gaze : null;
+  camera.stage = a ? a.stage : null;
   camera.update(playing ? dt : real, p, drawn, game.world);
   if (shots.length && playing) {
     const q = shots[0], k = Math.min(1, q.t / q.hold), e = k * k * (3 - 2 * k);

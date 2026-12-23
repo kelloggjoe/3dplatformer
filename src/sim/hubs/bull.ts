@@ -71,7 +71,7 @@ export class Bull implements Boss {
     // The first time he makes an entrance. After a loss, straight back to it.
     this.go('enter');
     this.focus.y = this.c.y;
-    if (a.losses) { this.t = INTRO - 0.9; this.yaw = 0; }
+    if (a.quick) { this.t = INTRO - 0.9; this.yaw = 0; }
   }
   private arm(b: Bull['bombs'][0], live: boolean) { b.live = live; b.body.off = !live; b.prop.on = live; }
 
@@ -153,7 +153,10 @@ export class Bull implements Boss {
     }
     this.arm(bomb, false);
     a.say('boom', bomb.pos);
+    const tries = a.losses;
     if (bomb.pos.distanceTo(a.p.pos) < 5) a.hurt(bomb.pos, 12, 10);
+    // That was the last heart: he starts afresh too.
+    if (a.losses !== tries) return;
     this.hp--;
     a.say('bossHit', me, this.hp);
     this.shock = -1;

@@ -95,6 +95,12 @@ export class Adventure extends Game {
   clock: { left: number; total: number; stays?: boolean } | null = null;
   /** How much the camera should look straight down, for falling into things. */
   peer = 0;
+  /** Something the camera should drift round to face. */
+  gaze: Vector3 | null = null;
+  /** A fixed angle to watch from, straight through whatever is in the way. */
+  stage: { yaw: number; pitch: number; dist: number } | null = null;
+  /** Straight into the fight, without the boss's entrance. */
+  quick = false;
   /** 0 shut, 1 open. */
   door = 0;
   open = false;
@@ -104,6 +110,10 @@ export class Adventure extends Game {
   /** What happened this tick, for scripts. */
   now: GameEvent[] = [];
   private mark = 0;
+  /** Which way the player is heading, and how fast that is turning. */
+  private course0 = 0;
+  private bend = 0;
+  private since = 0;
   private hurtT = 0;
   private left = false;
 
@@ -122,6 +132,11 @@ export class Adventure extends Game {
   get beaten() { return this.progress.bosses[this.hub.index]; }
   get found() { return this.hub.hats.filter((h) => this.has(h)).length; }
   has(h: Hat) { return this.progress.hats.includes(h.id); }
+  /** Where the player will be in `t` seconds if they carry on as they are, bend and all. */
+  ahead(t: number, out: Vector3) {
+    const { pos, vel } = this.p, v = Math.hypot(vel.x, vel.z), a = this.course0 + (this.bend * t) / 2, k = (this.bend * t) / 2, l = v * t * (Math.abs(k) > 0.01 ? Math.sin(k) / k : 1);
+    return out.set(pos.x + Math.sin(a) * l, pos.y, pos.z + Math.cos(a) * l);
+  }
   get p() { return this.player; }
   /** Briefly untouchable after being hurt. */
   get safe() { return this.hurtT > 0; }
@@ -139,6 +154,9 @@ export class Adventure extends Game {
   protected after() {
     this.now = this.events.slice(this.mark);
     const p = this.p, hub = this.hub;
+    const way = Math.atan2(p.vel.x, p.vel.z), d = Math.atan2(Math.sin(way - this.course0), Math.cos(way - this.course0)) / TICK;
+    this.course0 = way;
+    this.bend += ((Math.hypot(p.vel.x, p.vel.z) > 2 && Math.abs(d) < 6 ? d : 0) - this.bend) * 0.06;
     for (const s of hub.stakes) {
       if (s.down || !s.prop.on || !this.now.some((e) => e.type === 'poundLand') || Math.hypot(p.pos.x - s.pos.x, p.pos.z - s.pos.z) > 1.7 || Math.abs(p.pos.y - s.pos.y) > 0.8) continue;
       s.down = true;
@@ -151,6 +169,7 @@ export class Adventure extends Game {
     this.sew();
     if (this.clock && (this.clock.left -= TICK) <= 0) this.clock = null;
     this.battle();
+    this.reward();
   }
 
   private collect() {
@@ -195,24 +214,31 @@ export class Adventure extends Game {
       boss.update(this);
       return;
     }
-    if (this.mode === 'won') {
-      const g = hub.gear.prop;
-      if (g.on && g.pos.distanceTo(tmp.copy(p.pos).setY(p.pos.y + 0.8)) < 1.6) {
-        g.on = false;
-        if (hub.gear.kind !== 'star') p.gear[hub.gear.kind] = true;
-        this.say('gear', g.pos, 1, hub.gear.name);
-        hub.exit.open(this, true);
-        hub.rematch.prop.on = true;
-        hub.rematch.down = false;
-        this.mode = 'explore';
-      }
-      g.yaw += TICK * 2;
-    }
+  }
+
+  /** Whatever the boss left behind stays there until you pick it up, even if you wander off first. */
+  private reward() {
+    const { hub, p } = this, g = hub.gear.prop;
+    // A moment to see it land before it's yours.
+    this.since += TICK;
+    if (!g.on || this.since < 0.8 || (this.mode !== 'won' && this.mode !== 'explore')) return;
+    g.yaw += TICK * 2;
+    if (g.pos.distanceTo(tmp.copy(p.pos).setY(p.pos.y + 0.8)) >= 1.6) return;
+    g.on = false;
+    if (hub.gear.kind !== 'star') p.gear[hub.gear.kind] = true;
+    this.say('gear', g.pos, 1, hub.gear.name);
+    this.mode = 'won';
+    hub.exit.open(this, true);
+    hub.rematch.prop.on = true;
+    hub.rematch.down = false;
+    this.mode = 'explore';
   }
 
   /** Close the ring and start. Also used to go again. */
-  begin() {
-    const { boss, fence, exit } = this.hub;
+  begin(quick = false) {
+    const { boss, fence, exit, gear } = this.hub;
+    this.quick = quick;
+    gear.prop.on = false;
     this.mode = 'fight';
     this.hearts = HEARTS;
     this.fightTime = 0;
@@ -233,6 +259,7 @@ export class Adventure extends Game {
     this.progress.bosses[index] = true;
     this.progress.hub = Math.max(this.progress.hub, Math.min(2, index + 1));
     gear.prop.on = true;
+    this.since = 0;
     gear.prop.pos.copy(this.hub.arena.pos).y += 1;
     gear.prop.prev.copy(gear.prop.pos);
     this.say('win', this.hub.boss.focus, again ? 0 : 1, this.hub.boss.name);
@@ -259,11 +286,23 @@ export class Adventure extends Game {
   }
 
   private lose() {
-    const { boss } = this.hub;
     this.losses++;
+    this.retry();
+  }
+
+  /** The same fight from the top, at once. */
+  retry() {
+    const { boss } = this.hub;
     this.say('lose', this.p.pos, 1, boss.name);
     this.p.spawn(boss.start, boss.facing);
-    this.begin();
+    this.begin(true);
+  }
+
+  /** Touched something hot that isn't a beam. */
+  zap() {
+    if (this.shield > 0) return;
+    this.say('zap');
+    this.burned();
   }
 
   protected burned() {

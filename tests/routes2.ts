@@ -81,11 +81,11 @@ export const hub2: Record<string, (b: Rider) => void> = {
     b.path([8, 32], [24, 20], [39, 2], [39, -13.5]); b.settle(36, -13);
     b.jumpTo(at(33.6, -18.6)); b.settle(32.6, -19.4);
     const E = at(45, -19.6), W = at(33, -19.6);
-    corner(b, at(34.8, -20.4), [1, -0.3], E); b.settle(45.6, -19.4);
-    corner(b, at(43.2, -20.4), [-1, -0.3], W); b.settle(32.4, -19.4);
-    corner(b, at(34.8, -20.4), [1, -0.3], E); b.settle(45, -19);
-    b.runTo(at(43.6, -17.8)); b.jumpTo(at(39, -17)); b.settle(39, -19);
-    b.shaft(at(44, -19), at(34, -19), at(44.4, -19), 14.8); b.settle(45.6, -19.4);
+    corner(b, at(34.8, -20.4), [1, -0.3], E); b.settle(45.8, -19.4);
+    corner(b, at(44, -20.4), [-1, -0.3], W); b.settle(32.2, -19.4);
+    corner(b, at(34, -20.4), [1, -0.3], E); b.settle(45.4, -19);
+    b.runTo(at(44, -17.8)); b.jumpTo(at(39, -17)); b.settle(39, -19);
+    b.shaft(at(44, -19), at(34, -19), at(44.4, -19), 15.6); b.settle(45.6, -19.4);
     corner(b, at(43, -20.4), [-1, -0.3], W); b.take('water');
   },
   spark(b) {
@@ -100,8 +100,7 @@ export const hub2: Record<string, (b: Rider) => void> = {
     const t = x + 6 + 38;
     b.runTo(at(t - 3.5, -65));
     roll(b, [[t + 6, -65], [t + 20, -67], [t + 34, -61], [t + 46, -62]]);
-    b.go(t + 58, -62, () => b.has('spark') || b.p.pos.x > t + 57, { crouchHeld: true });
-    b.log.push(`left ${b.a.clock?.left}`);
+    b.runTo(at(t + 47, -62), { crouchHeld: true }); b.settle(t + 49, -62, 0.8); b.pound();
     b.take('spark');
   },
   tank(b) {

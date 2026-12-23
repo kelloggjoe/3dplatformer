@@ -16,7 +16,11 @@ export function fightBuzzard(b: Rider) {
       b.tick(r > 4 && (x * d.x + z * d.z) > 2 ? {} : d); continue;
     }
     // Stand a little off centre; once the ring stops, cross to the other side.
-    const mx = p.pos.x - B.mark.x, mz = p.pos.z - B.mark.z, m = Math.hypot(mx, mz), locked = m > 0.12 || B.st === 'dive';
+    const mx = p.pos.x - B.mark.x, mz = p.pos.z - B.mark.z, m = Math.hypot(mx, mz), locked = B.locked;
+    if (B.st === 'line' || B.st === 'sweep') {
+      const d = Math.hypot(p.pos.x - B.focus.x, p.pos.z - B.focus.z);
+      b.tick({ ...(r > 3 ? { x: -x / r * 0.6, z: -z / r * 0.6 } : {}), jump: B.st === 'sweep' && d < 17 && p.grounded, jumpHeld: true }); continue;
+    }
     if (B.st === 'aim' || B.st === 'dive') {
       const s = r > 0.5 ? -4 / r : 0, tx = c.x + (locked && r > 0.5 ? (B.mark.x - c.x) * s : x > 0 ? 4 : -4), tz = c.z + (locked && r > 0.5 ? (B.mark.z - c.z) * s : 0);
       if (locked) b.tick(m < 4 ? b.toward(tx, tz) : {}); else b.tick(Math.abs(r - 4) < 0.5 ? { x: -x / r * 0.35, z: -z / r * 0.35 } : b.toward(tx, tz));

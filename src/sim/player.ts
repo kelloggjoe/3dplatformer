@@ -1538,11 +1538,19 @@ export class Player {
     return null;
   }
 
+  /** Is there an invisible wall between here and there? */
+  private fenced(to: Vector3) {
+    const y = to.y + 0.5, from = new Vector3(this.pos.x, y, this.pos.z), way = new Vector3(to.x - from.x, 0, to.z - from.z), l = way.length();
+    if (l < 0.01) return false;
+    way.divideScalar(l);
+    return this.world.bodies.some((b) => b.kind === 'fence' && !b.off && this.world.raycast(from, way, l, b));
+  }
+
   private tryLedge(dir: Vector3, m: number): boolean {
     if (this.state !== 'wall' && m < 0.3) return false;
     const d = m > 0.3 ? dir : v1.copy(this.wallN).negate().clone();
     const l = this.findLedge(d);
-    if (!l) return false;
+    if (!l || this.fenced(l.stand)) return false;
     const h = l.top - this.pos.y;
     const vault = h < 1.2;
     if (!vault && (this.vel.y > 1.5)) return false;

@@ -27,7 +27,7 @@ function gridMaterial(top: number, wall: number) {
       .replace('#include <common>', '#include <common>\nvarying vec3 vP; varying vec3 vN; varying float vY;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position; vN = normal; vY = (modelMatrix * vec4(position, 1.)).y;')
       // Sides sit a hair behind the tops they meet, or joins between floors show as dotted lines.
-      .replace('#include <project_vertex>', '#include <project_vertex>\nif (abs(normal.y) < .3) gl_Position.z += 4e-6 * gl_Position.w;');
+      .replace('#include <project_vertex>', '#include <project_vertex>\nif (abs(normal.y) < .3) gl_Position.z += min(5e-4 * max(gl_Position.w, .5), .06 / max(gl_Position.w, .5));');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vP; varying vec3 vN; varying float vY;
@@ -380,7 +380,7 @@ export class SceneView {
     });
     this.pads.forEach((g, i) => { g.visible = !this.level.launchers[i].off; });
     this.level.rails.forEach((r, i) => { for (const o of this.rails[i]) o.visible = !r.hidden; });
-    this.level.vents.forEach((v, i) => { this.winds[i][1].visible = v.on !== false; this.winds[i][0].visible = !v.bare; });
+    this.level.vents.forEach((v, i) => { this.winds[i][1].visible = v.on !== false; if (v.bare) this.winds[i][1].position.copy(v.pos).y += v.height / 2; this.winds[i][0].visible = !v.bare; });
     this.props?.update(dt, alpha, game.time + alpha / 120, cam);
     this.pads.forEach((g) => g.children.slice(2).forEach((r, i) => {
       const t = (game.time * 0.9 + i / 3) % 1;
