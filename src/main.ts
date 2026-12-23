@@ -95,7 +95,8 @@ $('hud').hidden = true;
 let playing = false, everPlayed = false, wantLock = false;
 const panel = $('panel'), menu = $('menu');
 
-function setPlaying(on: boolean) {
+function setPlaying(on: boolean, begin = true) {
+  const first = on && !everPlayed;
   playing = on;
   input.enabled = on;
   input.clear();
@@ -106,6 +107,8 @@ function setPlaying(on: boolean) {
     sound.unlock();
     if (panel.hidden) lock();
     (document.activeElement as HTMLElement)?.blur();
+    // However you start, you start with the film. A new game arrives in the first hub the way you arrive in the others.
+    if (first && begin && story() && (progress.time === 0 || !progress.seen[progress.hub])) goHub(progress.time ? progress.hub : 0, true);
   } else {
     unlock();
     $('menuTitle').textContent = everPlayed ? 'Paused' : 'Masked Drifter';
@@ -124,7 +127,7 @@ function showBest() {
   // Paused in a hub the hat list comes first; anywhere else, the controls and courses.
   ($('controls') as HTMLDetailsElement).open = !a || !everPlayed;
   if (!a) ($('practice') as HTMLDetailsElement).open = true;
-  ui.hubs(progress, a ? a.hub.index : -1, (i) => { setPlaying(true); if (story()?.hub.index !== i) goHub(i); });
+  ui.hubs(progress, a ? a.hub.index : -1, (i) => { setPlaying(true, false); if (story()?.hub.index !== i || !progress.seen[i]) goHub(i); });
   $('wipe').hidden = !progress.time;
   $('courses').replaceChildren(...courses.map((c, i) => {
     const b = document.createElement('button'), add = (tag: string, text: string, cls = '') => { const s = document.createElement(tag); s.textContent = text; s.className = cls; b.append(s); };
@@ -133,7 +136,7 @@ function showBest() {
     add('b', c.name);
     add('span', t ? `${m ? m + ' ' : ''}${t.toFixed(2)} s` : `Gold ${c.medals![0]} s`, m ? `medal ${m.toLowerCase()}` : 'medal');
     add('small', c.blurb);
-    b.onclick = () => { setPlaying(true); if (game !== gym) enter(gym); if (i) startCourse(i); else toGym(); };
+    b.onclick = () => { setPlaying(true, false); if (game !== gym) enter(gym); if (i) startCourse(i); else toGym(); };
     return b;
   }));
 }
@@ -172,16 +175,13 @@ input.onCommand = (c) => {
     setPlaying(!playing);
   } else if (c === 'start') setPlaying(true);
   else if (c === 'tune') toggleTune();
+  else if (c === 'restart' && film) return;
   else if (c === 'restart' && story()) { if (playing) (story()!.mode === 'fight' ? story()!.retry() : story()!.home()); }
   else if (c === 'restart') { if (!game.course) toGym(); else if (game.running) game.respawn(); else startCourse(game.course); }
   else if (c === 'trial' && playing && !story()) startCourse(game.course);
   else if (c === 'recenter') camera.recenter();
 };
-$('play').onclick = () => {
-  // A new game arrives in the first hub the way you arrive in the others.
-  if (!everPlayed && story() && (progress.time === 0 || !progress.seen[progress.hub])) goHub(progress.time ? progress.hub : 0, true);
-  setPlaying(true);
-};
+$('play').onclick = () => setPlaying(true);
 $('filmBtn').onclick = () => { setPlaying(true); story()?.home(); game.events.length = 0; roll(); };
 $('skip').onclick = () => cut();
 $('talk').onclick = () => story()?.next();
@@ -195,6 +195,7 @@ $('wipe').onclick = () => {
   Object.assign(progress, fresh());
   keep();
   everPlayed = false;
+  save('story', progress);
   dress();
   enter(new Adventure(buildHub(0), tuning, progress));
   resetView(game.level.spawnFacing);
@@ -311,8 +312,8 @@ function talking(real: number, a: Adventure | null, cam: PerspectiveCamera) {
     const f = k.who.pos, p = drawn, base = Math.atan2(p.x - f.x, p.z - f.z), head = new Vector3(f.x, f.y + 1.7, f.z);
     const place = (a: number) => { const t = base + a, way = new Vector3(Math.sin(t) * 0.99, 0.12, Math.cos(t) * 0.99), hit = game.world.raycast(head, way, 4.7); return { free: hit ? Math.max(0.8, hit.t - 0.4) : 4.3, way }; };
     // Whichever angle has room, as near over his shoulder as it can be without being in the way.
-    if (whom !== f) { whom = f; let best = -9; for (const a of [0.55, -0.55, 0.85, -0.85, 1.2, -1.2, 1.6, -1.6]) { const v = place(a).free - Math.abs(a) * 0.7; if (v > best) { best = v; side = a; } } if (chat <= 0) tcam.pos.set(NaN, 0, 0); }
-    const { free, way } = place(side), at = head.clone().addScaledVector(way, free), m = 1 - Math.exp(-5 * real); if (Number.isNaN(tcam.pos.x)) tcam.pos.copy(at); else tcam.pos.lerp(at, m); tcam.look.set(f.x + (p.x - f.x) * 0.22, f.y + 1.3, f.z + (p.z - f.z) * 0.22);
+    if (whom !== f) { whom = f; let best = -9; for (const a of [0.55, -0.55, 0.85, -0.85, 1.2, -1.2, 1.6, -1.6]) { const q = place(a), eye = head.clone().addScaledVector(q.way, q.free), him = new Vector3(p.x, p.y + 0.9, p.z).sub(eye), l = him.length(), v = q.free - Math.abs(a) * 0.7 - (game.world.raycast(eye, him.divideScalar(l), l - 0.3) ? 2.5 : 0); if (v > best) { best = v; side = a; } } if (chat <= 0) tcam.pos.set(NaN, 0, 0); if (k.lines[k.i].mood === 'startle') chat = 1; }
+    const { free, way } = place(side), at = head.clone().addScaledVector(way, free), m = 1 - Math.exp(-5 * real); if (Number.isNaN(tcam.pos.x)) tcam.pos.copy(at); else tcam.pos.lerp(at, m); tcam.look.set(f.x + (p.x - f.x) * 0.22, f.y + (k.lines[k.i].mood === 'drop' ? 0.75 : 1.3), f.z + (p.z - f.z) * 0.22);
   } else whom = null;
   chat = Math.min(1, Math.max(0, chat + (k ? real / 0.55 : -real / 0.45)));
   if (chat > 0) {
@@ -339,7 +340,7 @@ function storyBeat(e: GameEvent, a: Adventure) {
       break;
     }
     case 'patch': hero.onMove('Triple jump'); fx.burst(e.pos, 26, 8, 0.16); hitStop = 0.4; dress(); keep(); break;
-    case 'pinned': hero.onMove('Triple jump'); fx.burst(e.pos.clone().setY(e.pos.y + 0.8), 22, 6, 0.14); dress(); keep(); break;
+    case 'pinned': hero.kick(7); fx.burst(e.pos.clone().setY(e.pos.y + 0.8), 22, 6, 0.14); dress(); keep(); break;
     case 'talk': input.rumble(0.3, 0.4, 90); break;
     case 'reveal': {
       fx.burst(e.pos, 14, 5, 0.15);

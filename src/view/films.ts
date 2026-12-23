@@ -12,7 +12,7 @@ const planks = (a: string, b: string, n = 8) => { const t = canvas(256, 256, (x)
 /** Bits of wall, dust and whatever else is going everywhere: `n` of them out from `at` along `dir`. */
 function burst(to: THREE.Object3D, mats: THREE.Material[], n: number, at: V3, dir: V3, size = 0.2) {
   const bits = Array.from({ length: n }, (_, i) => { const r = (k: number) => { const v = Math.sin(i * 12.99 + k * 78.2) * 43758.5; return v - Math.floor(v); }; const o = put(to, B(size * (0.5 + r(1)), size * (0.5 + r(2) * 2), size * 0.35), mats[i % mats.length]); o.visible = false; return { o, v: [dir[0] * (0.5 + r(3)) + (r(4) - 0.5) * 7, dir[1] * r(5) + 1.5 + r(6) * 4, dir[2] * (0.5 + r(7)) + (r(8) - 0.5) * 4] as V3, s: r(9) * 12 }; });
-  return (t: number, floor = 0.05) => { for (const { o, v, s } of bits) { const y = at[1] + v[1] * t - 7 * t * t, k = Math.max(floor, y); o.visible = t > 0 && t < 3; o.position.set(at[0] + v[0] * Math.min(t, 1.1), k, at[2] + v[2] * Math.min(t, 1.1)); if (y > floor) o.rotation.set(t * s, t * s * 0.7, 0); } };
+  return (t: number, floor = 0.05) => { for (const { o, v, s } of bits) { const y = at[1] + v[1] * t - 7 * t * t, k = Math.max(floor, y); o.visible = t > 0 && t < 4; o.position.set(at[0] + v[0] * Math.min(t, 1.1), k, at[2] + v[2] * Math.min(t, 1.1)); if (y > floor) o.rotation.set(t * s, t * s * 0.7, 0); } };
 }
 /** A cloud of dust where somebody landed. */
 function dust(to: THREE.Object3D, color: number) {
@@ -25,7 +25,7 @@ const stare = (all: { p: ReturnType<typeof patron>; to: number }[], t: number, f
 /** The shape of a man in a hurry. */
 function gap() { const shape = new THREE.Shape(); ([[-0.24, 0.1], [-0.5, 0.05], [-0.36, 0.75], [-0.46, 0.95], [-0.95, 0.75], [-1.05, 1.0], [-0.5, 1.42], [-0.34, 1.5], [-0.34, 1.72], [-0.95, 1.8], [-0.95, 1.92], [-0.34, 1.98], [-0.26, 2.4], [0.26, 2.4], [0.34, 1.98], [0.95, 1.92], [0.95, 1.8], [0.34, 1.72], [0.34, 1.5], [0.5, 1.42], [1.05, 1.0], [0.95, 0.75], [0.46, 0.95], [0.36, 0.75], [0.5, 0.05], [0.24, 0.1], [0, 0.6]] as const).forEach(([x, y], i) => shape[i ? 'lineTo' : 'moveTo'](x, y)); return new THREE.ShapeGeometry(shape); }
 /** A lid for a room, which doesn't get in the sun's way. */
-const ceiling = (to: THREE.Object3D, w: number, d: number, y: number, z: number, m: THREE.Material) => { const o = put(to, B(w, 0.2, d), m, [0, y, z]); o.castShadow = false; };
+const ceiling = (to: THREE.Object3D, w: number, d: number, y: number, z: number, m: THREE.Material) => { const o = put(to, B(w, 0.2, d), m, [0, y, z]); o.castShadow = o.receiveShadow = false; };
 
 /** Everyone lands the same way: badly. Flight from behind the start line, face first, and a slide. */
 const landing = (t: number, from: V3): V3 => t < 0.8 ? toss(t, 0, 0.8, from, [0, 0, -2.6], 1.2) : [0, 0, mix(-2.6, 0, 1 - (1 - lin(t, 0.8, 1.5)) ** 2)];
@@ -98,9 +98,9 @@ function milk(hub: HubLevel, spot: THREE.Vector3) {
       H.act({ at: toss(k, 0, 1.25, [X, 1.3, -1], [X + 1.2, 3.6, 15.5], 1), yaw: 0, ...p }, dt); H.root.visible = k > 0 && k < 1.25;
     }
     // The glasses: one for him, by way of somebody else.
-    first.m.visible = inside && t > 3.9; first.m.position.set(level(t, [[4, 3.9], [4.01, 3.9]]) ? mix(-6, 3.4, 1 - (1 - lin(t, 4, 6.1)) ** 2) : 0, 1.16, -2.35);
-    second.m.visible = inside && t > 6.7; if (t < 8.2) second.m.position.set(mix(-6, at[0], 1 - (1 - lin(t, 6.8, 7.7)) ** 2), 1.16, -2.2); else if (t < 10.7) grip(second.m, 1, [-0.17, -0.12, 0.06]); else second.m.position.set(at[0] + 0.35, 1.16, -2.2);
-    second.m.rotation.x = t > 8.2 && t < 10.7 ? level(t, [[8.4, 0], [8.9, -1.1], [10, -1.7], [10.6, 0]]) : 0; second.fill.scale.y = 1 - 0.92 * lin(t, 8.8, 10.3); second.fill.position.y = 0.16 - 0.12 * lin(t, 8.8, 10.3);
+    first.m.visible = inside && t > 3.9; first.m.position.set(level(t, [[4, 3.9], [4.01, 3.9]]) ? mix(-6, 2.3, 1 - (1 - lin(t, 4, 6.1)) ** 2) : 0, 1.16, -2.35);
+    second.m.visible = inside && t > 6.7; if (t < 8.2) second.m.position.set(mix(-6, at[0], 1 - (1 - lin(t, 6.8, 7.7)) ** 2), 1.16, -2.2); else if (t < 10.7) grip(second.m, 1, [-0.17, -0.2, 0.14]); else second.m.position.set(at[0] + 0.35, 1.16, -2.2);
+    second.m.rotation.x = t > 8.2 && t < 10.7 ? level(t, [[8.4, 0], [8.9, 0.9], [10, 1.5], [10.6, 0]]) : 0; second.fill.scale.y = 1 - 0.92 * lin(t, 8.8, 10.3); second.fill.position.y = 0.16 - 0.12 * lin(t, 8.8, 10.3);
     hanky.visible = inside && t > 11.6 && t < 16.95; grip(hanky, 1, [0, 0.05, 0.1]); hanky.rotation.y = 0.3; wave(hanky, t, t < 15.6 ? 1.3 : 0.15); hanky.scale.setScalar(ease(t, 11.6, 11.9));
     truce.visible = inside && t > 18.4; grip(truce, 1, [0, 0.1, 0]); truce.rotation.y = 2.75; wave(truce, t, 0.6); truce.scale.set(ease(t, 18.4, 18.7), ease(t, 18.4, 19.6) * 0.75 + 0.25, 1); truce.children.forEach((c) => { c.visible = t > 19.4; });
     // The keeper has seen this before. He goes under the bar.
@@ -117,7 +117,7 @@ function milk(hub: HubLevel, spot: THREE.Vector3) {
     weed.visible = !inside; set(weed, [X + mix(-8, 9, lin(t, 21.6, 25.5)), 0.5 + Math.abs(Math.sin(t * 5)) * 0.5, 5.5], [0, 0, -t * 6]); puff(t - 23.35, [X, 0.6, 1]);
     // Landing. The milk makes it down in one piece, which is more than he did.
     land(u - 0.8, [0, 0, -1.8]); thud(u - 4.62, [-1.3, 0, -0.5]); lm.fill.scale.y = 1 - 0.9 * lin(u, 3.4, 4.3);
-    late.visible = u > 1.3; if (u < 3) set(late, toss(u, 1.3, 2.05, [0.3, 9, -6], [0.85, 0, 0.7], 0), [0, u < 2.05 ? u * 9 : 0, 0]); else if (u < 4.5) { grip(late, 1, [-0.05, -0.1, 0.08]); late.rotation.set(level(u, [[3.2, 0], [3.6, -1.2], [4.3, -1.6], [4.5, 0]]), 0, 0); } else set(late, toss(u, 4.7, 5.4, [0.4, 0.9, 0.4], [3.4, 0, -5], 2.6), [u * 11, 0, u * 7]); if (u > 5.4) late.visible = false;
+    late.visible = u > 1.3; if (u < 3) set(late, toss(u, 1.3, 2.05, [0.3, 9, -6], [0.85, 0, 0.7], 0), [0, u < 2.05 ? u * 9 : 0, 0]); else if (u < 4.5) { grip(late, 1, [-0.1, -0.16, 0.24]); late.rotation.set(level(u, [[3.2, 0], [3.6, -1.2], [4.3, -1.6], [4.5, 0]]), 0, 0); } else set(late, toss(u, 4.7, 5.4, [0.4, 0.9, 0.4], [3.4, 0, -5], 2.6), [u * 11, 0, u * 7]); if (u > 5.4) late.visible = false;
     ls.visible = u > 3.9; set(ls, u < 4.62 ? toss(u, 3.9, 4.62, [-0.6, 10, -6], [-1.3, 0, -0.5], 0) : [-1.3, 0, -0.5], u < 4.62 ? [u * 8, u * 3, 0] : [0, 0, Math.sin((u - 4.62) * 16) * 0.24 * Math.exp(-(u - 4.62) * 4)]);
     if (u > 0) for (const o of [first.m, second.m, hanky, truce]) o.visible = false;
   };
@@ -126,12 +126,13 @@ function milk(hub: HubLevel, spot: THREE.Vector3) {
   f.script = { length: T + 6.5, act, cues, cuts: [
     { at: 0, from: [X + 5, 2.2, 20], to: [X + 1, 2.2, 13], look: [X, 4.9, 0], lookTo: [X, 3.2, 0] },
     { at: 2.8, from: [-6.5, 2.9, 5.2], to: [-5.4, 2.5, 3.6], look: [0.6, 1.5, -2.2], fov: 44 },
-    { at: 4.7, from: [-0.6, 2.1, -4.4], to: [-0.2, 2.1, -4.5], look: [-0.9, 1.35, -1], lookTo: [0.6, 1.5, -0.6], fov: 48 },
+    { at: 4.7, from: [-0.6, 2.1, -4.4], to: [-0.2, 2.1, -4.5], look: [-1.2, 1.35, -1], lookTo: [-0.6, 1.4, -1], fov: 48 },
+    { at: 5.5, from: [-3.1, 2.4, -4.2], to: [-2.9, 2.3, -4.1], look: [1.2, 1.5, -1.1], fov: 50 },
     { at: 6.6, from: [-3.2, 1.9, -4.2], to: [-2.5, 1.9, -4.3], look: [-1.8, 1.4, -1.3], fov: 42 },
     { at: 11.4, from: [-1.7, 1.7, -4.5], to: [-1.6, 1.6, -3.9], look: [-1.55, 1.5, -1.2], fov: 38 },
     { at: 14.2, from: [0.1, 2.2, -4.2], to: [0.7, 2.2, -3.6], look: [3, 2, 0], fov: 46 },
     { at: 15.6, from: [-4.6, 2.1, -4.3], to: [-4.2, 2, -4.1], look: [0.6, 1.5, 0], fov: 50 },
-    { at: 18.3, from: [0.5, 2.1, -5], to: [0.2, 2.1, -4.6], look: [-1.75, 1.85, -1.2], fov: 42 },
+    { at: 18.3, from: [0.4, 2.1, -4.2], to: [0.2, 2.1, -4.05], look: [-1.8, 1.85, -1.2], fov: 52 },
     { at: 20.2, from: [-4.7, 2.5, -1.9], to: [-4.2, 2.4, -1.8], look: [2.4, 1.7, -0.2], fov: 42, shake: 0.02 },
     { at: 21.8, from: [X + 1.2, 1.7, 14.5], look: [X, 2.9, 0], fov: 44 },
     { at: T, hub: true, from: [-5.2, 1.5, 2.6], look: [0.6, 1.9, -4], lookTo: [0, 0.7, -0.6], fov: 46 },
@@ -196,22 +197,25 @@ function noodles(hub: HubLevel, spot: THREE.Vector3) {
     if (t < 2.4) set(train, [X + mix(-34, 40, lin(t, -1, 3)), 6, -9]);
     out.position.y = t < 2.4 ? Math.sin(t * 50) * 0.02 : 0;
     // Bowl by bowl.
-    const slip = (a: number) => mix(at[0], Wx, 1 - (1 - lin(t, a, a + 1.1)) ** 2);
-    bowls.forEach(({ o, full }, i) => { const s = [1.2, 6.9, 11.4][i], go = [4, 8.6, 13.4][i]; o.visible = inside && t > s && (i > 0 || t < 7) && (i !== 1 || t < 11.6); const x = t < s + 0.6 ? mix(-4.6, at[0], ease(t, s, s + 0.6)) : slip(go); set(o, [x, 1.16 + Math.abs(j), -1.85], [0, 0, 0]);
+    const slip = (a: number, to = Wx) => mix(at[0], to, 1 - (1 - lin(t, a, a + 1.1)) ** 2);
+    bowls.forEach(({ o, full }, i) => { const s = [1.2, 6.9, 11.4][i], go = [4, 8.6, 13.4][i]; o.visible = inside && t > s && (i > 0 || t < 7) && (i !== 1 || t < 11.6); const x = t < s + 0.6 ? mix(-4.6, at[0], ease(t, s, s + 0.6)) : slip(go, i === 2 ? 0.5 : Wx); set(o, [x, 1.16 + Math.abs(j), -1.85], [0, 0, 0]);
       const eat = go + 1.35; if (i < 2) { const k = ease(t, eat, eat + 0.25) * (1 - ease(t, eat + 0.9, eat + 1.1)); set(o, [x, 1.16 + k * 1.1 + Math.abs(j), -1.85 + k * 0.7], [k * 1.15, 0, 0]); full.visible = t < eat + 0.6; } });
     // The third time he holds on to it.
     const slide = ease(t, 8.6, 9.6) * (1 - ease(t, 10.6, 11.3)) * (Wx - at[0] - 1.55);
-    const p = pose(t, [[0, 'lean'], [2, 'up', 0.2], [2.5, 'lean', 0.2], [4, 'reach', 0.15], [5.8, 'lean', 0.3], [7.7, 'reach', 0.2], [10.7, 'lean', 0.3], [12.3, 'twirl', 0.3], [13.7, 'reach', 0.12], [14.5, 'twirl', 0.12], [15, 'lean', 0.3], [17.6, 'reach', 0.4], [18.6, 'up', 0.25], [19.5, 'point', 0.3]]);
+    const p = pose(t, [[0, 'lean'], [2, 'up', 0.2], [2.5, 'lean', 0.2], [4, 'reach', 0.15], [5.8, 'lean', 0.3], [7.7, 'reach', 0.2], [10.7, 'lean', 0.3], [12.3, 'twirl', 0.3], [13.7, 'reach', 0.12], [14.5, 'twirl', 0.12], [15, 'lean', 0.3], [17.4, 'reach', 0.25], [19, 'stand', 0.2], [19.5, 'point', 0.3]]);
     if (inside) {
       p.head = [p.head[0] + level(t, [[2.6, 0], [2.9, 0.3], [3.9, 0.3], [4.1, 0]]), level(t, [[1.1, 0.8], [1.8, 0], [4, 0], [4.9, -1], [6.4, -1], [7, 0.7], [7.6, 0], [9, -0.4], [10.6, -0.4], [11.4, 0.6], [12, 0], [13.4, -0.4], [14.2, -1], [15.2, -1], [15.7, 0], [16.4, 0], [16.9, -1.1], [22, -1.1]]), p.head[2] + (t > 4.9 && t < 6.2 ? 0.2 : 0)];
       const turn = level(t, [[13.2, 0], [13.6, -0.9], [17.2, -0.9], [17.6, -1.45], [22, -1.45]]), step = level(t, [[17.2, 0], [17.8, 1.9]]);
       if (t > 12.5 && t < 13.7) p.H[1] = [0.42 + Math.sin(t * 15) * 0.08, 0.86, Math.cos(t * 15) * 0.1];
       if (t > 15.2 && t < 17.2) { p.H = [[-0.2, 0.16, 0.5], [0.2, 0.16, 0.5]]; }
       if (t > 20.6) p.tilt = [-0.2, 0, Math.sin(t * 38) * 0.03];
-      H.act({ at: [at[0] + slide + step, at[1] + Math.abs(j) * 1.4, at[2]], yaw: Math.PI + turn, ...p }, dt); set(seat, [at[0] + slide + step, 0, at[2]], [0, 0, j]);
+      // Up he goes, supper in both hands.
+      const hold = ease(t, 17.7, 17.95) * (1 - ease(t, 18.8, 19)), leap = ease(t, 17.95, 18.25) * (1 - ease(t, 18.65, 18.95));
+      if (hold) { p.H = [[mix(p.H[0][0], -0.32, hold), mix(p.H[0][1], 0.62 + leap * 0.36, hold), mix(p.H[0][2], 0.6, hold)], [mix(p.H[1][0], 0.32, hold), mix(p.H[1][1], 0.62 + leap * 0.36, hold), mix(p.H[1][2], 0.6, hold)]]; if (leap > 0.05) p.F = [[-0.2, -0.6, -0.2], [0.2, -0.62, 0.1]]; }
+      H.act({ at: [at[0] + slide + step + leap * 1.55, at[1] + Math.abs(j) * 1.4 + leap * 1.45, at[2] + leap * 0.5], yaw: Math.PI + turn, ...p }, dt); set(seat, [at[0] + slide + step, 0, at[2]], [0, 0, j]);
     } else if (!tail2) { const k = t - 23.2, p2 = flail(pose(0, [[0, 'fly']]), t); p2.tilt = [-0.35 + k * 0.5, Math.sin(k * 7) * -0.7, -k * 1.6]; H.act({ at: toss(k, 0, 1.25, [X, 1.5, 0.2], [X + 1.2, 3.8, 15.5], 1), yaw: 0, ...p2 }, dt); H.root.visible = k > 0 && k < 1.25; }
     else {
-      const p3 = pose(u, [[0, 'fly'], [0.78, 'flat', 0.08], [3, 'daze', 0.25], [4.2, 'stand', 0.3], [4.8, 'vain', 0.35], [6.1, 'stand', 0.2]]); if (u < 0.78) { flail(p3, u); p3.tilt = [-0.5 + u * 2.4, -u * 4, 0]; }
+      const p3 = pose(u, [[0, 'fly'], [0.78, 'flat', 0.08], [3, 'daze', 0.25], [4.2, 'stand', 0.3], [4.8, 'vain', 0.35], [6.1, 'stand', 0.2], [6.5, 'daze', 0.25], [8, 'stand', 0.25]]); if (u > 6.7) { const k = ease(u, 6.75, 7.05) * (1 - ease(u, 7.9, 8.1)); p3.H = [[mix(p3.H[0][0], -0.4, k), mix(p3.H[0][1], 0.42, k), mix(p3.H[0][2], 0.5, k)], [mix(p3.H[1][0], 0.4, k), mix(p3.H[1][1], 0.42, k), mix(p3.H[1][2], 0.5, k)]]; } if (u > 6.2 && u < 6.8) p3.head = [0.25, 0.8 * ease(u, 6.2, 6.4), 0]; if (u < 0.78) { flail(p3, u); p3.tilt = [-0.5 + u * 2.4, -u * 4, 0]; }
       if (u > 3.3 && u < 4.2) { p3.H = [[-0.34, 0.86 + Math.sin(u * 20) * 0.05, 0.1], [0.34, 0.86 - Math.sin(u * 20) * 0.05, 0.1]]; p3.head = [0, 0, Math.sin(u * 9) * 0.1]; }
       if (u > 5 && u < 6) p3.head = [-0.16, -0.5 + ease(u, 5.4, 5.7) * 1, 0.12];
       H.act({ at: landing(u, [1.8, 6, -15]), yaw: 0, ...p3 }, dt);
@@ -228,20 +232,21 @@ function noodles(hub: HubLevel, spot: THREE.Vector3) {
     W.brows.forEach((b, i) => { b.rotation.z = (i ? 1 : -1) * level(t, [[15.4, 0], [15.6, 0.3], [19.6, 0.3], [19.9, -0.3], [20.4, -0.3], [20.7, 0.65]]); b.position.y = 0.46 + level(t, [[15.4, 0], [15.6, 0.1], [20.5, 0.12], [20.7, -0.05]]); });
     W.wig.visible = inside; if (t < 14.45) { v.set(0, 0.62, 0); W.head.localToWorld(v); W.wig.position.copy(v); W.wig.rotation.set(0, Math.PI, 0); } else if (t < 15) { W.wig.position.copy(v2); W.wig.rotation.set(t * 8, Math.PI, t * 5); } else { grip(W.wig, 1, [-0.2, 0.1, 0.1]); W.wig.rotation.set(0, Math.PI, 0.3); if (t > 17.5) W.wig.visible = false; }
     // An idea.
-    W.mop.visible = t > 18.35; const third = bowls[2].o; if (t > 17.6 && inside) { const k = ease(t, 17.7, 18.35), o2 = ease(t, 18.5, 18.8); set(third, [mix(mix(Wx, 1.8, 0.3), wp[0], k) - o2 * 1.4, mix(1.16, 3.72, k) - o2 * 1.3, mix(-1.85, wp[2], k)], [0, 0, -k * 3.05 * (1 - o2)]); bowls[2].full.visible = t < 18.35; third.visible = t < 19.2; }
+    W.mop.visible = t > 18.36; W.mop.scale.setScalar(0.6 + 0.4 * ease(t, 18.36, 18.55)); W.mop.scale.y = 0.2 + 0.8 * ease(t, 18.36, 18.65); const third = bowls[2].o; if (t > 17.5 && inside) { const k = ease(t, 17.55, 17.8), tip = ease(t, 18.14, 18.36); grip(third, 0, [0.32, 0, 0.05]); third.position.y += tip * 0.3; third.position.lerpVectors(v2.set(0.5, 1.16, -1.85), v.copy(third.position), k); third.rotation.set(0, 0, -tip * 3.05); bowls[2].full.visible = t < 18.36; third.visible = t < 19.05; }
     grip(mirror, 1, [0, 0.05, 0.05]); mirror.visible = inside && t > 19.4; mirror.rotation.y = 2.35;
     set(cook.root, [level(t, [[0, -4.4], [1, -4.4], [2.4, -4.8]]), level(t, [[20.7, 0], [21.1, -1.6]]), -3.2], [0, 0.3, 0]); for (const s of [1.2, 6.9, 11.4]) cook.arms[0].rotation.x = Math.min(0, -Math.sin(lin(t, s - 0.2, s + 0.3) * Math.PI)) || cook.arms[0].rotation.x * 0.8; cook.head.rotation.y = level(t, [[14.9, 0], [15.2, 0.9]]);
     stare(crowd, t, 15);
     hole.visible = edge.visible = !inside && t > 23.2; chips(inside ? -1 : t - 23.2); puff(inside ? -1 : t - 23.2, [X, 1.6, 1]);
     land(u - 0.8, [0, 0, -1.8]);
     // Dinner, at last. And something for his head.
-    lb.o.visible = u > 1.4; const lk = u - 2.1; set(lb.o, lk < 0 ? toss(u, 1.4, 2.1, [-1, 9, -6], [0.95, 0, 0.8], 0) : [0.95, 0, 0.8], [lk > 0 ? Math.sin(lk * 18) * 0.35 * Math.exp(-lk * 3) : u * 2, u * 6, 0]);
+    lb.o.visible = u > 1.4; const lk = u - 2.1; set(lb.o, lk < 0 ? toss(u, 1.4, 2.1, [-1, 9, -6], [0.95, 0, 0.8], 0) : [0.95, 0, 0.8], [lk > 0 ? Math.sin(lk * 18) * 0.35 * Math.exp(-lk * 3) : u * 2, Math.min(u, 2.1) * 6, 0]);
+    const sup = ease(u, 6.75, 7.05) * (1 - ease(u, 7.9, 8.1)); if (sup) { lb.o.position.lerp(v.set(0, 0.92, 0.62), sup); lb.o.rotation.set(-sup * 0.8, 0, 0); } lb.full.visible = u < 7.7;
     lw.visible = u > 2.5; if (u < 3.1) set(lw, toss(u, 2.5, 3.1, [0.5, 7, -3], [0, 1.75, 0.05], 0), [u * 5, u * 3, 0]); else if (u < 6.1) { H.root.updateMatrixWorld(true); v.set(0, 0.95, 0); H.root.children[0].children[0].localToWorld(v); tail.worldToLocal(v); lw.position.copy(v); lw.rotation.set(0, H.root.rotation.y + (u > 4.8 ? 0.3 : 0), 0); } else set(lw, toss(u, 6.1, 6.7, [0.3, 1.8, 0], [3.6, 0, -3], 1.2), [u * 9, 0, 0]);
     if (tail2) { for (const o of [W.wig, sticks, mirror, rope, loop, ...bowls.map((b) => b.o)]) o.visible = false; }
   };
   const tune = [0, null, null, 3, null, 5, null, null, 7, null, 5, null, 3, null, null, null, 0, null, null, 3, null, 5, null, 8, 7, null, null, null, null, null, null, null], rumble = RUN.flatMap(([a, b]) => { const o: Cue[] = []; for (let s = a + 0.2; s < b - 0.6; s += 0.13) o.push([s, 'clack', 0.6]); return o; });
-  const cues: Cue[] = [...band(0.2, 14.4, 0.19, 220, [0, 5, 0, 7], tune, 'reed'), [0.2, 'horn'], ...rumble, [1.2, 'slide'], [1.8, 'clink'], [2, 'squeak'], [2.9, 'horn'], [4, 'slide'], [5.1, 'clink'], [5.5, 'slurp'], [6.9, 'slide'], [7.4, 'horn'], [8.6, 'slide'], [8.8, 'squeak'], [9.2, 'squeak'], [10.1, 'slurp'], [10.9, 'squeak'], [11.4, 'slide'], [12.1, 'horn'], [13.4, 'slide'], [13.65, 'lasso'], [14.45, 'pop'], [14.5, 'scratch'], [15, 'gasp'], [15.8, 'squeak'], [16.2, 'squeak'], [17.7, 'whip'], [18.35, 'splat'], [19.45, 'squeak'], [19.9, 'boing'], [20.75, 'snort'], [21.6, 'whip'], [23.2, 'smash'], [23.25, 'yell'], [T + 0.05, 'yell'], [T + 0.8, 'poundLand'], [T + 0.95, 'slide'], [T + 2.1, 'clink'], [T + 3.1, 'splat', 0.5], [T + 3.4, 'squeak'], [T + 3.8, 'squeak'], [T + 4.85, 'boing'], [T + 6.1, 'whip']];
-  f.script = { length: T + 6.8, act, cues, cuts: [
+  const cues: Cue[] = [...band(0.2, 14.4, 0.19, 220, [0, 5, 0, 7], tune, 'reed'), [0.2, 'horn'], ...rumble, [1.2, 'slide'], [1.8, 'clink'], [2, 'squeak'], [2.9, 'horn'], [4, 'slide'], [5.1, 'clink'], [5.5, 'slurp'], [6.9, 'slide'], [7.4, 'horn'], [8.6, 'slide'], [8.8, 'squeak'], [9.2, 'squeak'], [10.1, 'slurp'], [10.9, 'squeak'], [11.4, 'slide'], [12.1, 'horn'], [13.4, 'slide'], [13.65, 'lasso'], [14.45, 'pop'], [14.5, 'scratch'], [15, 'gasp'], [15.8, 'squeak'], [16.2, 'squeak'], [17.7, 'whip'], [17.95, 'hic'], [18.36, 'splat'], [19.45, 'squeak'], [19.9, 'boing'], [20.75, 'snort'], [21.6, 'whip'], [23.2, 'smash'], [23.25, 'yell'], [T + 0.05, 'yell'], [T + 0.8, 'poundLand'], [T + 0.95, 'slide'], [T + 2.1, 'clink'], [T + 3.1, 'splat', 0.5], [T + 3.4, 'squeak'], [T + 3.8, 'squeak'], [T + 4.85, 'boing'], [T + 6.1, 'whip'], [T + 7.1, 'slurp'], [T + 7.8, 'hic']];
+  f.script = { length: T + 8.5, act, cues, cuts: [
     { at: 0, from: [X - 4, 2.4, 16], to: [X - 1.6, 2.6, 11.6], look: [X, 3.6, 0], shake: 0.015 },
     { at: 2.2, from: [-3.4, 2.1, -4.1], to: [-2.9, 2, -4], look: [-1.5, 1.4, -0.8], fov: 46 },
     { at: 3.8, from: [-4.6, 2.7, 3.6], to: [-3.8, 2.6, 3.4], look: [0.2, 1.7, -2], fov: 46, shake: 0.014 },
@@ -271,7 +276,7 @@ function aces(hub: HubLevel, spot: THREE.Vector3) {
   // Everything anyone ever brought in here with them.
   const pile = (x: number, z: number, n: number, k: number) => { for (let i = 0; i < n; i++) put(room, C(0.26, 0.26, 0.085, 14), i % 4 === 3 ? white : stripe[(i >> 2) + k & 3], [x + Math.sin(i * 7) * 0.02, 1.45 + i * 0.09, z + Math.cos(i * 5) * 0.02]); }; for (const [x, z, n, k] of [[-2.5, -2.6, 26, 0], [-1.9, -2.9, 34, 1], [-3, -2, 18, 2], [-2.1, -2.1, 14, 3], [2.4, -2.7, 30, 2], [1.8, -3, 22, 0], [2.9, -2.1, 24, 1], [2.2, -2.1, 11, 3]]) pile(x, z, n, k);
   const crowd = ([['gent', 0x2c2a4a, 0x1c1828, 0xe0a080, -4.6, 5, 2.4, 0.5], ['frog', 0x8a2a4a, 0xffc04a, 0x7ab070, -3.2, 6.4, 2.9, 0.2], ['lizard', 0x1f6a72, 0x33204a, 0xc89a58, 3.4, 5.8, -2.8, -0.2], ['gent', 0x7a4a2a, 0xe8dcc0, 0xd89070, 4.9, 4.6, -2.4, -0.4], ['frog', 0x4a3a7a, 0x8a2a3a, 0xa8b060, 0.8, 7.6, 3.1, 0]] as const).map(([k, c, h, s, x, z, yaw, to]) => { const p = patron(k, c, h, s); p.root.scale.setScalar(1.15); set(p.root, [x, 0, z], [0, yaw, 0]); room.add(p.root); return { p, to }; }); fuse(room, false, crowd.map((c) => c.p.root));
-  ceiling(g, 26, 24, 12, 0.5, panel); const rip = put(g, gap(), night, [0, 11.86, 2.2], [Math.PI / 2, 0, 0]), torn = put(g, gap(), gold, [0, 11.87, 2.1], [Math.PI / 2, 0, 0], [1.14, 1.09, 1]); rip.castShadow = torn.castShadow = false;
+  ceiling(g, 26, 24, 12, 0.5, panel); const rip = put(g, gap(), night, [0, 11.86, 4.7], [Math.PI / 2, 0, Math.PI]), torn = put(g, gap(), gold, [0, 11.87, 4.8], [Math.PI / 2, 0, Math.PI], [1.14, 1.09, 1]); rip.castShadow = torn.castShadow = false;
   const V = boss(), vp = puppet(); g.add(V.root); V.root.scale.setScalar(0.92);
   const seat = stool(1.3); g.add(seat); const spring = new THREE.Group(); g.add(spring); put(spring, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 57 }, (_, i) => new THREE.Vector3(Math.sin(i * 0.785) * 0.24, i / 56, Math.cos(i * 0.785) * 0.24))), 160, 0.035, 5), cel(0xd8dee8));
   const face = (k: number) => new THREE.MeshToonMaterial({ map: canvas(96, 136, (x) => { x.fillStyle = '#fff8e6'; x.fillRect(0, 0, 96, 136); x.strokeStyle = '#3a1c30'; x.lineWidth = 4; x.strokeRect(2, 2, 92, 132); const red = k === 1 || k === 2; x.fillStyle = red ? '#e02440' : '#1c1428'; x.font = '700 34px "Barlow Condensed", "Arial Narrow", sans-serif'; x.fillText('A', 9, 34); x.save(); x.translate(48, 76); x.scale(1.5, 1.5); x.beginPath(); if (k === 1) { x.moveTo(0, -20); x.lineTo(15, 0); x.lineTo(0, 20); x.lineTo(-15, 0); } else if (k === 2) { x.moveTo(0, 18); x.bezierCurveTo(-32, -4, -14, -26, 0, -10); x.bezierCurveTo(14, -26, 32, -4, 0, 18); } else if (k === 0) { x.moveTo(0, -20); x.bezierCurveTo(32, 2, 14, 22, 2, 8); x.lineTo(7, 21); x.lineTo(-7, 21); x.lineTo(-2, 8); x.bezierCurveTo(-14, 22, -32, 2, 0, -20); } else { for (const [a, b] of [[0, -11], [-10, 4], [10, 4]]) { x.moveTo(a + 9, b); x.arc(a, b, 9, 0, 7); } x.moveTo(0, 0); x.lineTo(7, 21); x.lineTo(-7, 21); } x.fill(); x.restore(); }) }), backs = new THREE.MeshToonMaterial({ map: canvas(96, 136, (x) => { x.fillStyle = '#fff8e6'; x.fillRect(0, 0, 96, 136); x.fillStyle = '#7c1838'; x.fillRect(7, 7, 82, 122); x.strokeStyle = '#ffc04a'; x.lineWidth = 3; for (let i = -6; i < 12; i++) { x.beginPath(); x.moveTo(i * 14, 7); x.lineTo(i * 14 + 60, 129); x.stroke(); } x.fillStyle = '#fff8e6'; x.fillRect(0, 0, 96, 6); x.fillRect(0, 130, 96, 6); }) }), faces = [0, 1, 2, 3].map(face);
@@ -280,6 +285,7 @@ function aces(hub: HubLevel, spot: THREE.Vector3) {
   // The stake: two chips, and then everything in his pockets.
   const chip = (to: THREE.Object3D, k: number) => { const o = new THREE.Group(); put(o, C(0.26, 0.26, 0.09, 16), stripe[k]); for (let i = 0; i < 6; i++) put(o, B(0.1, 0.095, 0.05), white, [Math.sin(i * 1.047) * 0.235, 0, Math.cos(i * 1.047) * 0.235], [0, i * 1.047, 0]); put(o, C(0.15, 0.15, 0.1, 14), white); fuse(o); to.add(o); return o; }, stake = [chip(g, 0), chip(g, 1)];
   const cup = new THREE.Group(); g.add(cup); put(cup, C(0.13, 0.11, 0.34, 10), white, [0, 0.17, 0]); const wig = walrus().wig; g.add(wig); wig.scale.setScalar(0.6); const plunger = new THREE.Group(); g.add(plunger); put(plunger, C(0.4, 0.46, 0.16, 16), gold, [0, 0.08, 0]); const knob = put(plunger, C(0.3, 0.3, 0.2, 16), button, [0, 0.22, 0]);
+  const claw = new THREE.Group(); g.add(claw); put(claw, taper([[0, 0, 0], [0.05, 0.5, -0.1], [0.3, 1.4, -0.5], [0.4, 2.6, -1.2]], [0.05, 0.16, 0.24, 0.34], 7), cel(0x2a2c5c)); put(claw, new THREE.TorusGeometry(0.22, 0.05, 6, 14).rotateX(Math.PI / 2), gold, [0.16, 0.95, -0.3], [-0.4, 0, -0.25]);
   const bangs = burst(g, [wall, panel, gold], 22, [0, 11.6, 3.4], [0, -4, 0], 0.4);
   // ── Out over the roofs ──
   const X = 80, out = new THREE.Group(); out.position.x = X; g.add(out); for (let i = 0; i < 26; i++) { const w = 5 + (i * 7) % 5, h = 10 + ((i * 11) % 9) * 2.4, x = -52 + i * 4.2, z = -26 - (i % 4) * 6; put(out, B(w, h, 5), cel([0x2a1a58, 0x3a1c5c, 0x241648][i % 3]), [x, h / 2 - 6, z]); for (let k = 0; k < 10; k++) if ((k * i) % 3) put(out, B(0.6, 0.8, 0.1), warm, [x - w / 2 + 0.8 + (k % 4) * 1.2, h - 8.5 - Math.floor(k / 4) * 1.8, z + 2.55]); }
@@ -300,24 +306,25 @@ function aces(hub: HubLevel, spot: THREE.Vector3) {
       H.act({ at: landing(u, [1.2, 7, -15]), yaw: level(u, [[3.9, 0], [4.4, 0.75], [6.2, 0.75], [6.6, 0]]), ...p }, dt);
     } else if (inside) {
       const p = pose(t, [[0, 'lean'], [5.2, 'reach', 0.25], [6, 'lean', 0.3], [7.6, 'up', 0.15], [8.9, 'reach', 0.3], [9.5, 'hide', 0.3], [9.95, 'reach', 0.25], [10.4, 'hide', 0.25], [10.8, 'reach', 0.25], [11.3, 'lean', 0.3], [14.2, 'sit', 0.3], [15.2, 'point', 0.2], [17.2, 'up', 0.15], [18.4, 'lean', 0.3], [20.3, 'up', 0.08]]);
+      if (t > 5.6 && t < 7.5) { p.H[0] = [-0.86, 0.34, 0.42]; p.head = [0, 0.5, 0]; }
       if (t > 7.7 && t < 8.9) { p.drop += Math.abs(Math.sin(t * 11)) * 0.13; p.tilt = [0, Math.sin(t * 11) * 0.35, 0]; }
       if (t > 14.3 && t < 15.2) p.H[0] = [-0.2 + Math.floor((t - 14.3) * 6) * 0.04, 0.3 + Math.abs(Math.sin(t * 19)) * 0.1, 0.5];
-      p.head = [p.head[0] + level(t, [[12, 0], [12.4, 0.2], [14, 0.2], [14.3, -0.35], [16, -0.35], [16.6, 0.1], [17.3, -0.3], [19.6, -0.3], [19.9, 0.7]]), p.head[1] + (t > 13.2 && t < 14 ? Math.sin(t * 12) * 0.12 : 0), p.head[2]];
+      p.head = [p.head[0] + level(t, [[12, 0], [12.4, 0.2], [14, 0.2], [14.3, -0.35], [16, -0.35], [16.6, 0.1], [17.3, -0.3], [19.95, -0.1], [20.1, 0.7]]), p.head[1] + (t > 13.2 && t < 14 ? Math.sin(t * 12) * 0.12 : 0), p.head[2]];
       H.act({ at: [at[0], at[1] + (hop ? hop * hop * 9 + hop * 9 : 0), at[2]], yaw: Math.PI, ...p }, dt); H.root.visible = hop < 1.1;
     } else if (t < 2.6) H.root.visible = false;
     else { const k = t - 22.2, p = pose(0, [[0, 'fly']]); p.tilt = [k * 5, k * 2, 0]; const at3 = toss(k, 0, 2.6, [X + 5.4, 7.2, -1], [X - 11, 13, -14], 5); at3[2] += lin(k, 0, 2.6) * (1 - lin(k, 0, 2.6)) * 44; flail(p, t); H.act({ at: at3, yaw: -1.4, ...p }, dt); H.root.visible = k > 0 && k < 2.6; }
-    set(seat, [at[0], 0, at[2]]); const sp = hop ? Math.max(0.2, Math.min(3.4, hop * 14) * (hop > 0.3 ? 0.75 + Math.sin(hop * 22) * 0.2 * Math.exp(-hop * 2) : 1)) : 0; spring.visible = inside && hop > 0; set(spring, [at[0], 1.28, at[2]]); spring.scale.y = Math.max(0.05, sp); bangs(inside ? fired - 0.7 : -1); rip.visible = torn.visible = inside && fired > 0.7; if (hop && inside) seat.position.y = 0;
+    set(seat, [at[0], 0, at[2]]); const sp = hop ? Math.max(0.2, Math.min(3.4, hop * 14) * (hop > 0.3 ? 0.75 + Math.sin(hop * 22) * 0.2 * Math.exp(-hop * 2) : 1)) : 0; spring.visible = inside && hop > 0; set(spring, [at[0], 1.28, at[2]]); spring.scale.y = Math.max(0.05, sp); bangs(inside ? (fired - 0.7) * 1.9 : -1); rip.visible = torn.visible = inside && fired > 0.7; if (hop && inside) seat.position.y = 0;
     // Two for him.
-    mine.forEach((c, i) => { const a = 3.3 + i * 0.45, s = i ? 1 : -1; c.visible = inside && t > a; if (t < 5.4) set(c, toss(t, a, a + 0.45, [-1.5, 2.4, -3.4], [s * 0.32, 1.43, 1.75], 0.3), [Math.PI / 2, 0, Math.PI + (t < a + 0.45 ? t * 20 : s * 0.1)]); else if (t < 11.2) { grip(c, i, [i ? -0.2 : 0.2, 0.2, 0.12]); c.rotation.set(-0.25, Math.PI + 0.0, i ? -0.16 : 0.16); if (t > 8.9) set(c, [s * 0.3, 1.43, 1.9], [-Math.PI / 2, 0, s * 0.15]); } else set(c, [s * 0.3, 1.43, 1.9], [-Math.PI / 2, 0, s * 0.15]); });
+    mine.forEach((c, i) => { const a = 3.3 + i * 0.45, s = i ? 1 : -1; c.visible = inside && t > a; if (t < 5.4) set(c, toss(t, a, a + 0.45, [-1.5, 2.4, -3.4], [s * 0.32, 1.43, 1.75], 0.3), [Math.PI / 2, 0, Math.PI + (t < a + 0.45 ? t * 20 : s * 0.1)]); else if (t < 11.2) { if (t < 7.5) { grip(c, 0, [0.1 - i * 0.34, 0.3, 0.1 - i * 0.02]); c.rotation.set(-0.35, 0, 0.12 - i * 0.24); } else { grip(c, i, [i ? -0.2 : 0.2, 0.2, 0.12]); c.rotation.set(-0.25, Math.PI, i ? -0.16 : 0.16); } if (t > 8.9) set(c, [s * 0.3, 1.43, 1.9], [-Math.PI / 2, 0, s * 0.15]); } else set(c, [s * 0.3, 1.43, 1.9], [-Math.PI / 2, 0, s * 0.15]); });
     // All of it, in the middle.
     const shove = ease(t, 9, 9.4); stake.forEach((c, i) => { c.visible = inside; set(c, [mix(-0.75, -0.3 + i * 0.5, shove), 1.46 + (i ? 0.02 : 0), mix(2 - i * 0.5, 0.4, shove)]); });
     cup.visible = inside && t > 9.95; set(cup, toss(t, 9.95, 10.35, [0.3, 1.5, 2.8], [0.7, 1.42, 0.5], 0.2)); wig.visible = inside && t > 10.8; set(wig, toss(t, 10.8, 11.2, [0.3, 1.6, 2.8], [-0.95, 1.6, 0.55], 0.3), [0, 0.5, 0]);
     // Aces. Quite a few.
-    his.forEach((c, i) => { const a = 12.1 + i * 0.2, s = i - 3; c.visible = inside && t > a; const k = ease(t, 17.9, 18.3); set(c, toss(t, a, a + 0.22, [2.2, 2.7, -3.2], [s * 0.52 + k * (6 + i * 0.3), 1.44 + i * 0.008 + k * 0.6, -1.15 - Math.abs(s) * 0.09], 0.25), [-Math.PI / 2, 0, -s * 0.09 + k * 6]); if (t > 18.3) c.visible = false; });
+    his.forEach((c, i) => { const a = 12.1 + i * 0.2, s = i - 3; c.visible = inside && t > a; const k = ease(t, 17.86 + (6 - i) * 0.04, 18.24 + (6 - i) * 0.04); set(c, toss(t, a, a + 0.22, [2.2, 2.7, -3.2], [s * 0.52 + k * (6 + i * 0.3), 1.44 + i * 0.008 + k * 0.6, -1.15 - Math.abs(s) * 0.09], 0.25), [-Math.PI / 2, 0, -s * 0.09 + k * 6]); if (t > 18.6) c.visible = false; });
     // One gives him away. The rest follow.
-    const fl = lin(t, 15.7, 16.8); stray.visible = inside && t > 15.7 && t < 18.3; set(stray, [2.35 + Math.sin(fl * 11) * 0.35 * (1 - fl), mix(3.9, 1.47, fl), mix(-2.5, -0.5, fl)], [-Math.PI / 2 + Math.cos(fl * 11) * 0.6 * (1 - fl), 0, fl * 2]);
-    spill.forEach((c, i) => { const a = 16.95 + (i / 70) * 0.9, k = (t - a) / 0.75, r = Math.sin(i * 91.7) * 0.5 + 0.5, q = Math.sin(i * 37.1) * 0.5 + 0.5, s = i % 2 ? 1 : -1; c.visible = inside && k > 0; const e = Math.min(1, k), tx = s * (0.4 + r * 3), tz = -2.2 + q * 3, far = Math.hypot(tx, tz + 1.2) > 3.7; set(c, [mix(s * 2.6, tx, e), Math.max(far ? 0.03 + i * 0.002 : 1.43 + i * 0.004, mix(4, 1.42, e * e) + (1 - e) * 0.2), mix(-2.6, tz, e)], e < 1 ? [t * 9 + i, i, t * 5] : [(i % 3 ? -1 : 1) * Math.PI / 2, 0, i * 2.4]); });
-    set(plunger, [2.9, 1.4, -0.2]); knob.position.y = 0.22 - ease(t, 20.1, 20.25) * 0.12;
+    const fl = lin(t, 15.7, 16.8); stray.visible = inside && t > 15.7 && t < 18.3; set(stray, [1.5 + Math.sin(fl * 11) * 0.35 * (1 - fl), mix(3.9, 1.47, fl), mix(-2.5, -0.5, fl)], [-Math.PI / 2 + Math.cos(fl * 11) * 0.6 * (1 - fl), 0, fl * 2]);
+    spill.forEach((c, i) => { const a = 16.95 + (i / 70) * 0.9, k = (t - a) / 0.75, r = Math.sin(i * 91.7) * 0.5 + 0.5, q = Math.sin(i * 37.1) * 0.5 + 0.5, s = i % 2 ? 1 : -1; c.visible = inside && k > 0; const e = Math.min(1, k), tx0 = s * (0.4 + r * 3), tz = -2.2 + q * 3, tx = Math.hypot(tx0 - 2.9, tz + 0.2) < 1.1 ? tx0 - 1.7 : tx0, far = Math.hypot(tx, tz + 1.2) > 3.7; set(c, [mix(s * 2.6, tx, e), Math.max(far ? 0.03 + i * 0.002 : 1.43 + i * 0.004, mix(4, 1.42, e * e) + (1 - e) * 0.2), mix(-2.6, tz, e)], e < 1 ? [t * 9 + i, i, t * 5] : [(i % 3 ? -1 : 1) * Math.PI / 2, 0, i * 2.4]); });
+    set(plunger, [2.9, 1.4, -0.2]); const press = ease(t, 19.6, 19.76); knob.position.y = 0.22 - press * 0.12; claw.visible = inside && t > 19.2 && t < 20; claw.position.set(2.9, mix(2.6, 1.6, press), -0.2);
     stare(crowd, t, 13.6);
     // Up, and over, and gone.
     tubes.offset.x = Math.floor(t * 2.2) % 2 ? 0.5 : 0; shards(!inside && t > 5 ? t - 22.2 : -1, 7.4); const tw = t - 24.75; star.visible = tw > 0 && tw < 0.5 && u < 0; set(star, [X - 11, 13.4, -14], [0, 0, tw * 2]); star.scale.setScalar(Math.max(0.01, Math.sin(lin(tw, 0, 0.5) * Math.PI) * 1.6));
@@ -328,18 +335,19 @@ function aces(hub: HubLevel, spot: THREE.Vector3) {
     if (!inside) for (const o of [...mine, ...his, ...spill, stray, ...stake, cup, wig, spring]) o.visible = false;
   };
   const swing = [7, null, null, 9, null, 7, null, 4, null, null, 0, null, 3, 4, null, null, 7, null, null, 9, null, 12, null, 10, null, null, 9, null, 7, null, null, null];
-  const cues: Cue[] = [...band(0.2, 13.4, 0.17, 196, [0, 9, 2, 7], swing), [3.3, 'flip'], [3.75, 'flip'], [5.4, 'flip'], [7.6, 'boing'], [7.9, 'squeak'], [8.3, 'squeak'], [9.1, 'slide'], [10.3, 'clink'], [11.2, 'splat', 0.4], ...his.map((_, i): Cue => [12.1 + i * 0.2, 'flip']), [13.5, 'scratch'], [13.7, 'gasp'], [14.4, 'tick'], [14.6, 'tick'], [14.8, 'tick'], [15.2, 'whip'], [15.8, 'flutter'], [16.8, 'flip'], ...Array.from({ length: 14 }, (_, i): Cue => [17 + i * 0.08, 'flip']), [18.4, 'laugh'], [20.15, 'thunk'], [20.3, 'boing'], [20.35, 'yell'], [21, 'smash'], [22.2, 'smash'], [22.3, 'yell'], [24.8, 'star', 5], [T + 0.05, 'yell'], [T + 0.8, 'poundLand'], [T + 0.95, 'slide'], ...Array.from({ length: 9 }, (_, i): Cue => [T + 1.6 + i * 0.17, 'tick']), [T + 3.4, 'clink'], [T + 4.9, 'thunk'], [T + 5.1, 'slide'], [T + 5.7, 'laugh']];
+  const cues: Cue[] = [...band(0.2, 13.4, 0.17, 196, [0, 9, 2, 7], swing), [3.3, 'flip'], [3.75, 'flip'], [5.4, 'flip'], [7.6, 'boing'], [7.9, 'squeak'], [8.3, 'squeak'], [9.1, 'slide'], [10.3, 'clink'], [11.2, 'splat', 0.4], ...his.map((_, i): Cue => [12.1 + i * 0.2, 'flip']), [13.5, 'scratch'], [13.7, 'gasp'], [14.4, 'tick'], [14.6, 'tick'], [14.8, 'tick'], [15.2, 'whip'], [15.8, 'flutter'], [16.8, 'flip'], ...Array.from({ length: 14 }, (_, i): Cue => [17 + i * 0.08, 'flip']), [18.4, 'laugh'], [19.74, 'thunk'], [20.3, 'boing'], [20.35, 'yell'], [21, 'smash'], [22.2, 'smash'], [22.3, 'yell'], [24.8, 'star', 5], [T + 0.05, 'yell'], [T + 0.8, 'poundLand'], [T + 0.95, 'slide'], ...Array.from({ length: 9 }, (_, i): Cue => [T + 1.6 + i * 0.17, 'tick']), [T + 3.4, 'clink'], [T + 4.9, 'thunk'], [T + 5.1, 'slide'], [T + 5.7, 'laugh']];
   f.script = { length: T + 6.9, act, cues, cuts: [
     { at: 0, from: [X + 9, 4, 24], to: [X + 4, 5, 19], look: [X, 8, 0], fov: 46 },
     { at: 2.6, from: [4.6, 4.6, 8.4], to: [3.6, 4.2, 7.6], look: [0, 3.7, -3], fov: 54 },
-    { at: 5.2, from: [0.75, 3.05, 4.5], to: [0.6, 2.85, 4.3], look: [0, 1.95, 2.6], fov: 44 },
+    { at: 5.2, from: [0.8, 3.7, 5.7], to: [0.95, 3.4, 5.3], look: [0.6, 2.2, 2.9], fov: 42 },
     { at: 7.5, from: [-1.4, 3.6, -1.7], to: [-1.1, 3.2, -0.9], look: [0, 1.9, 3.2], fov: 40 },
     { at: 11.4, from: [-3.4, 4.6, 6.2], to: [-2.6, 4.3, 5.4], look: [0.4, 3.5, -4], fov: 54 },
     { at: 13.6, from: [-1.1, 2.9, -0.6], to: [-0.9, 2.7, 0], look: [0, 2.1, 3.4], fov: 40 },
     { at: 15.5, from: [-3.2, 4.2, 6], to: [-2.6, 4, 5.6], look: [0.6, 3.6, -3.6], fov: 54 },
     { at: 18.3, from: [-2.2, 3.2, 3], to: [-1.6, 3.2, 2.2], look: [0.2, 5.5, -5], fov: 56 },
-    { at: 19.7, from: [-3.6, 3, -0.6], to: [-3.4, 3.4, -0.6], look: [0.4, 2, 2.4], lookTo: [0.1, 5.4, 2.9], fov: 56 },
-    { at: 20.8, from: [-3.4, 1.8, -0.8], to: [-3.2, 1.9, -0.6], look: [0, 9.4, 3.2], fov: 60 },
+    { at: 19.25, from: [1.7, 2.7, 1.9], to: [1.9, 2.5, 1.6], look: [2.9, 1.65, -0.2], fov: 38 },
+    { at: 19.95, from: [-3.6, 3, -0.6], to: [-3.4, 3.4, -0.6], look: [0.4, 2, 2.4], lookTo: [0.1, 5.4, 2.9], fov: 56 },
+    { at: 20.8, from: [-0.25, 6.6, 1.5], to: [-0.2, 6.9, 1.6], look: [0, 11.8, 3.4], fov: 52 },
     { at: 21.6, from: [X + 3, 7, 20], to: [X, 8, 20], look: [X + 1, 10, -2], lookTo: [X - 2.5, 11.5, -2], fov: 52 },
     { at: T, hub: true, from: [5.2, 1.5, 2.6], look: [-0.6, 1.9, -4], lookTo: [0, 0.7, -0.6], fov: 46 },
     { at: T + 2.4, hub: true, from: [-1.8, 1.5, 4.6], to: [-1.6, 1.6, 4.4], look: [0.4, 0.6, 0], fov: 46 },

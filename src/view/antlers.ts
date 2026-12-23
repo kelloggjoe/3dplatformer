@@ -89,7 +89,7 @@ export function pearson() {
     ears.forEach((e, i) => { const s = i ? 1 : -1; e.rotation.set(0, 0, s * (now.wide * 0.8 - 0.1) + (Math.sin(t * 3.1 + i * 2) > 0.93 ? 0.3 : 0)); });
     specs.position.set(0, -now.specs * 0.13, now.specs * 0.16); specs.rotation.x = now.specs * 0.3; hat.position.y = 0.2 + now.up * 0.7;
     eyes.forEach(({ e, pupil, lid }) => { const w = 1 + now.wide * 0.55; e.scale.set(w, w, 1); pupil.position.x = Math.sin(t * 1.9) * 0.025; pupil.scale.setScalar(0.045 - now.wide * 0.015); pupil.scale.z = 0.03; lid.rotation.x = -0.1 - now.wide * 0.9 + (Math.sin(t * 1.3) > 0.985 ? 1 : 0); });
-    gifts.forEach((g, i) => { g.visible = m === 'give' && i === p.c - 1 && !p.b && u > 0.4 && u < 1; });
+    gifts.forEach((g, i) => { g.visible = m === 'give' && i === p.c - 1 && !p.b && u > 0.4 && u < 1.6; });
     const f = m === 'drop' ? Math.max(0, u - 0.12) : 9; bells.visible = p.c === 3 && !p.b && (m === 'drop' || m === 'shifty' || m === 'give') && u > (m === 'drop' ? 0.12 : -1);
     const h = Math.max(0, 1 - f * f * 5), b2 = f > 0.45 && f < 0.75 ? Math.sin(((f - 0.45) / 0.3) * Math.PI) * 0.16 : 0; bells.position.set(-0.5, 0.05 + (f < 1 ? h + b2 : 0), 0.45); bells.rotation.set(f < 0.45 ? f * 4 : 0, f < 1 ? f * 5 : 5, 0);
     sweat.forEach((o, i) => { const q = (u * 1.5 + i / 4) % 1, s = i % 2 ? 1 : -1; o.visible = (m === 'startle' || m === 'shifty' || m === 'drop') && u < 2.4; o.position.set(s * (0.3 + q * 0.5), 2.55 + q * 0.5 - q * q * 0.9 + (i > 1 ? 0.15 : 0), 0.15); });

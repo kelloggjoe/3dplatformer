@@ -109,13 +109,13 @@ export class Film {
     if (s.shake && !still) { this.a.y += Math.sin(this.t * 61) * s.shake; this.a.x += Math.sin(this.t * 47) * s.shake; }
     cam.position.copy(this.a); cam.lookAt(this.b);
     // On a narrow screen, stand back rather than cut people off.
-    const f = Math.min(88, (Math.atan((Math.tan(((s.fov ?? 40) * Math.PI) / 360) * Math.max(1.6, cam.aspect)) / cam.aspect) * 360) / Math.PI); if (cam.fov !== f) { cam.fov = f; cam.updateProjectionMatrix(); }
+    const f = Math.min(100, (Math.atan((Math.tan(((s.fov ?? 40) * Math.PI) / 360) * Math.max(1.6, cam.aspect)) / cam.aspect) * 360) / Math.PI); if (cam.fov !== f) { cam.fov = f; cam.updateProjectionMatrix(); }
   }
   /** Fold away whatever is left lying about. True once it's gone. */
   clear(k: number) { for (const o of this.tail.children) if (k > 0) o.scale.multiplyScalar(Math.min(1, 0.5 + k)); else o.visible = false; return k <= 0; }
   dispose() {
     this.tail.removeFromParent();
-    for (const r of [this.set, this.tail]) r.traverse((o) => { const m = o as THREE.Mesh; if (!m.geometry) return; if (!m.geometry.userData.shared) m.geometry.dispose(); for (const q of [m.material].flat()) { (q as THREE.MeshBasicMaterial).map?.dispose(); q.dispose(); } });
+    for (const r of [this.set, this.tail, this.hero.root]) r.traverse((o) => { const m = o as THREE.Mesh; if (!m.geometry) return; if (!m.geometry.userData.shared) m.geometry.dispose(); for (const q of [m.material].flat()) { (q as THREE.MeshBasicMaterial).map?.dispose(); q.dispose(); } });
     this.sun.shadow.map?.dispose();
   }
 }

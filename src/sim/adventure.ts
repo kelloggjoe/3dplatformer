@@ -249,7 +249,7 @@ export class Adventure extends Game {
         act(f, l.mood);
         if (step(k.t) !== step(was) && k.t * PACE < l.text.length && /\w/.test(l.text[Math.floor(k.t * PACE)])) this.say(sly ? 'mumble' : 'moo', f.pos, l.mood === 'startle' ? 2 : 1);
         if (l.mood === 'drop' && was < 0.1 && k.t >= 0.1) this.say('jingle', f.pos, 1.6);
-        if (l.mood === 'give' && k.t > 0.9) this.pin();
+        if (l.mood === 'give' && k.t > 1.5) this.pin();
         const to = Math.atan2(p.pos.x - f.pos.x, p.pos.z - f.pos.z), off = Math.atan2(Math.sin(to + Math.PI - p.facing), Math.cos(to + Math.PI - p.facing));
         face(f, to, 0.09); if (p.speed < 0.5) p.facing += off * 0.1;
         continue;
@@ -269,17 +269,16 @@ export class Adventure extends Game {
     }
   }
   private meet() {
-    const s = this.hub.stranger, { met } = this.progress, i = this.hub.index, first = !met[i];
-    if (first) met[i] = Math.max(...met) + 1;
-    const meeting = met[i]; s.prop.c = meeting; s.prop.b = first ? 0 : 1;
+    const s = this.hub.stranger, { met } = this.progress, i = this.hub.index, first = !met[i], meeting = met[i] || Math.max(...met) + 1; s.prop.c = meeting; s.prop.b = first ? 0 : 1;
     this.talk = { who: s, lines: first ? MEETINGS[meeting - 1] : [AGAIN[meeting - 1]], i: 0, t: 0, meeting, gift: first };
   }
-  /** The patch changes hands, once. */
-  private pin() { const k = this.talk; if (k?.gift) { k.gift = false; this.say('pinned', this.p.pos, k.meeting); } }
-  private asked = 0;
+  /** The patch changes hands, once. Only then does it count as having met. */
+  private pin() { const k = this.talk; if (k?.gift) { k.gift = false; this.progress.met[this.hub.index] = k.meeting; this.say('pinned', this.p.pos, k.meeting); } }
+  private asked = -1;
   /** One riddle a visit, going round whatever is still out there. Things you can't get to yet come last. */
   private riddle() {
     const { guide, hats, index } = this.hub, { met, greeted } = this.progress, able = (h: Hat) => !h.needs || this.p.gear[h.needs];
+    if (this.asked < 0) this.asked = Math.floor(this.progress.time);
     const left = hats.filter((h) => !this.has(h)), pick = left.filter(able).length ? left.filter(able) : left, h = pick[this.asked++ % Math.max(1, pick.length)];
     const say: Line[] = h ? [{ mood: 'muse', text: RIDDLES[h.id] }] : met[index] ? DONE : [{ mood: 'muse', text: JINGLE }];
     this.talk = { who: guide, lines: greeted[index] ? say : [...HELLO[index], ...say], i: 0, t: 0, meeting: 0, gift: false };

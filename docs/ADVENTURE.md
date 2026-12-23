@@ -105,6 +105,25 @@ One cloth patch per hub, apart from the hats and much harder to reach. A found p
 | Wagon wheel | Off the loop line, along the outside of the tall shaft, then a wall jump up the gap behind it |
 | Feather | South from the top of the big wind to one lone chip, then down into the dark to a second |
 
+Antlers Pearson gives out three more, for the back of the poncho: a hoofprint, a coat button and a sleigh bell.
+
+## People
+
+Both start talking when you walk up. Jump, dive, lasso or a tap goes to the next line.
+
+- **Antlers Pearson** (`src/sim/antlers.ts`), a deer in a trench coat, hides once in each hub: behind crates between the town cliff and the hill road, round the back of the containers under Sunport's old town, and in a back alley off the Strip. The clue is the jingling, which gets louder as you get near. What he says goes by how many times you've met, not by hub.
+- **Alex Heffer** (`src/sim/heffer.ts`), a cow on a bucket, sits by the way into every hub. Each visit is one riddle about one hat you haven't got, going round the list. Hats you lack the gear for come last. With every hat found, and Antlers not, the riddle is about Antlers.
+
+## Films
+
+A short wordless film plays the first time you reach a hub, and again from the pause menu. `src/view/film.ts` is the projector: a film is a function of time that puts everything where it should be, plus a list of camera cuts and a list of sound cues. `src/view/films.ts` holds the three scripts and their sets. The last scene is shot in the hub itself, and the camera comes round behind the player to start. Jump, dive or the Skip button ends it.
+
+| Film | What happens |
+|---|---|
+| Milk | A quiet drink, a very red handkerchief, and the Bull at the next stool |
+| Noodles | Every passing train slides his supper down the bar to a walrus. He lassoes it back, and gets the walrus's toupee |
+| Aces | Two aces against seven. Then the rest fall out of the Vulture's sleeves |
+
 ## How the hubs are drawn
 
 Every hub is dressed without touching what you collide with. `HubKit.paint()` records what each block is made of, and each hub's own `Stage` in `src/view/` (`frontier.ts`, `sunport.ts`, `city.ts`) has one shader that paints it, plus a sky, a light and everything that is only scenery. The bosses are built and posed in `bull.ts`, `outlaw.ts` and `vulture.ts`. Shared brushes and pictures live in `paint.ts`, rocks in `crag.ts`. Signs are pictures: nothing in the world is announced in words.
@@ -115,8 +134,8 @@ Three hearts, in boss fights only. One mistake costs one heart, even if it knock
 
 ## Words on screen
 
-One title when you arrive in a hub, one when a boss appears. Everything else has to be said by the level. Names and hints are in the pause menu.
+One title when you arrive in a hub, one when a boss appears, and whatever Antlers and Alex have to say. Everything else has to be said by the level. Names and hints are in the pause menu.
 
 ## How it is proved
 
-`tests/adventure.test.ts` plays every hat from the hub's front door with the gear you would have, wins and loses every boss, checks that locked gear stays locked, and checks that random play never gets stuck.
+`tests/adventure.test.ts` plays every hat from the hub's front door with the gear you would have, wins and loses every boss, checks that locked gear stays locked, and checks that random play never gets stuck. `tests/folk.test.ts` walks up to Antlers and Alex in every hub, listens to the end, and checks each patch is given once and every hat has a riddle.
