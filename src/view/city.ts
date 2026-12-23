@@ -479,14 +479,18 @@ export class City implements Stage {
     for (const q of SIGNS) { const b = board(q, art); root.add(b.g); this.signs.push({ q, m: b.m }); }
 
     // ── Billboards: he paid for every one of them ──
-    const posters = [0, 1, 2].map(billboard), post = cel(0x30224e);
+    const posters = [0, 1, 2].map(billboard), post = cel(0x30224e), ribs = cel(0x5a4690);
     for (const [x, y, z, yaw, w, k] of [[-27, 14, 47, 2.35, 13, 0], [32, 17, -30, -0.75, 12, 1], [-88, 18, 62, 2.3, 14, 1], [-86, 17, -66, 0.9, 13, 2], [136, 22, 20, -1.9, 15, 0], [84, 22, -92, -0.6, 15, 1]] as const) {
       const g = new THREE.Group(), p = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 0.625), cel(0xffffff, { map: posters[k], emissive: 0xffffff, emissiveMap: posters[k], emissiveIntensity: 0.42 }));
       p.position.z = 0.32; g.add(p);
       const add = (a: number, b: number, d: number, X: number, Y: number, Z = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(a, b, d), post); o.position.set(X, Y, Z); g.add(o); };
+      // Seen from behind: a frame of steel, a walkway for whoever changes the paper, and a ladder up to it.
+      const H = w * 0.625, rail = (a: number, b: number, d: number, X: number, Y: number, Z: number) => { const o = new THREE.Mesh(new THREE.BoxGeometry(a, b, d), ribs); o.position.set(X, Y, Z); g.add(o); return o; };
+      for (let i = -2; i <= 2; i++) rail(0.22, H + 0.6, 0.24, i * w * 0.22, 0, -0.34); for (const Y of [-0.32, 0, 0.32]) rail(w + 0.4, 0.2, 0.2, 0, Y * H, -0.42); for (const s of [-1, 1]) rail(w * 0.5, 0.14, 0.12, s * w * 0.22, 0, -0.5).rotation.z = s * 0.72;
+      rail(w * 0.9, 0.1, 0.9, 0, -H * 0.42, -0.95); for (const Y of [0.55, 1.05]) rail(w * 0.9, 0.06, 0.06, 0, Y - H * 0.42, -1.38); for (let i = -3; i <= 3; i++) rail(0.06, 1.05, 0.06, i * w * 0.148, 0.52 - H * 0.42, -1.38); for (const s of [-0.2, 0.2]) rail(0.07, H * 0.9, 0.07, w * 0.36 + s, 0, -0.62); for (let i = 0; i < 12; i++) rail(0.4, 0.05, 0.05, w * 0.36, (i / 11 - 0.5) * H * 0.86, -0.62);
       add(w + 0.8, w * 0.625 + 0.8, 0.5, 0, 0); for (const s of [-0.3, 0.3]) add(0.5, 90, 0.5, s * w, -w * 0.3 - 45, -0.4);
       for (const s of [-0.3, 0, 0.3]) { const l = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.24, 0.5), this.lamps); l.position.set(s * w, w * 0.31 + 0.9, 1.2); g.add(l); add(0.14, 0.14, 1.4, s * w, w * 0.31 + 0.95, 0.6); }
-      g.position.set(x, y, z); g.rotation.y = yaw; root.add(g);
+      fuse(g, false, [p]); g.position.set(x, y, z); g.rotation.y = yaw; root.add(g);
     }
 
     // ── His face, underfoot ──

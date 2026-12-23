@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, RepeatWrapping, SRGBColorSpace, TorusGeometry, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, RepeatWrapping, SRGBColorSpace, Sprite, SpriteMaterial, TorusGeometry, Vector3 } from 'three';
 import cloth from '../../assets/character/poncho.png?inline';
 import model from './character-model.json';
 import { patchArt } from './antlers';
@@ -90,6 +90,7 @@ export class Character {
       this.head.add(holder);
       return holder;
     });
+    this.plate();
     this.hands.push(add('hand_R'), add('hand_L'));
     this.feet.push(add('foot_R'), add('foot_L'));
     this.buildPoncho();
@@ -114,6 +115,30 @@ export class Character {
     this.spin.add(this.twigs);
   }
 
+  /** The prizes: a hat of gold for finding everything, and a poncho of gold for all three of its patches. */
+  gilded = false; private gold = false;
+  private heads: BufferGeometry[] = []; private shell!: Mesh; private cloth!: MeshStandardMaterial; private glints: { o: Sprite; hat: boolean; at: number }[] = [];
+  gild(hat: boolean, poncho: boolean) {
+    this.gilded = hat; (this.head as Mesh).geometry = this.heads[hat ? 1 : 0]; this.shell.visible = hat; if (poncho === this.gold) return; this.gold = poncho;
+    this.cloth.roughness = poncho ? 0.38 : 0.88; this.cloth.metalness = poncho ? 0.2 : 0; this.cloth.emissive.setHex(poncho ? 0xb86000 : 0); this.cloth.emissiveIntensity = 0.3; this.stitch();
+  }
+  /** The hat is part of the head, told apart by its three browns. Its gold twin takes the same place. */
+  private plate() {
+    const head = this.head as Mesh, whole = head.geometry, p = whole.getAttribute('position'), c = whole.getAttribute('color'), tone = new Color(), tones = [[0.33, 0xffc02c], [0.22, 0xf8a414], [0.13, 0xc4780c]], rest: number[][] = [[], []], hat: number[][] = [[], []];
+    for (let i = 0; i < p.count; i += 3) {
+      const r = c.getX(i), t = p.getY(i) + p.getY(i + 1) + p.getY(i + 2) > 0.75 && c.getZ(i) < 0.06 && c.getY(i) > 0.03 ? tones.find(([k]) => Math.abs(k - r) < 0.02) : undefined, to = t ? hat : rest;
+      for (let k = i; k < i + 3; k++) { to[0].push(p.getX(k), p.getY(k), p.getZ(k)); if (t) tone.setHex(t[1]); else tone.setRGB(c.getX(k), c.getY(k), c.getZ(k)); to[1].push(tone.r, tone.g, tone.b); }
+    }
+    const make = ([at, col]: number[][]) => { const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(at), 3)); g.setAttribute('color', new BufferAttribute(new Float32Array(col), 3)); g.computeVertexNormals(); return g; };
+    const m = new MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.25, emissive: 0xff9d00, emissiveIntensity: 0.3 }); this.mats.push(m);
+    this.heads = [whole, make(rest)]; this.shell = new Mesh(make(hat), m); this.shell.castShadow = true; this.shell.visible = false; head.add(this.shell);
+    // A glint here and there, never two at once.
+    const art = document.createElement('canvas'); art.width = art.height = 64; const x = art.getContext('2d')!; x.fillStyle = '#fff'; x.beginPath(); for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4, r = i % 2 ? 5 : 31; x.lineTo(32 + Math.sin(a) * r, 32 - Math.cos(a) * r); } x.fill();
+    const s = new SpriteMaterial({ map: new CanvasTexture(art), color: 0xfff3c0, transparent: true, depthWrite: false });
+    ([[0.5, 0.36, 0.3, 1], [-0.26, 0.6, 0.42, 1], [-0.44, 0.38, -0.38, 1], [0.34, 0.1, 0.36, 0], [-0.36, 0, -0.3, 0], [0.1, -0.08, -0.46, 0]] as const).forEach(([X, Y, Z, on], i) => { const o = new Sprite(s); o.position.set(X, Y, Z); o.visible = false; (on ? head : this.body).add(o); this.glints.push({ o, hat: !!on, at: i * 0.61 }); });
+  }
+  private glint() { for (const { o, hat, at } of this.glints) { const u = (this.idle * 0.42 + at * 1.7) % 1, on = (hat ? this.gilded : this.gold) && u < 0.16; o.visible = on; if (on) { const k = Math.sin((u / 0.16) * Math.PI); o.scale.setScalar(0.3 * k + 0.001); o.material.rotation = u * 5; } } }
+
   /** A ring of cloth from the neck: a cape at rest, a canopy when gliding. */
   private buildPoncho() {
     // One extra column doubles up at the back, so the pattern can wrap.
@@ -128,7 +153,7 @@ export class Character {
     const c = document.createElement('canvas'), map = (this.weave = new CanvasTexture(c)); c.width = 1024; c.height = 512;
     map.colorSpace = SRGBColorSpace; map.wrapS = RepeatWrapping; map.anisotropy = 8;
     this.plain.onload = () => this.stitch(); this.plain.src = cloth;
-    const m = new MeshStandardMaterial({ map, side: DoubleSide, roughness: 0.88 });
+    const m = (this.cloth = new MeshStandardMaterial({ map, side: DoubleSide, roughness: 0.88 }));
     this.mats.push(m);
     const mesh = new Mesh(g, m);
     mesh.castShadow = true;
@@ -137,6 +162,7 @@ export class Character {
   }
 
   private drape(dt: number, p: Player) {
+    this.glint();
     this.spread = damp(this.spread, p.state === 'glide' ? 1 : 0, 14, dt);
     const k = this.spread, pos = this.poncho.getAttribute('position');
     // Falling lifts the hem; running streams it backward.
@@ -169,6 +195,11 @@ export class Character {
   sew(got: boolean[]) { this.sewn = got; this.stitch(); }
   private stitch() {
     const x = (this.weave.image as HTMLCanvasElement).getContext('2d')!; x.clearRect(0, 0, 1024, 512); if (this.plain.width) x.drawImage(this.plain, 0, 0, 1024, 512);
+    if (this.gold) {
+      // Cloth of gold: the same weave, every colour of it turned to a shade of the one metal.
+      x.save(); x.globalCompositeOperation = 'color'; x.fillStyle = '#ffb20f'; x.fillRect(0, 0, 1024, 512); x.globalCompositeOperation = 'multiply'; x.fillStyle = '#f2a81c'; x.fillRect(0, 0, 1024, 512);
+      x.globalCompositeOperation = 'screen'; for (let i = 0; i < 8; i++) { const g = x.createLinearGradient(i * 128, 0, i * 128 + 128, 0); g.addColorStop(0.3, 'rgba(255,230,130,0)'); g.addColorStop(0.5, 'rgba(255,214,96,.55)'); g.addColorStop(0.7, 'rgba(255,230,130,0)'); x.fillStyle = g; x.fillRect(i * 128, 0, 128, 512); } x.restore();
+    }
     // The seam is down the middle of the back, so whatever sits on it is drawn at both ends. Cloth is longer than it is tall, hence the squeeze.
     this.sewn.forEach((on, i) => { if (on) for (const at of [0, 1024]) { x.save(); x.translate(at + [-122, 0, 122][i], [292, 262, 292][i]); x.rotate([-0.14, 0.05, 0.12][i]); x.scale(1.02, 1.95); x.translate(-50, -50); patchArt(x, i); x.restore(); } });
     this.weave.needsUpdate = true;

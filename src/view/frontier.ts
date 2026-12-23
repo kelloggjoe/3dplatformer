@@ -233,6 +233,7 @@ export class Frontier implements Stage {
   ring = { color: 0x2c1a22, opacity: 0.75 };
   private dummy = new THREE.Object3D();
   private dust: THREE.InstancedMesh;
+  private buzzards!: THREE.InstancedMesh;
   private devils: THREE.Mesh[] = [];
   private weeds: THREE.Object3D[] = [];
   private ships: THREE.Object3D[] = [];
@@ -293,15 +294,18 @@ export class Frontier implements Stage {
     const solid = this.level.ground.collider, down = new THREE.Vector3(0, -1, 0), roof = (x: number, z: number) => (solid.raycast(new THREE.Vector3(x, 120, z), down, 200) < 0 ? -99 : 120 - solid.hitT);
     /** Open sand: nothing overhead, not in anybody's way. */
     const bare = (x: number, z: number, m: number) => { if (brink(x, z) < 5 || Math.hypot((x - RING.x) / 40, (z - RING.z) / 22) < 1 || Math.hypot(x - PEN.x, z - PEN.z) < 18 || Math.hypot(x - POND.x, z - POND.z) < 9 || Math.hypot(x - WRECK.x, z - WRECK.z) < 44) return false; for (const [a, b] of [[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]]) if (Math.abs(roof(x + a, z + b) - height(x + a, z + b)) > 0.7) return false; return true; };
-    const green: THREE.BufferGeometry[] = [], cactus = (x: number, y: number, z: number, s: number, k: number) => {
-      const g = [new THREE.CylinderGeometry(0.42, 0.5, 4.4, 7).translate(0, 2.2, 0), new THREE.SphereGeometry(0.42, 7, 4, 0, 7, 0, 1.6).translate(0, 4.4, 0)];
-      for (const [d, h, l] of [[1, 1.7, 1.7], [-1, 2.4, 1.2]].slice(0, 1 + (k % 2))) g.push(new THREE.CylinderGeometry(0.27, 0.27, 1.2, 6).rotateZ(Math.PI / 2).translate(d * 0.7, h, 0), new THREE.CylinderGeometry(0.28, 0.27, l, 6).translate(d * 1.25, h + l / 2 - 0.12, 0), new THREE.SphereGeometry(0.28, 6, 3, 0, 7, 0, 1.6).translate(d * 1.25, h + l - 0.12, 0));
+    // Ribbed, with flowers on the crown of every arm.
+    const ribbed = (g: THREE.BufferGeometry, n: number) => { const p = g.getAttribute('position'); for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getX(i), p.getZ(i)), odd = Math.round((a / 6.28318) * n * 2) & 1; if (odd) { p.setX(i, p.getX(i) * 0.8); p.setZ(i, p.getZ(i) * 0.8); } } return g; };
+    const green: THREE.BufferGeometry[] = [], bloom: THREE.BufferGeometry[] = [], cactus = (x: number, y: number, z: number, s: number, k: number) => {
+      const g = [ribbed(new THREE.CylinderGeometry(0.46, 0.52, 4.4, 18, 1, true), 9).translate(0, 2.2, 0), ribbed(new THREE.SphereGeometry(0.46, 18, 3, 0, 6.28318, 0, 1.6), 9).translate(0, 4.4, 0)];
+      for (const [X, Y] of [[0, 4.86], [1.25, 3.55], [-1.25, 3.75]].slice(0, 2 + (k % 2))) for (let i = 0; i < 4; i++) if ((i * 3 + k) % 4) bloom.push(new THREE.ConeGeometry(0.13, 0.2, 5).rotateX(Math.PI).translate(X + Math.sin(i * 1.7) * 0.17, Y, Math.cos(i * 1.7) * 0.17).rotateY(k * 1.7).scale(s, s, s).translate(x, y, z));
+      for (const [d, h, l] of [[1, 1.7, 1.7], [-1, 2.4, 1.2]].slice(0, 1 + (k % 2))) g.push(new THREE.CylinderGeometry(0.27, 0.27, 1.2, 6).rotateZ(Math.PI / 2).translate(d * 0.7, h, 0), ribbed(new THREE.CylinderGeometry(0.3, 0.29, l, 14, 1, true), 7).translate(d * 1.25, h + l / 2 - 0.12, 0), ribbed(new THREE.SphereGeometry(0.3, 14, 3, 0, 6.28318, 0, 1.6), 7).translate(d * 1.25, h + l - 0.12, 0));
       for (const q of g) green.push(facet(q.rotateY(k * 1.7).scale(s, s, s).translate(x, y, z)));
     };
     CACTI.forEach(([x, y, z, s], i) => cactus(x, y, z, s, i));
     for (const [x, z, s, k] of [[-44.6, 27, 1.1, 0], [46.4, 53.4, 1.2, 1], [47.4, 30, 0.9, 2], [-42.6, -31, 1.1, 3], [43.6, -30, 1, 4], [-28, 46, 0.8, 5]]) cactus(x, 0, z, s, k);
     for (const [x, y, z, s, k] of [[63.4, 18, -51.6, 1, 1], [79, 18, -52, 0.8, 2], [57.4, 1, 88, 1, 1], [73, 1, 58.6, 0.8, 0], [-136, 10, -11, 0.7, 1]]) cactus(x, y, z, s, k);
-    const plants = new THREE.Mesh(join(green), cel(F.cactus)); plants.castShadow = true; this.root.add(plants);
+    const plants = new THREE.Mesh(join(green), cel(F.cactus)); plants.castShadow = true; this.root.add(plants, new THREE.Mesh(join(bloom), cel(0xf0687a)));
     // Things that never grew on Earth: lantern stalks, fan coral, a barrel with a beak.
     const odd: THREE.BufferGeometry[][] = [[], [], []], grow = (x: number, y: number, z: number, s: number, k: number) => { const on = (g: THREE.BufferGeometry, m: number) => odd[m].push(g.scale(s, s, s).translate(x, y, z)), q = dice(Math.round(x * 7 + z * 13) + 900);
       if (k === 0) for (let i = 0; i < 5; i++) { const a = i * 1.26 + q(), l = 1.6 + q() * 2.4, u = Math.sin(a) * (0.3 + l * 0.22), w = Math.cos(a) * (0.3 + l * 0.22); on(taper([[0, 0, 0], [u * 0.5, l * 0.6, w * 0.5], [u, l, w]], [0.16, 0.1, 0.06], 5), 0); on(new THREE.SphereGeometry(0.42, 7, 5).scale(1, 1.3, 1).translate(u, l + 0.3, w), 1); }
@@ -314,6 +318,10 @@ export class Frontier implements Stage {
     const stem: THREE.BufferGeometry[] = [], bulb: THREE.BufferGeometry[] = [];
     for (const [x, y, z] of [[-45.6, 0, 40], [38.8, 0, -33.8], [24, 0, 55], [-38, 0, -37.4], [-133, 10, -4.6], [79.4, 18, -38], [-47, -14, 5.4], [-48.6, -14, 15]]) for (let i = 0; i < 4; i++) { const h = 0.7 + ((i * 7) % 4) * 0.45, u = x + Math.sin(i * 2) * 0.6, w = z + Math.cos(i * 2) * 0.6; stem.push(new THREE.CylinderGeometry(0.05, 0.09, h, 5).translate(u, y + h / 2, w)); bulb.push(new THREE.OctahedronGeometry(0.3 - i * 0.03).scale(1, 1.5, 1).translate(u, y + h + 0.25, w)); }
     this.root.add(new THREE.Mesh(join(stem), cel(0x5a4a5c)), new THREE.Mesh(join(bulb), cel(0x58c8bc, { emissive: 0x2a9088, emissiveIntensity: 0.6 })));
+
+    // Buzzards, riding the warm air over three parts of the canyon.
+    const wing = new THREE.BufferGeometry(); wing.setAttribute('position', new THREE.Float32BufferAttribute([1, -1].flatMap((s) => [[0, 0, 0.5], [s * 1.4, 0.3, 0.35], [0, 0, -0.35], [s * 1.4, 0.3, 0.35], [s * 1.3, 0.3, -0.35], [0, 0, -0.35], [s * 1.4, 0.3, 0.35], [s * 2.6, 0.5, -0.1], [s * 1.3, 0.3, -0.35], [s * 2.6, 0.5, -0.1], [s * 2.5, 0.52, -0.45], [s * 1.3, 0.3, -0.35], [0, 0.02, 0.9], [s * 0.2, 0, 0.3], [0, 0, -0.5], [0, 0, -0.4], [s * 0.35, 0, -1], [0, 0, -0.95]]).flat(), 3)); wing.computeVertexNormals();
+    this.buzzards = new THREE.InstancedMesh(wing, new THREE.MeshBasicMaterial({ color: 0x4a2636, side: THREE.DoubleSide }), 11); this.buzzards.frustumCulled = false; this.root.add(this.buzzards);
 
     // Dust devils, far off.
     const air = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: clock }, vertexShader: 'varying vec2 u; uniform float t; void main(){ u = uv; vec3 p = position; p.x += sin(t * .7 + p.y * .07) * p.y * .1; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }', fragmentShader: `varying vec2 u; uniform float t; void main(){ float s = fract(u.x * 3. + u.y * 2.6 - t * .5), a = smoothstep(.0, .3, s) * smoothstep(1., .5, s); gl_FragColor = vec4(${glsl(0xf0c890)}, (.18 + a * .42) * smoothstep(1., .55, u.y) * smoothstep(0., .06, u.y)); \n#include <colorspace_fragment>\n}` });
@@ -442,6 +450,7 @@ export class Frontier implements Stage {
 
   update(t: number, cam: THREE.Vector3) {
     clock.value = t; this.sky.position.copy(cam);
+    { const D = this.dummy; for (let i = 0; i < 11; i++) { const [x, y, z, r] = [[-70, 34, 30, 20], [70, 40, -40, 26], [20, 46, 90, 24]][i % 3], a = t * (0.16 + (i % 4) * 0.015) + i * 2.1, q = r + (i % 5) * 3; D.position.set(x + Math.sin(a) * q, y + (i % 4) * 3 + Math.sin(t * 0.3 + i) * 1.5, z + Math.cos(a) * q); D.rotation.set(0, a + Math.PI / 2, -0.32, 'YXZ'); D.scale.set(0.9 + (i % 3) * 0.15, 1 + Math.max(0, Math.sin(t * 0.7 + i * 1.7) - 0.8) * 5 * Math.sin(t * 9 + i), 1); D.updateMatrix(); this.buzzards.setMatrixAt(i, D.matrix); } this.buzzards.instanceMatrix.needsUpdate = true; D.rotation.set(0, 0, 0, 'XYZ'); D.scale.setScalar(1); }
     const D = this.dummy;
     this.devils.forEach((o, i) => { o.position.x += Math.sin(t * 0.05 + i * 2) * 0.02; o.rotation.y = -t * 1.6; });
     this.weeds.forEach((o, i) => { const k = ((t * (3.4 + i * 0.5) + i * 31) % 130) - 65, z = [-29.4, -31.6, 47.4, -20][i], y = 0; o.position.set(k, y + 0.55 + Math.abs(Math.sin(t * 3 + i)) * 0.5, z); o.visible = Math.abs(k) < (i % 2 ? 39 : 28) && !(i === 1 && k > 12) && i < 3; o.rotation.set(0.3, 0, -t * 5 - i); });

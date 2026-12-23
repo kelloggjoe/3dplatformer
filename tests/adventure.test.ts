@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { IDS } from '../src/ui/story';
+import { golden, IDS } from '../src/ui/story';
 import { hub1, patch1 } from './routes1';
 import { fightBull } from './boss1';
 import { fightTrain } from './boss2';
@@ -9,7 +9,7 @@ import { hub2, patch2, vent } from './routes2';
 import { hub3, patch3 } from './routes3';
 import type { Bull } from '../src/sim/hubs/bull';
 import { STACK } from '../src/sim/hubs/canyon';
-import { rules } from '../src/sim/adventure';
+import { fresh, rules } from '../src/sim/adventure';
 import { at, Rider } from './rider';
 import { climbWater } from './water';
 
@@ -330,4 +330,14 @@ describe('each lesson needs its own move', () => {
     const b = new Rider(0), p = b.p, q = b.hub.props.find((m) => m.kind === 'hare')!, h = b.hub.hats.find((m) => m.id === 'hare')!;
     p.spawn(new Vector3(-58, -17.5, 44), 0); for (let n = 0; n < 120 * 30; n++) b.tick(b.toward(q.pos.x, q.pos.z)); expect(h.shown).toBe(false);
   });
+});
+
+describe('the golden prizes', () => {
+  const all = () => ({ ...fresh(), hats: IDS.flat(), patches: [true, true, true], met: [2, 1, 3] });
+  it('gives nothing to begin with', () => expect(golden(fresh())).toEqual({ hat: false, poncho: false }));
+  it('gives both for finding everything', () => expect(golden(all())).toEqual({ hat: true, poncho: true }));
+  it('gives the poncho for its three patches alone', () => expect(golden({ ...fresh(), met: [1, 2, 3] })).toEqual({ hat: false, poncho: true }));
+  it.each([0, 1, 2])('holds both back while a poncho patch is missing in hub %i', (i) => { const p = all(); p.met[i] = 0; expect(golden(p)).toEqual({ hat: false, poncho: false }); });
+  it.each([0, 1, 2])('holds the hat back while a hat patch is missing in hub %i', (i) => { const p = all(); p.patches[i] = false; expect(golden(p).hat).toBe(false); });
+  it('holds the hat back for any one missing hat', () => { for (const id of IDS.flat()) expect(golden({ ...all(), hats: IDS.flat().filter((h) => h !== id) }).hat).toBe(false); });
 });
