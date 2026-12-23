@@ -12,22 +12,25 @@ button:hover { background: #fff; }
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 #hud button { pointer-events: auto; }
 #corner { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: calc(14px + env(safe-area-inset-right)); display: flex; gap: 8px; }
-#trial { position: absolute; top: calc(12px + env(safe-area-inset-top)); left: calc(16px + env(safe-area-inset-left)); display: flex; align-items: baseline; gap: 12px;
+#trial { background: #fff6e6e0; padding: 7px 14px 8px; border-radius: 10px; position: absolute; top: calc(12px + env(safe-area-inset-top)); left: calc(16px + env(safe-area-inset-left)); display: flex; align-items: baseline; gap: 12px;
   font-family: var(--t); font-variant-numeric: tabular-nums; color: var(--ink); }
 #clock { font-size: 56px; line-height: 1; }
 #split { font-size: 26px; font-weight: 700; padding: 2px 8px; border-radius: 6px; }
 #split.up { background: var(--ink); color: var(--cream); } #split.down { background: var(--coral); color: #fff; }
+#ring { font: 600 20px/1 var(--t); }
 #call { position: absolute; left: 50%; bottom: 9%; transform: translateX(-50%); text-align: center; font: 700 34px/1 var(--t); color: var(--cream);
   text-shadow: 0 0 1px var(--ink), 0 2px 0 var(--ink), 0 0 10px #17323d99; opacity: 0; transition: opacity .35s; white-space: nowrap; }
 #call.on { opacity: 1; transition: none; }
 #call small { display: block; font: 600 17px/1.4 var(--b); font-variant-numeric: tabular-nums; }
+#hint { position: absolute; left: 50%; bottom: 20%; transform: translateX(-50%); font: 700 24px/1 var(--t); padding: 9px 14px; border-radius: 8px; background: #17323de0; color: var(--cream); }
+#hint kbd { font-size: 22px; margin-right: 4px; }
 #telemetry { position: absolute; left: 16px; bottom: 16px; width: 272px; padding: 12px; border-radius: 10px; background: #17323dee; color: var(--cream); }
 #graph { width: 100%; height: 56px; display: block; }
 #telemetry dl { margin: 8px 0 0; display: grid; grid-template-columns: 70px 1fr; gap: 1px 8px; font-size: 14px; font-variant-numeric: tabular-nums; }
 #telemetry dt { opacity: .7; } #telemetry dd { margin: 0; }
 #touch button { position: absolute; width: 84px; height: 84px; border-radius: 50%; padding: 0; background: #fff6e6c8; touch-action: none; }
 #tJump { right: 24px; bottom: 34px; width: 100px !important; height: 100px !important; background: #f0503cd8 !important; color: #fff; }
-#tDive { right: 132px; bottom: 26px; } #tCrouch { right: 40px; bottom: 146px; }
+#tDive { right: 132px; bottom: 26px; } #tCrouch { right: 32px; bottom: 146px; } #tLasso { right: 124px; bottom: 122px; }
 
 #menu { position: fixed; inset: 0; overflow: auto; display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 620px); gap: 28px 56px; align-content: center; justify-content: center;
   padding: calc(28px + env(safe-area-inset-top)) 28px calc(28px + env(safe-area-inset-bottom)); background: linear-gradient(90deg, #17323df5, #17323dd9); color: var(--cream); }
@@ -37,6 +40,13 @@ button:hover { background: #fff; }
 .go button { min-height: 54px; font-size: 22px; padding: 0 22px; background: #ffffff24; color: var(--cream); }
 .go button:hover { background: #ffffff3d; }
 #play { background: var(--coral); color: #fff; padding: 0 38px; } #play:hover { background: #ff6551; }
+#menu h2 { font: 700 26px/1 var(--t); margin: 0 0 10px; }
+#courses { display: grid; gap: 8px; }
+#courses button { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; align-items: center; text-align: left; padding: 11px 14px; background: #ffffff1c; color: var(--cream); }
+#courses button:hover { background: #ffffff36; }
+#courses b { font-size: 23px; } #courses small { grid-column: 1 / -1; font: 500 14px/1.35 var(--b); opacity: .85; }
+.medal { font-size: 17px; font-variant-numeric: tabular-nums; }
+.gold, .silver, .bronze { color: var(--ink); padding: 4px 8px; border-radius: 6px; background: var(--sun); } .silver { background: #d5dfe3; } .bronze { background: #e2a06c; }
 #menu table { border-collapse: collapse; width: 100%; font-size: 15px; }
 #menu th { text-align: left; font-weight: 600; } #menu td, #menu th { padding: 5px 12px 5px 0; }
 #menu thead th { opacity: .7; font-weight: 500; }

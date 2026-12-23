@@ -164,9 +164,11 @@ const A = new Vector3(), B = new Vector3(), C = new Vector3(), e1 = new Vector3(
 export class CollisionWorld {
   bodies: Body[] = [];
 
-  raycast(o: Vector3, d: Vector3, maxT: number): RayHit | null {
+  /** Nearest hit, optionally against a single body. */
+  raycast(o: Vector3, d: Vector3, maxT: number, only?: Body): RayHit | null {
     let best: RayHit | null = null;
     for (const body of this.bodies) {
+      if (only && body !== only) continue;
       if (body.motion) {
         lo.subVectors(o, body.pos);
         const along = Math.max(0, Math.min(maxT, -lo.dot(d)));

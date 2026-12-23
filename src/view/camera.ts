@@ -27,6 +27,7 @@ export class OrbitCamera {
   private idle = 10;
   private recentre = false;
   private fallTilt = 0;
+  private lift = 0;
   private trauma = 0;
   private time = 0;
 
@@ -56,21 +57,23 @@ export class OrbitCamera {
       this.yaw = wrap(this.yaw + d * (1 - Math.exp(-14 * dt)));
       this.pitch = damp(this.pitch, 0.32, 10, dt);
       if (Math.abs(d) < 0.02) this.recentre = false;
-    } else if (speed > 1 && p.state !== 'wall' && p.state !== 'ledge' && p.move !== 'Wall jump') {
+    } else if (speed > 1 && p.state !== 'wall' && p.state !== 'ledge' && p.state !== 'swing' && p.move !== 'Wall jump') {
       const d = wrap(Math.atan2(vx, vz) - this.yaw);
       // sin() is zero running toward the camera, so it never whips round on a retreat.
-      const pull = Math.sin(d) * Math.min(1.4, speed / p.T.runSpeed) * this.follow * 2.1;
+      const pull = Math.sin(d) * Math.min(1.4, speed / p.T.runSpeed) * this.follow * (p.state === 'grind' ? 3.6 : 2.1);
       this.yaw = wrap(this.yaw + pull * smooth(0.5, 1.8, this.idle) * dt);
     }
 
     // ── Focus: tight sideways, lazy vertically ──
     this.focus.x = damp(this.focus.x, pos.x, 22, dt);
     this.focus.z = damp(this.focus.z, pos.z, 22, dt);
-    const settled = p.grounded || p.state === 'wall' || p.state === 'ledge' || p.state === 'mantle' || p.state === 'steep';
+    const settled = p.grounded || p.state === 'wall' || p.state === 'ledge' || p.state === 'mantle' || p.state === 'steep' || p.state === 'glide' || p.state === 'grind';
     const rise = pos.y - this.focus.y;
     // How far a jump may rise before the view follows; less when the camera is close.
     const slack = Math.min(2.7, this.arm * 0.33);
-    if (settled) this.focus.y = damp(this.focus.y, pos.y, 9, dt);
+    // Hold the height of the arc's bottom while swinging, so the view stays level as you go up and down.
+    if (p.hook) this.focus.y = damp(this.focus.y, p.hook.pos.y - p.rope - 0.6, 5, dt);
+    else if (settled) this.focus.y = damp(this.focus.y, pos.y, 9, dt);
     else if (rise > slack) this.focus.y = damp(this.focus.y, pos.y - slack, 10, dt);
     else if (rise < 0) this.focus.y = damp(this.focus.y, pos.y, 14, dt);
     this.focus.y = clamp(this.focus.y, pos.y - slack - 2.3, pos.y + 2.2);
@@ -81,13 +84,15 @@ export class OrbitCamera {
     const falling = !p.grounded && p.vel.y < -11 ? clamp((-p.vel.y - 11) / 14, 0, 1) : 0;
     this.fallTilt = damp(this.fallTilt, falling * 0.3, falling ? 4 : 3, dt);
 
-    const pivot = new Vector3(this.focus.x + this.look.x, this.focus.y + 1.35, this.focus.z + this.look.z);
+    // Aim higher when there's a hook to look at.
+    this.lift = damp(this.lift, p.hook ? 1.7 : p.target && !p.grounded ? 1.3 : 0, 4, dt);
+    const pivot = new Vector3(this.focus.x + this.look.x, this.focus.y + 1.35 + this.lift, this.focus.z + this.look.z);
     const pitch = clamp(this.pitch + this.fallTilt, -0.45, 1.35);
     const back = new Vector3(-Math.sin(this.yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(this.yaw) * Math.cos(pitch));
 
     // ── Collision ──
     const fast = smooth(p.T.runSpeed * 1.1, p.T.slideMax, speed);
-    const want = this.distance * (1 + fast * 0.14) * (pitch < 0 ? 1 + pitch * 0.8 : 1);
+    const want = this.distance * (1 + fast * 0.14 + (p.hook ? 0.32 : 0)) * (pitch < 0 ? 1 + pitch * 0.8 : 1);
     // Start from the head, which is always in open space, and sweep out to the pivot first.
     const head = new Vector3(pos.x, pos.y + 1.2, pos.z);
     const toPivot = pivot.clone().sub(head), pl = toPivot.length();

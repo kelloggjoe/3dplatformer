@@ -1,5 +1,7 @@
-import { BoxGeometry, Vector3 } from 'three';
+import { BoxGeometry, CylinderGeometry, Vector3, type BufferGeometry } from 'three';
+import type { Body } from '../src/sim/collision';
 import { describe, expect, it } from 'vitest';
+import { Rail } from '../src/sim/rail';
 import { DEFAULTS as T } from '../src/sim/tuning';
 import { boxGeo, DT, FLOOR, Rig } from './helpers';
 
@@ -193,6 +195,126 @@ describe('steep slopes', () => {
   });
 });
 
+describe('poncho glide', () => {
+  const drop = () => { const r = new Rig([FLOOR], {}, new Vector3(0, 30, 0)); r.step({}, 60); return r; };
+  it('opens on a held second press and sinks at the tuned rate', () => {
+    const r = drop();
+    r.step({ ...FWD, ...JUMP }).step({ ...FWD, jumpHeld: true }, 90);
+    expect(r.p.state).toBe('glide');
+    expect(r.p.vel.y).toBeCloseTo(-T.glideFall, 2);
+    expect(r.p.speed).toBeCloseTo(T.glideSpeed, 1);
+    r.step(FWD, 30);
+    expect(r.p.state).toBe('air');
+    expect(r.p.vel.y).toBeLessThan(-8);
+  });
+  it('never opens from simply holding a jump', () => {
+    const r = settled();
+    r.step(JUMP); r.until(() => r.p.grounded, { jumpHeld: true });
+    expect(r.log).not.toContain('glide:Glide');
+  });
+  it('a press just above the ground still buffers a jump', () => {
+    const r = settled();
+    r.step(JUMP); r.until(() => r.p.vel.y < 0 && r.p.pos.y < 1.1, { jumpHeld: true });
+    r.step(JUMP); r.until(() => r.p.move === 'Double jump', { jumpHeld: true }, 20);
+  });
+  it('vents lift an open poncho and nothing else', () => {
+    const vent = { pos: new Vector3(0, 0, 0), radius: 3, height: 20, speed: 9 };
+    const a = new Rig([FLOOR], {}, new Vector3(0, 8, 0)); a.p.vents = [vent];
+    a.step({}, 20).step(JUMP).step({ jumpHeld: true }, 400);
+    expect(a.p.pos.y).toBeGreaterThan(16); expect(a.p.pos.y).toBeLessThan(20);
+    const b = new Rig([FLOOR], {}, new Vector3(0, 8, 0)); b.p.vents = [vent];
+    b.step({}, 200);
+    expect(b.p.pos.y).toBeCloseTo(0, 2);
+  });
+  it('cannot gain height by flapping', () => {
+    const r = drop(); let y = r.p.pos.y;
+    for (let i = 0; i < 40; i++) { r.step(JUMP).step({ jumpHeld: true }, 14).step({}, 3); expect(r.p.pos.y).toBeLessThan(y); y = r.p.pos.y; if (r.p.grounded) break; }
+  });
+});
+
+describe('rails', () => {
+  const line = (x: number, y0 = 3, y1 = 3) => new Rail([new Vector3(x, y0, 0), new Vector3(x, (y0 + y1) / 2, 30), new Vector3(x, y1, 60)]);
+  const on = (...rails: Rail[]) => {
+    const r = new Rig([FLOOR], {}, new Vector3(0.6, 4.5, 4)); r.p.rails = rails; r.p.vel.set(0, 0, 9);
+    r.until(() => r.p.state === 'grind', FWD);
+    return r;
+  };
+  it('catches an off-centre landing and settles on the rail', () => {
+    const r = on(line(0)); r.step({}, 60);
+    expect(r.p.pos.x).toBeCloseTo(0, 2); expect(r.p.pos.y).toBeCloseTo(3, 2);
+    expect(r.p.speed).toBeGreaterThan(T.runSpeed);
+  });
+  it('speeds up downhill and slows uphill without stalling', () => {
+    const down = on(line(0, 3, -20)), up = on(line(0, 3, 26));
+    down.step({}, 120); up.step({}, 120);
+    expect(down.p.vel.length()).toBeGreaterThan(T.railSpeed + 2);
+    expect(up.p.vel.length()).toBeLessThan(T.railSpeed); expect(up.p.vel.length()).toBeGreaterThan(5);
+  });
+  it('hops sideways to a parallel rail 3.5 m away', () => {
+    const b = line(3.5), r = on(line(0), b); r.step({}, 30);
+    r.step({ x: 1, ...JUMP }); r.until(() => r.p.state === 'grind', { x: 1, jumpHeld: true }, 150);
+    expect(r.p.rail).toBe(b);
+  });
+  it.each([2.5, 5, 6])('hops land whatever the spacing: %s m', (gap) => {
+    const b = line(-gap), r = on(line(0), b); r.step({}, 30);
+    r.step({ x: -1, ...JUMP }); r.until(() => r.p.state === 'grind', { x: -1, jumpHeld: true }, 150);
+    expect(r.p.rail).toBe(b);
+  });
+  it('hopping with no rail on that side leaves the rail', () => {
+    const r = on(line(0)); r.step({}, 30).step({ x: 1, ...JUMP }).step({ x: 1, jumpHeld: true }, 60);
+    expect(r.p.pos.x).toBeGreaterThan(2.5);
+  });
+  it('a straight jump lands back on the same rail', () => {
+    const a = line(0), r = on(a); r.step(FWD, 20).step({ ...FWD, ...JUMP });
+    expect(r.p.move).toBe('Rail jump');
+    r.until(() => r.p.state === 'grind', { ...FWD, jumpHeld: true }, 150);
+  });
+  it('launches off the end with speed, with coyote time to jump', () => {
+    const r = on(line(0)); r.until(() => r.p.state !== 'grind');
+    expect(r.p.speed).toBeGreaterThan(10);
+    r.step({ ...FWD, ...JUMP });
+    expect(r.p.move).toBe('Jump');
+  });
+});
+
+describe('lasso', () => {
+  const hang = (tuning = {}) => {
+    const r = new Rig([boxGeo(-5, -2, -20, 5, 0, 0), boxGeo(-5, -40, -20, 5, -38, 60)], tuning);
+    r.p.hooks = [{ pos: new Vector3(0, 7, 8), prev: new Vector3(0, 7, 8) }];
+    r.p.spawn(new Vector3(0, 0, -6), 0); r.step({}, 10);
+    r.until(() => r.p.pos.z > -0.4, FWD);
+    r.step({ ...FWD, ...JUMP }).step({ ...FWD, jumpHeld: true }, 25).step({ ...FWD, lasso: true });
+    expect(r.p.state).toBe('swing');
+    return r;
+  };
+  it('keeps the rope taut and never swings past its widest angle', () => {
+    const r = hang();
+    r.step(FWD, 60);
+    for (let i = 0; i < 1200; i++) {
+      // Pump in time with the swing, the way a player building height would.
+      r.step({ z: Math.sign(r.p.vel.z) });
+      const d = Math.hypot(r.p.pos.x, r.p.pos.y + 1.5 - 7, r.p.pos.z - 8);
+      expect(Math.abs(d - r.p.rope)).toBeLessThan(0.02);
+      expect(Math.acos((7 - r.p.pos.y - 1.5) / d) * 57.3).toBeLessThan(T.swingAngle + 4);
+    }
+  });
+  it('launches forward and up with momentum', () => {
+    const r = hang();
+    r.until(() => r.p.pos.z > 11, FWD);
+    r.step({ ...FWD, ...JUMP });
+    expect(r.p.move).toBe('Swing jump');
+    expect(r.p.vel.y).toBeGreaterThan(10);
+    expect(r.p.speed).toBeGreaterThan(T.runSpeed - 0.5);
+  });
+  it('can also be thrown from the ground, and ignores hooks out of range', () => {
+    const r = settled(); r.p.hooks = [{ pos: new Vector3(0, 6, 4), prev: new Vector3(0, 6, 4) }];
+    r.step({ lasso: true }); r.until(() => r.p.state === 'swing', {}, 40);
+    const far = settled(); far.p.hooks = [{ pos: new Vector3(0, 6, 30), prev: new Vector3(0, 6, 30) }];
+    far.step({ lasso: true }, 40);
+    expect(far.p.state).toBe('run');
+  });
+});
+
 describe('moving platforms', () => {
   it('carries a standing player exactly', () => {
     const r = new Rig([boxGeo(50, 0, 50, 51, 1, 51)]);
@@ -211,6 +333,57 @@ describe('moving platforms', () => {
     const dx = r.p.pos.x - r.world.bodies[1].pos.x;
     r.step(JUMP); r.until(() => r.p.grounded, { jumpHeld: true });
     expect(r.p.pos.x - r.world.bodies[1].pos.x).toBeCloseTo(dx, 1);
+  });
+});
+
+describe('jumping off moving platforms', () => {
+  const PIT = boxGeo(-300, -12, -300, 300, -10, 300);
+  const on = (m: (t: number, b: Body) => void, g: BufferGeometry = new BoxGeometry(6, 1, 6), at = new Vector3(0, 0.02, 0)) => {
+    const r = new Rig([PIT], {}, at); r.mover(g, m); return r;
+  };
+  const ease = (t: number) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+  const spin = (t: number, b: Body) => { b.pos.set(0, -0.5, 0); b.quat.setFromAxisAngle(new Vector3(0, 1, 0), t * 1.1); };
+
+  it.each([
+    ['a shuttle that slows and reverses', (t: number, b: Body) => { b.pos.set(10.8 * ease(0.5 - 0.56 * Math.cos(t * 1.25)), -0.5, 0); }, new BoxGeometry(4.6, 1, 4.6), new Vector3(0, 0.02, 0)],
+    ['a turntable', spin, new CylinderGeometry(4.2, 4.2, 1, 40).toNonIndexed(), new Vector3(3, 0.02, 0)],
+  ])('a standing jump always comes down where it began on %s', (_, m, g, at) => {
+    for (let w = 60; w < 660; w += 20) {
+      const r = on(m, g.clone(), at.clone()), b = r.world.bodies[1];
+      const rel = () => r.p.pos.clone().sub(b.pos).applyQuaternion(b.quat.clone().invert());
+      r.step({}, w); const a = rel();
+      r.step(JUMP); r.until(() => r.p.grounded, { jumpHeld: true });
+      expect(rel().distanceTo(a)).toBeLessThan(0.15);
+    }
+  });
+  it.each([[7], [-7]])('jumping off across the travel of a platform at %s m/s goes where you point', (v) => {
+    const r = on((t, b) => { b.pos.set(v * t, -0.5, 0); });
+    r.step({}, 30).step({ z: 1 }, 34).step({ z: 1, ...JUMP }).step({ z: 1, jumpHeld: true }, 60);
+    expect(Math.abs(r.p.pos.x - r.p.prev.x) * 120).toBeLessThan(0.5);
+    expect((r.p.pos.z - r.p.prev.z) * 120).toBeCloseTo(T.runSpeed, 0);
+  });
+  it('a platform carrying you backward does not hold you back once clear', () => {
+    const r = on((t, b) => { b.pos.set(-7 * t, -0.5, 0); });
+    r.step({}, 30).step({ x: 1 }, 34).step({ x: 1, ...JUMP }).step({ x: 1, jumpHeld: true }, 60);
+    expect((r.p.pos.x - r.p.prev.x) * 120).toBeCloseTo(T.runSpeed, 0);
+  });
+  it('a platform carrying you forward still flings you further', () => {
+    const r = on((t, b) => { b.pos.set(7 * t, -0.5, 0); });
+    r.step({}, 30).step({ x: 1 }, 34).step({ x: 1, ...JUMP }).step({ x: 1, jumpHeld: true }, 40);
+    expect((r.p.pos.x - r.p.prev.x) * 120).toBeGreaterThan(T.runSpeed + 5);
+  });
+  it('lifts help a jump without doubling it, and never weaken one', () => {
+    const rise = (v: number) => { const r = on((t, b) => { b.pos.set(0, -0.5 + v * t, 0); }); r.step({}, 30); const y = r.p.pos.y; r.step(JUMP); r.until(() => r.p.vel.y <= 0, { jumpHeld: true }); return r.p.pos.y - y; };
+    const still = rise(0);
+    expect(rise(5)).toBeGreaterThan(still + 0.4); expect(rise(5)).toBeLessThan(still * 1.45);
+    expect(rise(-5)).toBeGreaterThan(still - 0.1);
+  });
+  it('landing on an oncoming platform keeps you at run speed', () => {
+    const r = new Rig([PIT, boxGeo(-30, -1, -5, 0, 0, 5)], {}, new Vector3(-9, 0.02, 0));
+    r.mover(new BoxGeometry(60, 1, 10), (t, b) => { b.pos.set(45 - 7 * t, -0.5, 0); });
+    r.step({ x: 1 }, 100).step({ x: 1, ...JUMP }); r.until(() => r.p.grounded, { x: 1, jumpHeld: true });
+    expect(r.p.ground).toBe(r.world.bodies[1]);
+    expect(r.p.speed).toBeLessThan(T.runSpeed + 0.1);
   });
 });
 

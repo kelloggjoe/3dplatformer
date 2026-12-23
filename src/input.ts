@@ -1,14 +1,15 @@
 import type { Intent } from './sim/player';
 
 export type Device = 'keyboard' | 'gamepad' | 'touch';
-type Button = 'jump' | 'crouch' | 'dive';
+type Button = 'jump' | 'crouch' | 'dive' | 'lasso';
 
 const KEYS: Record<string, Button> = {
   Space: 'jump', KeyJ: 'jump',
   ShiftLeft: 'crouch', ShiftRight: 'crouch', KeyC: 'crouch', KeyK: 'crouch',
   KeyE: 'dive', KeyL: 'dive',
+  KeyF: 'lasso', KeyI: 'lasso',
 };
-const PAD: Record<number, Button> = { 0: 'jump', 1: 'dive', 2: 'dive', 3: 'jump', 4: 'crouch', 5: 'crouch', 6: 'crouch', 7: 'crouch' };
+const PAD: Record<number, Button> = { 0: 'jump', 1: 'dive', 2: 'dive', 3: 'lasso', 4: 'crouch', 5: 'crouch', 6: 'crouch', 7: 'crouch' };
 
 /** Merges keyboard, mouse, gamepad and touch into one intent plus a camera look delta. */
 export class Input {
@@ -19,14 +20,14 @@ export class Input {
   invertY = false;
   /** Raw stick in camera space: x right, y forward. */
   stick = { x: 0, y: 0 };
-  held: Record<Button, boolean> = { jump: false, crouch: false, dive: false };
+  held: Record<Button, boolean> = { jump: false, crouch: false, dive: false, lasso: false };
   /** One-shot commands for the app: 'pause', 'tune', 'restart', 'trial', 'recenter'. */
   onCommand: (c: string) => void = () => {};
 
   private keys = new Set<string>();
   private mouse = new Set<Button>();
   private touchHeld = new Set<Button>();
-  private pressed: Record<Button, boolean> = { jump: false, crouch: false, dive: false };
+  private pressed: Record<Button, boolean> = { jump: false, crouch: false, dive: false, lasso: false };
   private padWas: boolean[] = [];
   private padHeld = new Set<Button>();
   private lookX = 0;
@@ -66,12 +67,17 @@ export class Input {
         surface.setPointerCapture(e.pointerId);
         return;
       }
-      if (this.locked) {
-        const b: Button = e.button === 2 ? 'crouch' : 'dive';
-        this.mouse.add(b);
-        this.pressed[b] = true;
-      } else { this.drag = e.pointerId; this.dragAt = { x: e.clientX, y: e.clientY }; surface.setPointerCapture(e.pointerId); }
+      if (!this.locked) { this.drag = e.pointerId; this.dragAt = { x: e.clientX, y: e.clientY }; surface.setPointerCapture(e.pointerId); }
     });
+    // Mouse events, because pointer events don't report a second button pressed while one is held.
+    const mouseButton = (e: MouseEvent): Button => (e.button === 2 ? 'crouch' : e.button === 1 ? 'lasso' : 'dive');
+    surface.addEventListener('mousedown', (e) => {
+      if (!this.enabled || !this.locked) return;
+      e.preventDefault();
+      this.mouse.add(mouseButton(e));
+      this.pressed[mouseButton(e)] = true;
+    });
+    addEventListener('mouseup', (e) => this.mouse.delete(mouseButton(e)));
     // Coalesced lock movement arrives on the document, not the surface.
     addEventListener('pointermove', (e) => {
       if (!this.enabled) return;
@@ -97,7 +103,6 @@ export class Input {
     const up = (e: PointerEvent) => {
       if (this.moveTouch?.id === e.pointerId) { this.moveTouch = null; this.touchStick = { x: 0, y: 0 }; }
       if (this.drag === e.pointerId) this.drag = null;
-      if (e.pointerType !== 'touch') this.mouse.delete(e.button === 2 ? 'crouch' : 'dive');
     };
     addEventListener('pointerup', up);
     addEventListener('pointercancel', up);
@@ -110,7 +115,7 @@ export class Input {
 
   clear() {
     this.keys.clear(); this.mouse.clear(); this.touchHeld.clear(); this.padHeld.clear();
-    this.pressed = { jump: false, crouch: false, dive: false };
+    this.pressed = { jump: false, crouch: false, dive: false, lasso: false };
     this.lookX = this.lookY = 0;
     this.moveTouch = null; this.drag = null;
     this.touchStick = { x: 0, y: 0 };
@@ -163,7 +168,7 @@ export class Input {
     }
     const l = Math.hypot(x, y);
     this.stick = l > 1 ? { x: x / l, y: y / l } : { x, y };
-    for (const b of ['jump', 'crouch', 'dive'] as Button[]) {
+    for (const b of ['jump', 'crouch', 'dive', 'lasso'] as Button[]) {
       this.held[b] = this.mouse.has(b) || this.touchHeld.has(b) || this.padHeld.has(b) || [...k].some((c) => KEYS[c] === b);
     }
     const sens = this.sensitivity;
@@ -178,9 +183,9 @@ export class Input {
       x: sin * y - cos * x, z: cos * y + sin * x,
       jump: p.jump, jumpHeld: this.held.jump || p.jump,
       crouch: p.crouch, crouchHeld: this.held.crouch || p.crouch,
-      dive: p.dive,
+      dive: p.dive, lasso: p.lasso,
     };
-    this.pressed = { jump: false, crouch: false, dive: false };
+    this.pressed = { jump: false, crouch: false, dive: false, lasso: false };
     return out;
   }
 

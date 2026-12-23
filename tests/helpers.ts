@@ -32,14 +32,14 @@ export class Rig {
       this.t += DT;
       for (const b of this.world.bodies) b.advance(this.t);
       // Press flags only last one tick.
-      this.p.step(DT, { ...IDLE, ...i, ...(k ? { jump: false, crouch: false, dive: false } : {}) });
+      this.p.step(DT, { ...IDLE, ...i, ...(k ? { jump: false, crouch: false, dive: false, lasso: false } : {}) });
       for (const e of this.p.events.splice(0)) this.log.push(e.move ? `${e.type}:${e.move}` : e.type);
     }
     return this;
   }
   until(cond: () => boolean, i: Partial<Intent> = {}, max = 600) {
     let n = 0;
-    while (!cond()) { this.step(n === 0 ? i : { ...i, jump: false, crouch: false, dive: false }); if (++n > max) throw new Error(`timed out in ${this.p.state} at ${this.p.pos.toArray()}`); }
+    while (!cond()) { this.step(n === 0 ? i : { ...i, jump: false, crouch: false, dive: false, lasso: false }); if (++n > max) throw new Error(`timed out in ${this.p.state} at ${this.p.pos.toArray()}`); }
     return n * DT;
   }
 }

@@ -11,12 +11,14 @@ const C = {
  * Greybox material that reads its own geometry: walkable faces are pale, walls are teal, and slopes
  * too steep to stand on are hatched amber. Grid lines are 1 m, heavier every 4 m.
  */
+const haze = { value: 0 };
 function gridMaterial(top: number, wall: number) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0 });
   m.onBeforeCompile = (s) => {
     s.uniforms.uTop = { value: new THREE.Color(top) };
     s.uniforms.uWall = { value: new THREE.Color(wall) };
     s.uniforms.uSteep = { value: new THREE.Color(C.steep) };
+    s.uniforms.uFloor = haze;
     s.uniforms.uHaze = { value: new THREE.Color(C.haze) };
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vP; varying vec3 vN; varying float vY;')
@@ -24,7 +26,7 @@ function gridMaterial(top: number, wall: number) {
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vP; varying vec3 vN; varying float vY;
-        uniform vec3 uTop, uWall, uSteep, uHaze;
+        uniform vec3 uTop, uWall, uSteep, uHaze; uniform float uFloor;
         float line(vec2 p, float w) {
           vec2 f = fwidth(p) + 1e-5, d = abs(fract(p - .5) - .5) / f;
           vec2 l = (1. - smoothstep(w, w + 1., d)) * (1. - smoothstep(.25, .8, f));
@@ -49,7 +51,7 @@ function gridMaterial(top: number, wall: number) {
         }
         base = mix(base, base * .35, g);
         // Undersides dissolve into the haze so islands read as floating.
-        base = mix(base, uHaze, gn.y > .64 ? 0. : .85 * smoothstep(-6.5, -12., vY));
+        base = mix(base, uHaze, gn.y > .64 ? 0. : .85 * smoothstep(-6.5, -12., vY - uFloor));
         diffuseColor.rgb = base;`);
   };
   return m;
@@ -84,6 +86,29 @@ export class SceneView {
   private movers: THREE.Mesh[] = [];
   private springs: THREE.Group[] = [];
   private gates: THREE.Mesh[] = [];
+  private hooks: THREE.Group[] = [];
+  private reticle: THREE.Mesh;
+  private rope: THREE.Mesh;
+  private loop: THREE.Mesh;
+  private throwT = 0;
+  private airMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    uniforms: { t: { value: 0 } },
+    vertexShader: 'varying vec2 u; varying float h; void main(){ u = uv; h = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `varying vec2 u; varying float h; uniform float t;
+      void main(){
+        // Streaks racing upward, each column at its own pace, fading out at the top.
+        float c = floor(u.x * 26.), r = fract(sin(c * 91.7) * 437.5), f = fract(u.x * 26.) - .5;
+        float s = fract(h * .16 - t * (.7 + r * .5) + r * 7.);
+        float a = smoothstep(.5, .1, abs(f) * 2.) * smoothstep(.55, .95, s) * step(.35, r);
+        gl_FragColor = vec4(1., 1., .97, (a * .75 + .07) * smoothstep(1., .72, u.y));
+      }`,
+  });
+  private cores: THREE.InstancedMesh;
+  private glows: THREE.InstancedMesh;
+  private ends: THREE.InstancedMesh;
+  private dummy = new THREE.Object3D();
+  private lastHook = new THREE.Vector3();
   private beam: THREE.Mesh;
   private blob: THREE.Mesh;
   private ring: THREE.Mesh;
@@ -139,7 +164,62 @@ export class SceneView {
       this.springs.push(g);
     }
 
-    level.gates.forEach((g) => {
+    const gold = new THREE.MeshStandardMaterial({ color: C.spring, roughness: 0.35, emissive: C.spring, emissiveIntensity: 0.25 });
+    for (const h of level.hooks) {
+      // Origin is the grab point: the bottom of a ring hanging from a floating cap.
+      const g = new THREE.Group();
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.09, 12, 32), gold);
+      ring.position.y = 0.36;
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.16, 0.24, 24), base);
+      cap.position.y = 0.86;
+      ring.castShadow = cap.castShadow = true;
+      g.add(ring, cap);
+      g.position.copy(h.pos);
+      s.add(g);
+      this.hooks.push(g);
+    }
+    const steel = new THREE.MeshStandardMaterial({ color: 0xe8f1f2, roughness: 0.25, metalness: 0.1, emissive: 0x7fd4c0, emissiveIntensity: 0.25 });
+    for (const r of level.rails) {
+      // The rider's feet are on the curve, so the tube sits just beneath it.
+      const m = new THREE.Mesh(new THREE.TubeGeometry(r.curve, Math.ceil(r.length * 1.5), 0.1, 10).translate(0, -0.1, 0), steel);
+      m.castShadow = true;
+      s.add(m);
+      for (const [p, q] of [[r.pts[0], r.pts[1]], [r.pts[r.pts.length - 1], r.pts[r.pts.length - 2]]]) {
+        const end = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.07, 10, 24), gold);
+        end.position.copy(p).y -= 0.1;
+        end.lookAt(q.x, q.y - 0.1, q.z);
+        s.add(end);
+      }
+    }
+    for (const v of level.vents) {
+      const grate = new THREE.Mesh(new THREE.CylinderGeometry(v.radius, v.radius + 0.15, 0.06, 40), base);
+      grate.position.copy(v.pos).y += 0.03;
+      grate.receiveShadow = true;
+      const air = new THREE.Mesh(new THREE.CylinderGeometry(v.radius, v.radius * 0.9, v.height, 40, 1, true), this.airMat);
+      air.position.copy(v.pos).y += v.height / 2;
+      s.add(grate, air);
+    }
+    this.reticle = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.74, 40), new THREE.MeshBasicMaterial({ color: C.gate, transparent: true, depthTest: false }));
+    this.reticle.renderOrder = 5;
+    const hemp = new THREE.MeshStandardMaterial({ color: 0xc98a3c, roughness: 0.8 });
+    this.rope = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1, 8, 24), hemp);
+    this.loop = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.035, 8, 24), hemp);
+    this.rope.frustumCulled = false;
+    this.rope.castShadow = true;
+    s.add(this.reticle, this.rope, this.loop);
+
+    const many = (g: THREE.BufferGeometry, m: THREE.Material, n: number) => {
+      const i = new THREE.InstancedMesh(g, m, Math.max(1, n));
+      i.frustumCulled = false;
+      s.add(i);
+      return i;
+    };
+    const tube = new THREE.CylinderGeometry(1, 1, 1, 10, 1, true), L = level.lasers.length;
+    this.cores = many(tube, new THREE.MeshBasicMaterial({ color: 0xffd9cf }), L);
+    this.glows = many(tube, new THREE.MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: 0.5, depthWrite: false }), L);
+    this.ends = many(new THREE.SphereGeometry(0.16, 14, 10), base, L * 2);
+
+    level.courses.flatMap((c) => c.gates).forEach((g) => {
       const m = new THREE.Mesh(new THREE.TorusGeometry(g.radius, 0.11, 12, 64), this.gateCold);
       m.position.copy(g.pos);
       m.rotation.y = g.yaw;
@@ -184,20 +264,75 @@ export class SceneView {
     }
   }
 
-  update(dt: number, alpha: number, game: Game, pos: THREE.Vector3, cam: THREE.Camera) {
+  /** The rope flies out over a few frames, then hangs taut from the player's hand. */
+  private drawLasso(dt: number, alpha: number, game: Game, hand: THREE.Object3D, cam: THREE.Camera) {
+    const p = game.player;
+    this.level.hooks.forEach((h, i) => {
+      this.hooks[i].position.lerpVectors(h.prev, h.pos, alpha);
+      // A hook you've just passed can end up right against the lens.
+      this.hooks[i].visible = h === p.hook || this.hooks[i].position.distanceTo(cam.position) > 4.5;
+      if (h === p.hook) this.lastHook.copy(this.hooks[i].position);
+      if (h === p.target) this.reticle.position.copy(this.hooks[i].position).y += 0.36;
+    });
+    this.reticle.visible = !!p.target;
+    this.reticle.quaternion.copy(cam.quaternion);
+    this.reticle.scale.setScalar(1 + Math.sin(game.time * 7) * 0.07);
+
+    this.throwT = Math.max(0, Math.min(1, this.throwT + (p.hook ? dt / 0.09 : -dt / 0.12)));
+    const show = this.throwT > 0 && !!p.hook || this.throwT > 0.05 && p.move === 'Swing jump';
+    this.rope.visible = this.loop.visible = show;
+    if (!show) return;
+    const from = hand.getWorldPosition(new THREE.Vector3()), to = from.clone().lerp(this.lastHook, this.throwT);
+    const d = to.clone().sub(from), l = Math.max(0.01, d.length());
+    this.rope.position.copy(from).addScaledVector(d, 0.5);
+    this.rope.scale.set(1, l, 1);
+    this.rope.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.divideScalar(l));
+    this.loop.position.copy(to);
+    this.loop.quaternion.copy(this.rope.quaternion);
+  }
+
+  private drawLasers(game: Game, near: THREE.Vector3) {
+    const d = this.dummy, v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+    let n = 0;
+    for (const l of this.level.lasers) {
+      if (Math.abs(l.a.x - near.x) > 170 || Math.abs(l.a.z - near.z) > 170) continue;
+      const on = !l.on || l.on(game.time), len = v.subVectors(l.b, l.a).length();
+      d.position.addVectors(l.a, l.b).multiplyScalar(0.5);
+      d.quaternion.setFromUnitVectors(up, v.divideScalar(len));
+      // Switched-off beams leave a hair-thin line, so the pattern can be read before it bites.
+      const w = on ? 0.045 : 0.008;
+      d.scale.set(w, len, w); d.updateMatrix(); this.cores.setMatrixAt(n, d.matrix);
+      const g = on ? 0.12 + Math.sin(game.time * 22 + n) * 0.015 : 0.015;
+      d.scale.set(g, len, g); d.updateMatrix(); this.glows.setMatrixAt(n, d.matrix);
+      d.scale.setScalar(1);
+      d.position.copy(l.a); d.updateMatrix(); this.ends.setMatrixAt(n * 2, d.matrix);
+      d.position.copy(l.b); d.updateMatrix(); this.ends.setMatrixAt(n * 2 + 1, d.matrix);
+      n++;
+    }
+    this.cores.count = this.glows.count = n;
+    this.ends.count = n * 2;
+    for (const m of [this.cores, this.glows, this.ends]) m.instanceMatrix.needsUpdate = true;
+  }
+
+  update(dt: number, alpha: number, game: Game, pos: THREE.Vector3, cam: THREE.Camera, hand: THREE.Object3D) {
+    this.drawLasso(dt, alpha, game, hand, cam);
     this.level.movers.forEach((m, i) => {
       this.movers[i].position.lerpVectors(m.body.prevPos, m.body.pos, alpha);
       this.movers[i].quaternion.slerpQuaternions(m.body.prevQuat, m.body.quat, alpha);
     });
+    this.airMat.uniforms.t.value = game.time;
     this.level.springs.forEach((s, i) => {
       s.squash = Math.max(0, s.squash - dt * 2.4);
       this.springs[i].children[1].position.y = 0.2 + Math.sin(s.squash * 16) * s.squash * 0.35;
     });
-    const next = this.level.gates[game.gate];
+    this.drawLasers(game, pos);
+    // Undersides fade relative to how low the current course has taken you.
+    haze.value += (Math.min(0, game.player.safe.y) - haze.value) * Math.min(1, dt * 2);
+    const next = game.gates[game.gate], first = this.level.courses.slice(0, game.course).reduce((n, c) => n + c.gates.length, 0);
     this.gates.forEach((g, i) => {
-      const hot = i === game.gate;
+      const at = i - first, hot = at === game.gate;
       g.material = hot ? this.gateHot : this.gateCold;
-      g.visible = hot || game.running;
+      g.visible = hot || (game.running && at > game.gate && at < game.gates.length);
       const k = hot ? 1 + Math.sin(game.time * 5) * 0.02 : 0.9;
       g.scale.setScalar(k);
     });
@@ -205,7 +340,15 @@ export class SceneView {
     this.beam.visible = game.running;
 
     const o = pos.clone(); o.y += 0.5;
-    const h = game.world.raycast(o, this.down, 60);
+    let h = game.world.raycast(o, this.down, 60);
+    // A rail under you counts as a landing spot too.
+    for (const r of this.level.rails) {
+      const at = r.nearest(o, game.player.T.railReach, 30, 0);
+      if (at < 0) continue;
+      const p = new THREE.Vector3(), t = new THREE.Vector3();
+      r.at(at, p, t);
+      if (!h || p.y > h.point.y) h = { t: o.y - p.y, point: p, normal: new THREE.Vector3(0, 1, 0), body: this.level.ground };
+    }
     const airborne = !game.player.grounded;
     this.blob.visible = !!h;
     this.ring.visible = !!h && airborne && h.t > 1.2;
@@ -227,10 +370,12 @@ export class SceneView {
   }
 }
 
+const WHITE = new THREE.Color(1, 1, 1), SPARK = new THREE.Color(1, 0.45, 0.02);
+
 /** Soft puffs, landing rings and a speed ribbon, all pooled. */
 export class Effects {
   private puffs: THREE.InstancedMesh;
-  private data: { p: THREE.Vector3; v: THREE.Vector3; life: number; max: number; size: number }[] = [];
+  private data: { p: THREE.Vector3; v: THREE.Vector3; life: number; max: number; size: number; spark: boolean }[] = [];
   private cursor = 0;
   private rings: { m: THREE.Mesh; t: number; size: number }[] = [];
   private trail: THREE.Mesh;
@@ -246,7 +391,7 @@ export class Effects {
   constructor(private scene: THREE.Scene) {
     this.puffs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0xfffaf0, roughness: 1, emissive: 0xfff2de, emissiveIntensity: 0.25 }), Effects.N);
     this.puffs.frustumCulled = false;
-    for (let i = 0; i < Effects.N; i++) this.data.push({ p: new THREE.Vector3(), v: new THREE.Vector3(), life: 0, max: 1, size: 0 });
+    for (let i = 0; i < Effects.N; i++) this.data.push({ p: new THREE.Vector3(), v: new THREE.Vector3(), life: 0, max: 1, size: 0, spark: false });
     scene.add(this.puffs);
     for (let i = 0; i < 6; i++) {
       const m = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
@@ -272,9 +417,11 @@ export class Effects {
     this.scene.add(this.arc);
   }
 
-  puff(p: THREE.Vector3, v: THREE.Vector3, size: number, life: number) {
+  puff(p: THREE.Vector3, v: THREE.Vector3, size: number, life: number, spark = false) {
     const d = this.data[(this.cursor = (this.cursor + 1) % Effects.N)];
-    d.p.copy(p); d.v.copy(v); d.size = size; d.life = d.max = life;
+    d.p.copy(p); d.v.copy(v); d.size = size; d.life = d.max = life; d.spark = spark;
+    this.puffs.setColorAt(this.cursor, spark ? SPARK : WHITE);
+    this.puffs.instanceColor!.needsUpdate = true;
   }
   burst(p: THREE.Vector3, n: number, speed: number, size: number) {
     for (let i = 0; i < n; i++) {
@@ -302,6 +449,7 @@ export class Effects {
     this.data.forEach((d, i) => {
       d.life = Math.max(0, d.life - dt);
       d.v.multiplyScalar(Math.exp(-5 * dt));
+      if (d.spark) d.v.y -= 16 * dt;
       d.p.addScaledVector(d.v, dt);
       const t = d.life / d.max;
       D.position.copy(d.p);

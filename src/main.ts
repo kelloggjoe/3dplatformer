@@ -3,6 +3,7 @@ import './ui/style.css';
 import { Sound } from './audio';
 import { Input } from './input';
 import { Game, GHOST_EVERY, TICK } from './sim/game';
+import ghosts from './sim/ghosts.json';
 import { buildLevel } from './sim/level';
 import type { GameEvent } from './sim/player';
 import { DEFAULTS, type Tuning } from './sim/tuning';
@@ -17,9 +18,21 @@ const canvas = $<HTMLCanvasElement>('view');
 const tuning: Tuning = { ...DEFAULTS, ...load<Partial<Tuning>>('tuning', {}) };
 const settings: Settings = { ...SETTINGS, ...load<Partial<Settings>>('settings', {}), timeScale: 1 };
 interface Best { time: number; splits: number[]; track: number[] }
-let best = load<Best | null>('best', null);
 
 const game = new Game(buildLevel(), tuning);
+const courses = game.level.courses;
+const key = (i: number) => (i ? `best-${courses[i].id}` : 'best');
+const bests = courses.map((_, i) => load<Best | null>(key(i), null));
+/** Until you've set a time, a recorded clean run sets the pace. Stored as steps in centimetres. */
+const pace = courses.map((c): Best | null => {
+  const g = (ghosts as Record<string, Best>)[c.id];
+  if (!g) return null;
+  const sum = [0, 0, 0, 0];
+  return { ...g, track: g.track.map((d, i) => (sum[i % 4] += d) / 100) };
+});
+const rival = () => bests[game.course] ?? pace[game.course];
+const MEDALS = ['Gold', 'Silver', 'Bronze'];
+const medal = (i: number, t: number) => MEDALS[courses[i].medals!.findIndex((m) => t <= m)] ?? '';
 const view = new SceneView(canvas, game.level);
 const fx = new Effects(view.scene);
 const hero = new Character();
@@ -65,7 +78,21 @@ function setPlaying(on: boolean) {
   }
   showBest();
 }
-function showBest() { $('best').textContent = best ? `Best time ${best.time.toFixed(2)} s` : ''; }
+function showBest() {
+  $('gymBtn').hidden = game.course === 0;
+  $('courses').replaceChildren(...courses.map((c, i) => {
+    const b = document.createElement('button'), add = (tag: string, text: string, cls = '') => { const s = document.createElement(tag); s.textContent = text; s.className = cls; b.append(s); };
+    b.type = 'button';
+    const t = bests[i]?.time, m = t ? medal(i, t) : '';
+    add('b', c.name);
+    add('span', t ? `${m ? m + ' ' : ''}${t.toFixed(2)} s` : `Gold ${c.medals![0]} s`, m ? `medal ${m.toLowerCase()}` : 'medal');
+    add('small', c.blurb);
+    b.onclick = () => { setPlaying(true); startCourse(i); };
+    return b;
+  }));
+}
+function startCourse(i: number) { game.toStart(i); game.finished = null; $('split').textContent = ''; resetView(game.level.courses[i].start.facing); call(courses[i].name, i ? 'Through the ring to start' : '', 2); }
+function toGym() { game.course = 0; game.running = false; game.gate = 0; game.finished = null; game.player.spawn(game.level.spawn, game.level.spawnFacing); resetView(Math.PI); }
 
 /** Pointer lock is a bonus: if the browser refuses, dragging the mouse turns the camera instead. */
 function lock() {
@@ -99,12 +126,12 @@ input.onCommand = (c) => {
     setPlaying(!playing);
   } else if (c === 'start') setPlaying(true);
   else if (c === 'tune') toggleTune();
-  else if (c === 'restart') { game.player.spawn(game.level.spawn, game.level.spawnFacing); game.running = false; game.gate = 0; resetView(Math.PI); }
-  else if (c === 'trial' && playing) { game.toStart(); resetView(Math.PI); }
+  else if (c === 'restart') { if (!game.course) toGym(); else if (game.running) game.respawn(); else startCourse(game.course); }
+  else if (c === 'trial' && playing) startCourse(game.course);
   else if (c === 'recenter') camera.recenter();
 };
 $('play').onclick = () => setPlaying(true);
-$('trialBtn').onclick = () => { setPlaying(true); game.toStart(); resetView(Math.PI); };
+$('gymBtn').onclick = () => { setPlaying(true); toGym(); };
 $('pauseBtn').onclick = () => setPlaying(false);
 $('tuneBtn').onclick = () => toggleTune();
 addEventListener('blur', () => { if (playing && panel.hidden && input.device !== 'gamepad') setPlaying(false); });
@@ -112,6 +139,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && pla
 input.bindTouchButton($('tJump'), 'jump');
 input.bindTouchButton($('tDive'), 'dive');
 input.bindTouchButton($('tCrouch'), 'crouch');
+input.bindTouchButton($('tLasso'), 'lasso');
 canvas.addEventListener('wheel', (e) => {
   settings.distance = Math.max(4, Math.min(14, settings.distance * (1 + Math.sign(e.deltaY) * 0.06)));
   camera.distance = settings.distance;
@@ -139,7 +167,7 @@ resetView(Math.PI);
 
 // ───────────────────────────── Feedback ─────────────────────────────
 
-let callT = 0;
+let callT = 0, lassoUses = 0;
 function call(text: string, sub = '', hold = 0.9) {
   const el = $('call');
   el.textContent = text;
@@ -149,10 +177,11 @@ function call(text: string, sub = '', hold = 0.9) {
 }
 let splitT = 0;
 function showSplit(i: number) {
+  const best = rival();
   if (!best) return;
   const d = game.splits[i] - best.splits[i], el = $('split');
   el.textContent = `${d < 0 ? '−' : '+'}${Math.abs(d).toFixed(2)}`;
-  el.className = d < 0 ? 'up' : 'down';
+  el.className = d < 0.005 ? 'up' : 'down';
   splitT = 2;
 }
 
@@ -166,6 +195,9 @@ function react(e: GameEvent) {
       if (e.move !== 'Jump' && e.move !== 'Ledge jump') call(e.move!);
       if (e.type === 'spring') { fx.ring(e.pos, 2.2); input.rumble(0.3, 0.6, 120); }
       break;
+    case 'lasso': lassoUses++; hero.kick(4); hero.onMove('Lasso'); input.rumble(0.2, 0.5, 70); break;
+    case 'glide': hero.kick(3.5); call('Glide'); break;
+    case 'grind': hero.onMove('Rail grind'); hero.kick(-9); fx.burst(e.pos, 7, 3, 0.09); call('Rail grind'); input.rumble(0.3, 0.6, 100); break;
     case 'dive': hero.onMove('Dive'); fx.burst(e.pos, 6, 2, 0.14); call('Dive'); break;
     case 'pound': hero.onMove('Ground pound'); break;
     case 'land':
@@ -180,16 +212,17 @@ function react(e: GameEvent) {
     case 'skid': call('', '', 0); break;
     case 'wallTouch': fx.burst(e.pos.clone().setY(e.pos.y + 0.6), 4, 1.4, 0.11); break;
     case 'ledge': hero.kick(3); input.rumble(0.15, 0.4, 60); break;
+    case 'zap': fx.burst(e.pos.clone().setY(e.pos.y + 0.7), 16, 6, 0.12); camera.shake(0.5); input.rumble(0.8, 0.4, 140); break;
     case 'respawn': resetView(); break;
-    case 'start': call('Go', best ? `Best ${best.time.toFixed(2)} s` : 'Follow the rings'); break;
+    case 'start': { const b = bests[game.course], q = pace[game.course]; call('Go', b ? `Best ${b.time.toFixed(2)} s` : q ? `Race the ghost, ${q.time.toFixed(1)} s` : 'Follow the rings'); break; }
     case 'gate': showSplit(game.splits.length - 1); input.rumble(0, 0.4, 60); break;
     case 'finish': {
-      const f = game.finished!, beat = !best || f.time < best.time, gap = best ? f.time - best.time : 0;
+      const f = game.finished!, best = bests[f.course], won = medal(f.course, f.time), falls = f.falls ? `, ${f.falls} ${f.falls === 1 ? 'fall' : 'falls'}` : ', no falls', beat = !best || f.time < best.time, gap = best ? f.time - best.time : 0;
       showSplit(f.splits.length - 1);
-      call(`${f.time.toFixed(2)} s`, !best ? 'First time set. Your ghost will race you next run' : beat ? `New best by ${(-gap).toFixed(2)} s` : `${gap.toFixed(2)} s behind your best`, 5);
+      call(`${won ? won + ', ' : ''}${f.time.toFixed(2)} s${falls}`, !best ? 'First time set. Your ghost will race you next run' : beat ? `New best by ${(-gap).toFixed(2)} s` : `${gap.toFixed(2)} s behind your best`, 5);
       if (beat && isStock()) {
-        best = { time: f.time, splits: f.splits, track: f.track.map((v) => Math.round(v * 100) / 100) };
-        save('best', best);
+        bests[f.course] = { time: f.time, splits: f.splits, track: f.track.map((v) => Math.round(v * 100) / 100) };
+        save(key(f.course), bests[f.course]);
       } else if (beat) call(`${f.time.toFixed(2)} s`, 'Not saved: physics values are changed from default', 5);
       break;
     }
@@ -235,7 +268,7 @@ addEventListener('resize', resize);
 resize();
 
 const drawn = new Vector3();
-let acc = 0, last = performance.now(), dust = 0, wasAir = false;
+let scrape = 0, acc = 0, last = performance.now(), dust = 0, wasAir = false;
 
 function tick() {
   const p = game.player;
@@ -274,7 +307,7 @@ function update(real: number) {
   hero.update(dt, p, drawn);
   camera.update(playing ? dt : real, p, drawn, game.world);
   hero.setOpacity(Math.min(1, Math.max(0.15, (camera.arm - 0.9) / 1.6)));
-  view.update(dt, alpha, game, drawn, camera.cam);
+  view.update(dt, alpha, game, drawn, camera.cam, hero.hands[0]);
 
   // Continuous dust for anything that scrapes.
   dust += dt;
@@ -284,10 +317,17 @@ function update(real: number) {
     if (s === 'skid' || ((s === 'slide' || s === 'belly') && p.speed > 4) || s === 'steep') fx.puff(drawn.clone().setY(drawn.y + 0.08), back, 0.17, 0.4);
     else if (s === 'wall' && p.vel.y < -1) fx.puff(drawn.clone().addScaledVector(p.wallN, -0.34).setY(drawn.y + 0.9), new Vector3(p.wallN.x, 0.8, p.wallN.z), 0.1, 0.35);
   }
+  if (p.state === 'grind' && dt > 0) {
+    const r = () => Math.random() - 0.5;
+    fx.puff(drawn, new Vector3(-p.vel.x * 0.25 + r() * 4, 2 + Math.random() * 3, -p.vel.z * 0.25 + r() * 4), 0.055, 0.28, true);
+    scrape += dt;
+    if (scrape > 0.09) { scrape = 0; sound.play('scrape', '', p.vel.length() / tuning.railMax); }
+  }
   const fast = Math.min(1, Math.max(0, (Math.hypot(p.vel.x + p.base.x, p.vel.z + p.base.z) - tuning.runSpeed * 1.08) / 4));
   fx.update(dt, new Vector3(drawn.x, drawn.y + 0.75, drawn.z), fast, camera.cam);
 
   // Ghost
+  const best = rival();
   const step = GHOST_EVERY * TICK, gi = Math.floor(game.trialTime / step);
   ghost.visible = game.running && !!best && gi * 4 + 7 < best.track.length;
   if (ghost.visible) {
@@ -299,10 +339,15 @@ function update(real: number) {
   }
 
   // HUD
+  // Name the button beside the hook until the lasso has been used a few times.
+  const hint = playing && !!p.target && lassoUses < 4 && input.device !== 'touch';
+  $('hint').hidden = !hint;
+  if (hint) $('hintKey').textContent = input.device === 'gamepad' ? 'Y' : 'F';
   $('trial').hidden = !game.running && callT <= 0;
   if (game.running) $('clock').textContent = game.trialTime.toFixed(2);
   else if (game.finished) $('clock').textContent = game.finished.time.toFixed(2);
   if (!game.running && !game.finished) $('trial').hidden = true;
+  $('ring').textContent = game.running ? `Ring ${game.gate} of ${game.gates.length - 1}${game.falls ? `, ${game.falls} ${game.falls === 1 ? 'fall' : 'falls'}` : ''}` : '';
   splitT -= real; if (splitT <= 0) { $('split').textContent = ''; $('split').className = ''; }
   callT -= real; if (callT <= 0) $('call').classList.remove('on');
   $('touch').hidden = input.device !== 'touch' || !playing;
@@ -313,4 +358,4 @@ showBest();
 requestAnimationFrame(frame);
 
 // A handle for automated playtests and console tinkering.
-Object.assign(window, { gym: { game, camera, input, tuning, settings, view, setPlaying, update } });
+Object.assign(window, { gym: { game, camera, input, tuning, settings, view, setPlaying, startCourse, update } });

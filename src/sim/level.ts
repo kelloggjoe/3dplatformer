@@ -1,8 +1,10 @@
 import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Body, Collider } from './collision';
-import type { Gate } from './game';
-import type { Spring } from './player';
+import { buildCourses, type Course } from './courses';
+import type { Laser } from './laser';
+import { Rail } from './rail';
+import type { Hook, Spring, Vent } from './player';
 
 export interface Sign { text: string; sub?: string; pos: Vector3; yaw: number; flat?: boolean; size: number }
 export interface Mover { body: Body; geometry: BufferGeometry }
@@ -11,10 +13,14 @@ export interface Level {
   groundGeometry: BufferGeometry;
   movers: Mover[];
   springs: Spring[];
-  gates: Gate[];
+  hooks: Hook[];
+  vents: Vent[];
+  rails: Rail[];
+  lasers: Laser[];
+  /** The gym's own time trial first, then the obstacle courses. */
+  courses: Course[];
   signs: Sign[];
   spawn: Vector3; spawnFacing: number;
-  trialStart: { pos: Vector3; facing: number };
   killY: number;
 }
 
@@ -31,6 +37,11 @@ export function buildLevel(): Level {
   const signs: Sign[] = [];
   const springs: Spring[] = [];
   const movers: Mover[] = [];
+  const hooks: Hook[] = [];
+  const vents: Vent[] = [];
+  const rails: Rail[] = [];
+  const rail = (...p: [number, number, number][]) => { rails.push(new Rail(p.map((q) => V(...q)))); };
+  const hook = (x: number, y: number, z: number) => { hooks.push({ pos: V(x, y, z), prev: V(x, y, z) }); };
 
   const clean = (g: BufferGeometry) => {
     const n = g.index ? g.toNonIndexed() : g;
@@ -157,6 +168,40 @@ export function buildLevel(): Level {
     spring(-45, H(35, 20), 0, 12);
   }
 
+  // ───────────── Rails and poncho ─────────────
+  // A loop off the north-east edge that brings you back to the plaza.
+  floorSign('Rail loop', 'Jump on', 18, 0, -15, EAST, 0.85);
+  rail([24, 0.8, -15], [34, 2, -14], [43, 1.4, -19], [47, 3, -28], [43, 4.6, -38], [33, 2, -44], [22, 3.6, -42.5], [15, 2.2, -36.5], [12, 1.3, -30], [12, 1, -24.2]);
+  // The long way down from the high deck: ride, hop across to the second rail, then a vent and a glide home.
+  floorSign('Long rail', 'Hop to the second one', -34, 10, 12.4, 0, 0.8);
+  rail([-34, 10.4, 17.6], [-33, 9, 28], [-29, 6, 39], [-20, 4.6, 48], [-6, 5.4, 52.5], [10, 4.4, 53]);
+  rail([-10, 5.2, 56.2], [2, 4.6, 56.6], [14, 5.4, 56], [26, 3.6, 52], [35, 2, 46.5], [39.5, 1.2, 40]);
+  box(32, -2.5, 20, 48, 0, 37.6);
+  vents.push({ pos: V(40, 0, 25), radius: 2.2, height: 16, speed: 9.5 });
+  floorSign('Glide home', 'Jump, then hold jump', 40, 0, 31, NORTH, 0.8);
+  // Practice vent on the plaza.
+  vents.push({ pos: V(6.5, 0, 14), radius: 2, height: 13, speed: 9 });
+  floorSign('Poncho glide', 'Jump, then hold jump', 6.5, 0, 9.6, 0, 0.7);
+
+  // ───────────── Lasso trail ─────────────
+  // A loop off the north-west corner: one swing, a chain of three, a moving hook, then a climb to the high deck.
+  floorSign('Lasso trail', 'Jump, then F', -10.4, 0, -17.6, NORTH, 0.75);
+  hook(-12, 7, -30.5);
+  box(-16, -2.5, -46, -8, 0, -39);
+  floorSign('Chain three', undefined, -12, 0, -42.5, NORTH, 0.9);
+  hook(-12, 7.2, -54); hook(-12, 7.8, -66); hook(-12, 8.4, -78);
+  box(-17, -1.5, -96, -7, 1, -87);
+  floorSign('Moving hook', undefined, -13, 1, -91.5, WEST, 0.9);
+  {
+    const carrier = mover(new BoxGeometry(1.6, 0.5, 1.6), (t, b) => { b.pos.set(mix(-23, -34, 0.5 - 0.56 * Math.cos(t * 0.9)), 9.6, -91.5); });
+    hooks.push({ pos: V(-23, 8.8, -91.5), prev: V(-23, 8.8, -91.5), body: carrier, local: V(0, -0.8, 0) });
+  }
+  box(-50, -0.5, -96, -41, 2, -86);
+  floorSign('Climb', undefined, -45, 2, -89, 0, 0.9);
+  hook(-45, 9.4, -78); hook(-45, 11, -67);
+  box(-49, 2.5, -58, -41, 5, -50);
+  hook(-43, 12.6, -42); hook(-41, 14.4, -31); hook(-39.5, 16.2, -19.5);
+
   // ───────────── Time trial ─────────────
   // Two gaps out, the second with a run-up for a double.
   box(-4, -2.5, -34, 4, 0, -27);
@@ -192,7 +237,7 @@ export function buildLevel(): Level {
   pillar(33.5, 2.8, -7.5, 1.2, 8);
   pillar(28, 3.6, -5.5, 1.2, 9);
 
-  const gates: Gate[] = [
+  const gates: Course['gates'] = [
     { pos: V(0, 1.8, -19), yaw: NORTH, radius: 2.8 },
     { pos: V(0, 3.2, -43.5), yaw: NORTH, radius: 3 },
     { pos: V(0, 11.2, -55), yaw: NORTH, radius: 3.4 },
@@ -215,13 +260,19 @@ export function buildLevel(): Level {
     const body = new Body(new Collider(geometry), 'mover');
     body.motion = motion;
     movers.push({ body, geometry });
+    return body;
   }
+
+  const lasers: Laser[] = [];
+  const courses: Course[] = [
+    { id: 'trial', name: 'Warm-up trial', blurb: 'A lap of the gym.', gates, start: { pos: V(0, 0, -15), facing: NORTH }, medals: [28, 36, 50] },
+    ...buildCourses({ box, profile, mover, signs, springs, hooks, vents, rails, lasers }),
+  ];
 
   const groundGeometry = mergeGeometries(parts)!;
   return {
-    ground: new Body(new Collider(groundGeometry)), groundGeometry, movers, springs, gates, signs,
+    ground: new Body(new Collider(groundGeometry)), groundGeometry, movers, springs, hooks, vents, rails, lasers, courses, signs,
     spawn: V(0, 0, 6), spawnFacing: NORTH,
-    trialStart: { pos: V(0, 0, -15), facing: NORTH },
     killY: -20,
   };
 }

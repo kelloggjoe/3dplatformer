@@ -26,6 +26,7 @@ export const DEFAULTS = {
   jumpHeight3: 5,
   chainWindow: 0.2,
   slopeLaunch: 0.6,
+  liftLaunch: 0.4,
 
   // Air
   airAccel: 34,
@@ -61,6 +62,27 @@ export const DEFAULTS = {
   poundDelay: 0.2,
   poundSpeed: 34,
   poundJumpHeight: 5.6,
+
+  // Poncho glide
+  glideFall: 2.6,
+  glideSpeed: 10.5,
+  glideAccel: 22,
+
+  // Rails
+  railSpeed: 15,
+  railMax: 25,
+  railGravity: 20,
+  railJumpHeight: 2.3,
+  railHop: 8,
+  railReach: 0.9,
+
+  // Lasso
+  lassoRange: 10.5,
+  ropeLength: 5.2,
+  swingGravity: 30,
+  swingPump: 13,
+  swingAngle: 68,
+  swingJumpHeight: 2.2,
 
   // Walls
   wallSlideSpeed: 3.2,
@@ -98,6 +120,7 @@ export const GROUPS: { name: string; items: Meta[] }[] = [
     ['maxFall', 'Terminal speed', 8, 60, 0.5, 'Fastest fall, m/s'],
     ['chainWindow', 'Chain window', 0, 0.6, 0.01, 'Time after landing to chain the next jump'],
     ['slopeLaunch', 'Slope launch', 0, 1, 0.05, 'Uphill speed added to a jump'],
+    ['liftLaunch', 'Lift launch', 0, 1, 0.05, 'Rising platform speed added to a jump'],
   ] },
   { name: 'Air control', items: [
     ['airAccel', 'Acceleration', 0, 120, 1, 'Steering force in the air'],
@@ -133,6 +156,27 @@ export const GROUPS: { name: string; items: Meta[] }[] = [
     ['poundDelay', 'Pound wind-up', 0, 0.6, 0.01, 'Seconds'],
     ['poundSpeed', 'Pound speed', 10, 60, 1, 'm/s'],
     ['poundJumpHeight', 'Pound jump height', 1, 12, 0.1, 'Metres'],
+  ] },
+  { name: 'Poncho glide', items: [
+    ['glideFall', 'Sink rate', 0.5, 10, 0.1, 'Metres lost per second'],
+    ['glideSpeed', 'Glide speed', 3, 20, 0.1, 'm/s'],
+    ['glideAccel', 'Steering', 0, 80, 1, 'How hard the stick turns a glide'],
+  ] },
+  { name: 'Rails', items: [
+    ['railSpeed', 'Cruising speed', 6, 30, 0.5, 'Speed on a level rail, m/s'],
+    ['railMax', 'Top speed', 10, 45, 0.5, 'm/s'],
+    ['railGravity', 'Slope pull', 0, 60, 1, 'How much hills speed you up and slow you down'],
+    ['railJumpHeight', 'Jump height', 0.5, 6, 0.1, 'Metres'],
+    ['railHop', 'Side hop', 2, 16, 0.5, 'Sideways speed when jumping to another rail'],
+    ['railReach', 'Catch distance', 0.2, 2.5, 0.1, 'How far off a rail you can land, metres'],
+  ] },
+  { name: 'Lasso', items: [
+    ['lassoRange', 'Range', 3, 20, 0.5, 'Farthest hook you can catch, metres'],
+    ['ropeLength', 'Rope length', 2.5, 10, 0.1, 'The rope reels in to this, metres'],
+    ['swingGravity', 'Swing gravity', 8, 70, 1, 'Higher swings faster'],
+    ['swingPump', 'Pump', 0, 40, 1, 'How hard the stick drives the swing'],
+    ['swingAngle', 'Widest swing', 30, 85, 1, 'Degrees from straight down'],
+    ['swingJumpHeight', 'Launch height', 0.5, 6, 0.1, 'Metres, plus part of your upswing'],
   ] },
   { name: 'Walls', items: [
     ['wallSlideSpeed', 'Slide speed', 0, 15, 0.1, 'm/s'],

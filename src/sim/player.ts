@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
 import { Body, CollisionWorld } from './collision';
+import type { Rail } from './rail';
 import type { Tuning } from './tuning';
 
 /** One tick of intent. `x`/`z` is the desired direction in world space with length 0..1. */
@@ -8,20 +9,21 @@ export interface Intent {
   jump: boolean; jumpHeld: boolean;
   crouch: boolean; crouchHeld: boolean;
   dive: boolean;
+  lasso: boolean;
 }
-export const IDLE: Intent = { x: 0, z: 0, jump: false, jumpHeld: false, crouch: false, crouchHeld: false, dive: false };
+export const IDLE: Intent = { x: 0, z: 0, jump: false, jumpHeld: false, crouch: false, crouchHeld: false, dive: false, lasso: false };
 
 export type State =
   | 'run' | 'skid' | 'crouch' | 'slide' | 'belly' | 'poundLand'
   | 'air' | 'dive' | 'poundStart' | 'pound' | 'wall' | 'steep'
-  | 'ledge' | 'mantle';
+  | 'ledge' | 'mantle' | 'swing' | 'glide' | 'grind';
 
 export type Move =
   | 'Fall' | 'Jump' | 'Double jump' | 'Triple jump' | 'Long jump' | 'Backflip' | 'Side flip'
-  | 'Wall jump' | 'Dive' | 'Rollout' | 'Ground pound' | 'Pound jump' | 'Ledge jump' | 'Spring';
+  | 'Wall jump' | 'Dive' | 'Rollout' | 'Ground pound' | 'Pound jump' | 'Ledge jump' | 'Spring' | 'Swing jump' | 'Glide' | 'Rail jump' | 'Rail grind';
 
 export interface GameEvent {
-  type: 'jump' | 'land' | 'dive' | 'pound' | 'poundLand' | 'wallTouch' | 'ledge' | 'mantle' | 'skid' | 'slide' | 'step' | 'respawn' | 'spring' | 'gate' | 'finish' | 'start';
+  type: 'jump' | 'land' | 'dive' | 'pound' | 'poundLand' | 'wallTouch' | 'ledge' | 'mantle' | 'skid' | 'slide' | 'step' | 'respawn' | 'spring' | 'gate' | 'finish' | 'start' | 'lasso' | 'glide' | 'grind' | 'zap';
   move?: Move;
   pos: Vector3;
   power: number;
@@ -29,12 +31,20 @@ export interface GameEvent {
 
 export interface Spring { pos: Vector3; radius: number; height: number; squash: number }
 
+/** Something to lasso. Hooks fixed to a moving body are carried by it. */
+export interface Hook { pos: Vector3; prev: Vector3; body?: Body; local?: Vector3 }
+
+/** A column of rising air. It only lifts an open poncho. */
+export interface Vent { pos: Vector3; radius: number; height: number; speed: number }
+
 export const RADIUS = 0.38;
 export const HEIGHT = 1.6;
 export const LOW_HEIGHT = 0.95;
 /** The capsule floats this far above the feet; anything lower is walked over instead of collided with. */
 export const STEP = 0.36;
 export const HANG = 1.35;
+/** Height of the gripping hand above the feet: the end of the pendulum. */
+export const GRIP = 1.5;
 const WALKABLE = Math.cos((50 * Math.PI) / 180);
 const SLIDE_MIN = 4;
 const DEG = Math.PI / 180;
@@ -72,12 +82,33 @@ export class Player {
   events: GameEvent[] = [];
   safe = new Vector3();
   springs: Spring[] = [];
+  hooks: Hook[] = [];
+  vents: Vent[] = [];
+  rails: Rail[] = [];
+  /** Rail being ridden, distance along it, and which way. */
+  rail: Rail | null = null;
+  railS = 0;
+  railDir = 1;
+  /** The hook we're swinging from, and the one a lasso press would catch right now. */
+  hook: Hook | null = null;
+  target: Hook | null = null;
+  rope = 0;
 
   chain = 0;
   private chainT = 0;
   private jumpBuf = 0;
   private diveBuf = 0;
   private crouchBuf = 0;
+  private lassoBuf = 0;
+  private glideArm = 0;
+  private lastRail: Rail | null = null;
+  private railCool = 0;
+  /** Rail a hop is being guided onto. */
+  private hopRail: Rail | null = null;
+  private railOff = new Vector3();
+  private lastHook: Hook | null = null;
+  private hookCool = 0;
+  private ropeTo = 0;
   private coyote = 0;
   private wallT = 0;
   private flipT = 0;
@@ -96,6 +127,8 @@ export class Player {
   private groundVy = 0;
   /** True on ticks where a platform already moved us, so its velocity isn't applied twice at take-off. */
   private carried = false;
+  /** Moving platform we jumped from, while we're still above it. */
+  private launch: Body | null = null;
   private ducked = false;
   private from = new Vector3();
   private to = new Vector3();
@@ -123,8 +156,8 @@ export class Player {
     this.pos.copy(p); this.prev.copy(p); this.safe.copy(p);
     this.vel.set(0, 0, 0); this.base.set(0, 0, 0);
     this.facing = facing;
-    this.ground = this.attached = null;
-    this.chain = this.jumpBuf = this.diveBuf = this.coyote = this.wallT = this.flipT = this.lock = 0;
+    this.ground = this.attached = this.launch = null;
+    this.chain = this.jumpBuf = this.diveBuf = this.coyote = this.wallT = this.flipT = this.lock = this.lassoBuf = this.glideArm = 0;
     this.dived = this.ducked = false;
     this.fall();
   }
@@ -158,6 +191,10 @@ export class Player {
     if (this.state !== 'mantle') this.jumpBuf = tick(this.jumpBuf);
     this.diveBuf = tick(this.diveBuf);
     this.crouchBuf = tick(this.crouchBuf);
+    this.lassoBuf = tick(this.lassoBuf);
+    this.hookCool = tick(this.hookCool);
+    this.railCool = tick(this.railCool);
+    this.glideArm = inp.jumpHeld && this.glideArm > 0 ? this.glideArm + dt : 0;
     this.chainT = tick(this.chainT);
     this.coyote = tick(this.coyote);
     this.wallT = tick(this.wallT);
@@ -169,11 +206,17 @@ export class Player {
     if (inp.jump) this.jumpBuf = Math.max(T.jumpBuffer, dt * 0.5);
     if (inp.dive) this.diveBuf = 0.12;
     if (inp.crouch) this.crouchBuf = 0.1;
+    // Generous, so throwing a moment before a hook comes into range still catches it.
+    if (inp.lasso) this.lassoBuf = 0.25;
 
     const m = Math.min(1, Math.hypot(inp.x, inp.z));
     const dir = v3.set(0, 0, 0).clone();
     if (m > 0.01) dir.set(inp.x, 0, inp.z).normalize();
 
+    this.target = this.state === 'swing' ? null : this.findHook(dir, m);
+    if (this.lassoBuf > 0 && this.target && this.tryLasso(dt, inp, dir, m)) return;
+
+    this.followLaunch(dt);
     switch (this.state) {
       case 'run': case 'skid': this.run(dt, inp, dir, m); break;
       case 'crouch': this.crouch(dt, inp, dir, m); break;
@@ -185,11 +228,16 @@ export class Player {
       case 'steep': this.steep(dt, inp, dir, m); break;
       case 'ledge': this.ledge(dt, inp, dir, m); break;
       case 'mantle': this.mantle(m, dir); break;
+      case 'swing': this.swing(dt, inp, dir, m); break;
+      case 'glide': this.glide(dt, inp, dir, m); break;
+      case 'grind': this.grind(dt, inp, dir, m); break;
     }
     if (this.ground) this.trackSafe(dt); else this.apexY = Math.max(this.apexY, this.pos.y);
   }
 
   private set(s: State) {
+    if (s !== 'swing') this.hook = null;
+    if (s !== 'grind') this.rail = null;
     if (this.state === s) return;
     this.state = s;
     this.stateTime = 0;
@@ -369,14 +417,15 @@ export class Player {
   /** Keep world velocity continuous when stepping from one moving body to another. */
   private changeFrame(body: Body, dt: number) {
     if (this.ground?.motion) this.vel.add(this.ground.velocityAt(this.pos, dt, v1).setY(0));
-    if (body.motion) this.vel.sub(body.velocityAt(this.pos, dt, v1).setY(0));
+    this.settleOn(body, dt);
     this.ground = body;
   }
 
   private leaveGround(vy: number, dt = 1 / 120) {
     if (this.ground) this.ground.velocityAt(this.pos, dt, this.base); else this.base.set(0, 0, 0);
-    this.vel.y = vy + this.base.y;
+    this.vel.y = vy + this.base.y * (this.base.y > 0 ? this.T.liftLaunch : 1);
     this.base.y = 0;
+    this.launch = this.ground?.motion ? this.ground : null;
     this.ground = null;
     this.jumpFrom.copy(this.pos);
     this.apexY = this.pos.y;
@@ -388,6 +437,35 @@ export class Player {
     cap0.set(this.pos.x, this.pos.y + STEP + RADIUS, this.pos.z);
     cap1.set(this.pos.x, this.pos.y + HEIGHT - RADIUS, this.pos.z);
     return !this.world.deepest(cap0, cap1, RADIUS - 0.03);
+  }
+
+  /**
+   * Above the platform we jumped from we move with it, so a standing jump comes down where it began even
+   * if the platform slows or turns. Once clear, its speed becomes our own and ordinary air control applies.
+   */
+  private followLaunch(dt: number) {
+    if (this.state !== 'air' && this.state !== 'dive' && this.state !== 'glide' && this.state !== 'poundStart' && this.state !== 'pound') { this.launch = null; return; }
+    if (this.launch && this.above(this.launch)) { this.launch.velocityAt(this.pos, dt, this.base).setY(0); return; }
+    this.launch = null;
+    this.vel.add(this.base);
+    this.base.set(0, 0, 0);
+  }
+
+  private above(b: Body): boolean {
+    for (let i = 0; i < 5; i++) {
+      // The centre, then a little to each side so toes over the edge still count.
+      v1.set(this.pos.x + (i === 1 ? 0.5 : i === 2 ? -0.5 : 0), this.pos.y + STEP, this.pos.z + (i === 3 ? 0.5 : i === 4 ? -0.5 : 0));
+      if (this.world.raycast(v1, DOWN, 14, b)) return true;
+    }
+    return false;
+  }
+
+  /** Meeting an oncoming platform must not throw us along it faster than we were already going. */
+  private settleOn(b: Body, dt: number) {
+    if (!b.motion) return;
+    const cap = Math.max(this.speed, this.T.runSpeed);
+    this.vel.sub(b.velocityAt(this.pos, dt, v1).setY(0));
+    if (this.speed > cap) { const k = cap / this.speed; this.vel.x *= k; this.vel.z *= k; }
   }
 
   private trackSafe(dt: number) {
@@ -483,7 +561,8 @@ export class Player {
     this.cuttable = cuttable;
     this.cut = false;
     this.dived = false;
-    this.jumpBuf = this.coyote = this.wallT = this.flipT = this.chainT = this.crouchBuf = 0;
+    this.jumpBuf = this.coyote = this.wallT = this.flipT = this.chainT = this.crouchBuf = this.glideArm = 0;
+    this.hopRail = null;
     this.airTime = 0;
     if (move === 'Spring') { this.control = 1; this.chain = 0; }
     this.vel.y = this.launchSpeed(height, gScale, cuttable);
@@ -540,20 +619,18 @@ export class Player {
         if (n) return this.wallJump(dt, inp, dir, m, n);
       }
     }
+    // A second press in the air arms the poncho. Merely holding the first jump never does, so full jumps keep their weight.
+    if (inp.jump && this.airTime > 0.05 && this.state === 'air') this.glideArm = dt;
     if (this.diveBuf > 0 && !this.dived) return this.dive(dt, inp, dir, m);
     if (this.crouchBuf > 0 && this.airTime <= 0.06 && this.speed > SLIDE_MIN && (this.move === 'Jump' || this.move === 'Double jump' || this.move === 'Triple jump')) {
       // Jump landed a hair before crouch: the player meant a long jump, not a ground pound.
       return this.jump(dt, inp, dir, m, 'Long jump');
     }
     if (this.crouchBuf > 0 && this.airTime > 0.06) {
-      this.crouchBuf = 0;
-      this.set('poundStart');
-      this.move = 'Ground pound';
-      this.emit('pound', 1, 'Ground pound');
-      return this.pound(dt, dir, m);
+      return this.startPound(dt, dir, m);
     }
 
-    this.airSteer(dt, dir, m);
+    if (!this.guideHop(dt, dir, m)) this.airSteer(dt, dir, m);
 
     // Asymmetric gravity: normal rise, light apex, heavy fall, heavier still if jump is released early.
     let g = T.gravity * this.gScale;
@@ -563,15 +640,196 @@ export class Player {
     else g *= hang ? T.apexGravity : T.fallGravity;
     this.fly(dt, g, T.maxFall);
     if (this.grounded || this.state === 'steep') return;
+    if (this.vel.y < 1.5 && this.tryRail()) return;
+    // Over a vent simply holding jump is enough, at any height.
+    if (inp.jumpHeld && this.state === 'air' && this.vel.y < (this.glideArm > 0.05 ? 6 : 0) && this.lift() > 0) return this.openPoncho();
+    if (this.glideArm > 0.09 && this.vel.y < 0 && this.state === 'air') {
+      // Too low to bother: leave the press buffered as a jump instead.
+      v2.copy(this.pos).y += 0.2;
+      if (!this.world.raycast(v2, DOWN, 1.4)) return this.openPoncho();
+    }
 
     if (this.vel.y < 4 && this.airTime > 0.05 && this.ledgeCool === 0 && T.ledgeGrab > 0 && this.tryLedge(dir, m)) return;
     if (this.vel.y < 0.5 && this.airTime > 0.1) this.tryWall(dir, m);
   }
 
+  private startPound(dt: number, dir: Vector3, m: number) {
+    this.crouchBuf = 0;
+    this.set('poundStart');
+    this.move = 'Ground pound';
+    this.emit('pound', 1, 'Ground pound');
+    this.pound(dt, dir, m);
+  }
+
+  // ───────────────────────────── Poncho glide ─────────────────────────────
+
+  /** Speed of the rising air here, or 0. It fades over the last few metres, so you settle at the top instead of bouncing. */
+  private lift() {
+    let best = 0;
+    for (const u of this.vents) {
+      const h = this.pos.y - u.pos.y;
+      if (h < -0.5 || h > u.height || Math.hypot(this.pos.x - u.pos.x, this.pos.z - u.pos.z) > u.radius + 0.3) continue;
+      best = Math.max(best, u.speed * Math.min(1, (u.height - h) / 3));
+    }
+    return best;
+  }
+
+  private openPoncho() {
+    // The press stays buffered, so opening right above the floor still jumps on landing.
+    this.glideArm = 0;
+    this.move = 'Glide';
+    this.gScale = 1; this.cuttable = false; this.control = 1;
+    this.chain = 0;
+    this.set('glide');
+    this.emit('glide', 1, 'Glide');
+  }
+
+  private glide(dt: number, inp: Intent, dir: Vector3, m: number): void {
+    const T = this.T, v = this.vel;
+    if (!inp.jumpHeld) { this.set('air'); return this.air(dt, inp, dir, m); }
+    this.airTime += dt;
+    if (this.diveBuf > 0 && !this.dived) return this.dive(dt, inp, dir, m);
+    if (this.crouchBuf > 0) return this.startPound(dt, dir, m);
+
+    if (m > 0) {
+      // Speed from a rail or slide carries into the glide and fades slowly, so entries at speed fly further.
+      const along = v.x * dir.x + v.z * dir.z, t = Math.max(T.glideSpeed * m, Math.min(along, this.speed) - 2.5 * dt);
+      this.steer(dir.x * t, dir.z * t, T.glideAccel * dt);
+      this.facing = this.turnTo(Math.atan2(dir.x, dir.z), 320 * DEG * dt);
+    } else this.steer(0, 0, 5 * dt);
+
+    const want = this.lift() || -T.glideFall;
+    v.y = approach(v.y, want, (v.y < (want > 0 ? 0 : -T.glideFall) ? 75 : 26) * dt);
+    this.fly(dt, 0, T.maxFall);
+    if (this.grounded || this.state !== 'glide') return;
+    if (v.y < 1.5 && this.tryRail()) return;
+    if (this.ledgeCool === 0 && T.ledgeGrab > 0 && this.tryLedge(dir, m)) return;
+    if (v.y < 0.5) this.tryWall(dir, m);
+  }
+
+  // ───────────────────────────── Rails ─────────────────────────────
+
+  private tryRail(): boolean {
+    for (const r of this.rails) {
+      if (r === this.lastRail && this.railCool > 0) continue;
+      const s = r.nearest(this.pos, this.T.railReach, 0.3, 0.6);
+      if (s < 0) continue;
+      const p = new Vector3(), t = new Vector3();
+      r.at(s, p, t);
+      this.vel.add(this.base);
+      this.base.set(0, 0, 0);
+      let along = this.vel.x * t.x + this.vel.z * t.z;
+      if (Math.abs(along) < 1) along = Math.sin(this.facing) * t.x + Math.cos(this.facing) * t.z;
+      const dir = along < 0 ? -1 : 1;
+      // Catching the last step of a rail would only throw you off again.
+      if (dir > 0 ? r.length - s < 0.6 : s < 0.6) continue;
+      const sp = clamp(Math.max(this.speed, this.T.railSpeed * 0.75), 0, this.T.railMax);
+      this.railOff.subVectors(this.pos, p);
+      this.railS = s;
+      this.railDir = dir;
+      this.vel.copy(t).multiplyScalar(dir * sp);
+      this.chain = 0;
+      this.dived = false;
+      this.glideArm = 0;
+      this.lastWall.set(0, 0, 0);
+      this.move = 'Rail grind';
+      this.set('grind');
+      this.rail = r;
+      this.emit('grind', clamp(-this.vel.y / 20, 0, 1), 'Rail grind');
+      return true;
+    }
+    return false;
+  }
+
+  private grind(dt: number, inp: Intent, dir: Vector3, m: number) {
+    const T = this.T, r = this.rail!, p = new Vector3(), t = new Vector3();
+    r.at(this.railS, p, t);
+    t.multiplyScalar(this.railDir);
+    let sp = this.vel.length();
+    if (this.jumpBuf > 0) return this.railJump(dt, inp, dir, m, t, sp);
+    if (this.diveBuf > 0) { this.leaveRail(); return this.dive(dt, inp, dir, m); }
+
+    // Hills do the work; the stick leans you a little faster or slower, and you never stall.
+    const lean = m > 0 ? (dir.x * t.x + dir.z * t.z) * m : 0;
+    sp += -t.y * T.railGravity * dt;
+    sp += (T.railSpeed * (1 + lean * 0.25) - sp) * (1 - Math.exp(-0.7 * dt));
+    sp = clamp(sp, T.railSpeed * 0.5, T.railMax);
+    this.railS += sp * this.railDir * dt;
+    const done = this.railS <= 0 || this.railS >= r.length;
+    r.at(this.railS, p, t);
+    t.multiplyScalar(this.railDir);
+    this.railOff.multiplyScalar(Math.exp(-16 * dt));
+    this.pos.copy(p).add(this.railOff);
+    this.vel.copy(t).multiplyScalar(sp);
+    this.facing = Math.atan2(t.x, t.z);
+    if (!done) return;
+    this.leaveRail();
+    this.fall();
+    this.coyote = T.coyoteTime;
+  }
+
+  /** Closest other rail on the given side, within hopping distance. */
+  private railBeside(sx: number, sz: number): Rail | null {
+    let best: Rail | null = null, bestD = 6.5;
+    const p = new Vector3(), t = new Vector3();
+    for (const r of this.rails) {
+      if (r === this.lastRail) continue;
+      const s = r.nearest(this.pos, 6.5, 4, 2.5);
+      if (s < 0) continue;
+      r.at(s, p, t);
+      const d = (p.x - this.pos.x) * sx + (p.z - this.pos.z) * sz;
+      if (d > 1 && d < bestD) { bestD = d; best = r; }
+    }
+    return best;
+  }
+
+  /** Bends a rail hop sideways so it meets the rail as it comes down. Forward speed is untouched. */
+  private guideHop(dt: number, dir: Vector3, m: number): boolean {
+    const r = this.hopRail;
+    if (!r || this.state !== 'air') return false;
+    const s = r.nearest(this.pos, 7, 6, 1);
+    const p = new Vector3(), t = new Vector3();
+    if (s <= 0 || s >= r.length - 0.01) { this.hopRail = null; return false; }
+    r.at(s, p, t);
+    const flat = Math.hypot(t.x, t.z), sx = t.z / flat, sz = -t.x / flat;
+    const off = (p.x - this.pos.x) * sx + (p.z - this.pos.z) * sz;
+    // Steering firmly away from the rail always wins over the assist.
+    if (m > 0.3 && Math.abs(off) < 2 && Math.abs(dir.x * sx + dir.z * sz) > 0.8 && (dir.x * sx + dir.z * sz) * off < -0.1) { this.hopRail = null; return false; }
+    const g = this.T.gravity, up = Math.max(0, this.vel.y), peak = this.pos.y + (up * up) / (2 * g);
+    const time = up / g + Math.sqrt((2 * Math.max(0.05, peak - p.y)) / (g * this.T.fallGravity));
+    const now = this.vel.x * sx + this.vel.z * sz, want = clamp(off / Math.max(time, 0.05), -14, 14);
+    const add = clamp(want - now, -160 * dt, 160 * dt);
+    this.vel.x += sx * add; this.vel.z += sz * add;
+    return true;
+  }
+
+  private leaveRail() { this.lastRail = this.rail; this.railCool = 0.3; }
+
+  private railJump(dt: number, inp: Intent, dir: Vector3, m: number, t: Vector3, sp: number) {
+    const T = this.T, flat = Math.hypot(t.x, t.z) || 1, fx = t.x / flat, fz = t.z / flat;
+    this.leaveRail();
+    // Forward speed is kept whole; pushing sideways adds a hop toward a neighbouring rail.
+    const side = m > 0.3 ? dir.x * fz - dir.z * fx : 0;
+    const hop = Math.abs(side) > 0.35 ? Math.sign(side) * T.railHop : 0;
+    const rise = Math.max(0, this.vel.y);
+    this.vel.set(fx * sp * flat + fz * hop, 0, fz * sp * flat - fx * hop);
+    this.jumpFrom.copy(this.pos);
+    this.apexY = this.pos.y;
+    this.begin('Rail jump', T.railJumpHeight, 1, true);
+    this.vel.y += rise * 0.6;
+    // Straight jumps come back to this rail, even on a bend; sideways ones go to a neighbour if there is one.
+    const lean = m > 0.3 ? dir.x * fx + dir.z * fz : 1;
+    if (hop) this.hopRail = this.railBeside(fz * Math.sign(side), -fx * Math.sign(side));
+    else if (lean > 0.3) this.hopRail = this.lastRail;
+    this.lock = 0.2;
+    this.emit('jump', 1, 'Rail jump');
+    this.air(dt, inp, dir, m);
+  }
+
   private airSteer(dt: number, dir: Vector3, m: number) {
     const T = this.T, v = this.vel, sp = this.speed;
     // Steering fades back in after a wall jump instead of snapping on.
-    const lock = this.lock > 0 ? 1 - this.lock / Math.max(T.wallJumpLock, 1e-3) : 1;
+    const lock = this.lock > 0 ? Math.max(0, 1 - this.lock / Math.max(T.wallJumpLock, 1e-3)) : 1;
     const c = this.control * lock * lock;
     if (m > 0) {
       const along = v.x * dir.x + v.z * dir.z;
@@ -612,7 +870,8 @@ export class Player {
     this.pos.y = hit.y;
     this.vel.add(this.base);
     this.base.set(0, 0, 0);
-    if (hit.body.motion) this.vel.sub(hit.body.velocityAt(this.pos, dt, v1));
+    this.launch = null;
+    this.settleOn(hit.body, dt);
     this.ground = hit.body;
     this.attached = null;
     this.lastWall.set(0, 0, 0);
@@ -780,6 +1039,140 @@ export class Player {
     this.air(dt, inp, dir, m);
   }
 
+  // ───────────────────────────── Lasso ─────────────────────────────
+
+  /** Best hook to throw at: near, roughly the way we're heading, above us, and in plain sight. */
+  private findHook(dir: Vector3, m: number): Hook | null {
+    const fx = m > 0.3 ? dir.x : Math.sin(this.facing), fz = m > 0.3 ? dir.z : Math.cos(this.facing);
+    let best: Hook | null = null, bestScore = Infinity;
+    for (const h of this.hooks) {
+      if (h === this.lastHook && this.hookCool > 0) continue;
+      const dx = h.pos.x - this.pos.x, dy = h.pos.y - this.pos.y - GRIP, dz = h.pos.z - this.pos.z;
+      const d = Math.hypot(dx, dy, dz), flat = Math.hypot(dx, dz);
+      if (d > this.T.lassoRange || dy < 0.4) continue;
+      const ahead = flat > 1.5 ? (dx * fx + dz * fz) / flat : 0.5;
+      if (ahead < -0.1) continue;
+      const score = d - ahead * 5;
+      if (score >= bestScore) continue;
+      v2.set(this.pos.x, this.pos.y + GRIP - 0.3, this.pos.z);
+      v1.subVectors(h.pos, v2);
+      const l = v1.length();
+      if (this.world.raycast(v2, v1.divideScalar(l), l - 0.1)) continue;
+      best = h; bestScore = score;
+    }
+    return best;
+  }
+
+  private tryLasso(dt: number, inp: Intent, dir: Vector3, m: number): boolean {
+    const s = this.state;
+    if (s === 'ledge' || s === 'mantle') return false;
+    if (this.ground) {
+      // From the ground, hop first; the held-over press catches the hook on the way up.
+      if (!this.canStand()) return false;
+      this.set('run');
+      this.jump(dt, { ...inp, jumpHeld: true }, dir, m, 'Jump');
+      this.lassoBuf = 0.25;
+      return true;
+    }
+    if (this.airTime < 0.12 && this.move === 'Jump') return false;
+    const h = this.target!, T = this.T;
+    this.lassoBuf = 0;
+    this.attached = null;
+    this.vel.add(this.base);
+    this.base.set(0, 0, 0);
+    this.hookVelocity(h, dt, v1);
+    this.vel.sub(v1);
+
+    const r = new Vector3(this.pos.x, this.pos.y + GRIP, this.pos.z).sub(h.pos);
+    this.rope = r.length();
+    r.divideScalar(this.rope);
+    this.ropeTo = Math.min(T.ropeLength, this.rope);
+    // Shorten over ground, so the bottom of the swing clears it.
+    const floor = this.world.raycast(h.pos, DOWN, 20);
+    if (floor) this.ropeTo = Math.min(this.ropeTo, floor.t - GRIP - 0.7);
+    this.ropeTo = Math.max(2, this.ropeTo);
+
+    // Bend our momentum into the arc rather than cancelling what doesn't fit it, so a catch never feels like a stop.
+    const sp = this.speed, want = new Vector3();
+    if (m > 0.3) want.copy(dir);
+    else if (sp > 2) want.set(this.vel.x / sp, 0, this.vel.z / sp);
+    else want.set(Math.sin(this.facing), 0, Math.cos(this.facing));
+    want.addScaledVector(r, -want.dot(r)).normalize();
+    this.vel.copy(want).multiplyScalar(clamp(Math.hypot(sp, this.vel.y * 0.6), 6, 15));
+    this.chain = 0;
+    this.dived = false;
+    this.lastWall.set(0, 0, 0);
+    this.set('swing');
+    this.hook = h;
+    this.emit('lasso');
+    return true;
+  }
+
+  private hookVelocity(h: Hook, dt: number, out: Vector3) { return out.subVectors(h.pos, h.prev).divideScalar(dt); }
+
+  private swing(dt: number, inp: Intent, dir: Vector3, m: number) {
+    const T = this.T, h = this.hook!;
+    this.airTime += dt;
+    if (this.jumpBuf > 0) return this.swingRelease(dt, inp, dir, m, true);
+    if (this.lassoBuf > 0 || inp.crouch) return this.swingRelease(dt, inp, dir, m, false);
+
+    // Ride along with a moving hook; `vel` stays relative to it.
+    this.sweep(h.pos.x - h.prev.x, h.pos.y - h.prev.y, h.pos.z - h.prev.z);
+    this.rope = approach(this.rope, this.ropeTo, 11 * dt);
+
+    const r = new Vector3(this.pos.x, this.pos.y + GRIP, this.pos.z).sub(h.pos).normalize();
+    const v = this.vel, g = T.swingGravity;
+    v.y -= g * dt;
+    // Energy measured from the bottom of the arc decides whether pumping may still add speed.
+    const energy = v.lengthSq() / 2 + g * this.rope * (1 + r.y);
+    const limit = g * this.rope * (1 - Math.cos(T.swingAngle * DEG));
+    if (m > 0) {
+      const push = v1.copy(dir).addScaledVector(r, -dir.dot(r));
+      if (energy < limit || push.dot(v) < 0) v.addScaledVector(push, T.swingPump * m * dt);
+      // Bleed off sideways drift so the arc lines up with the stick.
+      const side = v2.set(dir.z, 0, -dir.x);
+      v.addScaledVector(side, -v.dot(side) * (1 - Math.exp(-3 * dt)));
+      this.facing = this.turnTo(Math.atan2(dir.x, dir.z), 420 * DEG * dt);
+    } else v.multiplyScalar(Math.exp(-0.35 * dt));
+    if (energy > limit) v.multiplyScalar(Math.exp(-2.5 * dt));
+    v.addScaledVector(r, -v.dot(r));
+    this.sweep(v.x * dt, v.y * dt, v.z * dt);
+
+    r.set(this.pos.x, this.pos.y + GRIP, this.pos.z).sub(h.pos);
+    const d = r.length();
+    if (d > this.rope) {
+      const k = this.rope / d - 1;
+      this.sweep(r.x * k, r.y * k, r.z * k);
+    }
+    r.divideScalar(d);
+    v.addScaledVector(r, -v.dot(r));
+
+    if (v.y > 0) return;
+    const hit = this.probe(STEP, 0);
+    if (hit && !hit.steep) { this.move = 'Fall'; this.hookVelocity(h, dt, this.base).setY(0); this.land(hit, dt); }
+  }
+
+  private swingRelease(dt: number, inp: Intent, dir: Vector3, m: number, launch: boolean) {
+    const T = this.T, h = this.hook!, vy = this.vel.y;
+    this.lastHook = h;
+    this.hookCool = 0.6;
+    this.lassoBuf = this.crouchBuf = 0;
+    this.hookVelocity(h, dt, this.base).setY(0);
+    if (!launch) { this.fall(); return; }
+    // Never leave slower than a run in the direction asked for.
+    if (m > 0.3) {
+      const along = this.vel.x * dir.x + this.vel.z * dir.z;
+      if (along > -1 && along < T.runSpeed) { this.vel.x += dir.x * (T.runSpeed - along); this.vel.z += dir.z * (T.runSpeed - along); }
+    }
+    this.jumpFrom.copy(this.pos);
+    this.apexY = this.pos.y;
+    this.begin('Swing jump', T.swingJumpHeight, 1, true);
+    this.vel.y += Math.max(0, vy) * 0.45;
+    this.control = 0.9;
+    this.emit('jump', 1.2, 'Swing jump');
+    this.air(dt, inp, dir, m);
+  }
+
   // ───────────────────────────── Ledges ─────────────────────────────
 
   private findLedge(dir: Vector3) {
@@ -944,6 +1337,7 @@ export class Player {
       if (!this.ground && (this.base.x || this.base.z)) {
         this.vel.x += this.base.x; this.vel.z += this.base.z;
         this.base.x = this.base.z = 0;
+        this.launch = null;
       }
       let vn = this.vel.dot(n);
       if (c.body.motion && c.body !== this.ground) vn -= c.body.velocityAt(c.point, 1 / 120, v1).dot(n);
