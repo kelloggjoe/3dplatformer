@@ -29,6 +29,9 @@ export class Game {
     for (const m of level.movers) m.body.place(0);
     this.player = new Player(this.world, tuning);
     this.player.springs = level.springs;
+    this.player.hooks = level.hooks;
+    this.moveHooks();
+    this.moveHooks();
     this.player.events = this.events;
     this.player.spawn(level.spawn, level.spawnFacing);
   }
@@ -36,10 +39,18 @@ export class Game {
   step(intent: Intent) {
     this.time += TICK;
     for (const m of this.level.movers) m.body.advance(this.time);
+    this.moveHooks();
     const p = this.player;
     p.step(TICK, intent);
     if (p.pos.y < this.level.killY) this.respawn();
     this.trial(p.prev, p.pos);
+  }
+
+  private moveHooks() {
+    for (const h of this.level.hooks) {
+      h.prev.copy(h.pos);
+      if (h.body) h.pos.copy(h.local!).applyQuaternion(h.body.quat).add(h.body.pos);
+    }
   }
 
   respawn() {

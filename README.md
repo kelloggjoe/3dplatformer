@@ -25,6 +25,7 @@ npm run build    # one self-contained dist/index.html, works from file://
 | "I meant a long jump" | Crouch landing up to 0.06 s after jump converts it, instead of ground pounding |
 | Near misses | Feet hang over edges, small ledges vault, bigger ones are grabbed, ceiling corners slip past |
 | Lost momentum | Speed above the run cap is kept while you hold into it; slopes and platforms add to jumps and never subtract |
+| Swinging that stops you dead | The lasso bends incoming speed into the arc, and the stick pumps it up to a set angle |
 | Free wall climbing | Repeated kicks off the same wall gain less each time |
 | Judging a landing | Drop shadow and ring straight below the player |
 | Camera sickness | Ordinary jumps don't move the view; drift behind the player pauses when you steer the camera |

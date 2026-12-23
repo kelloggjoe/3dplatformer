@@ -62,6 +62,14 @@ export const DEFAULTS = {
   poundSpeed: 34,
   poundJumpHeight: 5.6,
 
+  // Lasso
+  lassoRange: 10.5,
+  ropeLength: 5.2,
+  swingGravity: 30,
+  swingPump: 13,
+  swingAngle: 68,
+  swingJumpHeight: 2.2,
+
   // Walls
   wallSlideSpeed: 3.2,
   wallJumpHeight: 3,
@@ -133,6 +141,14 @@ export const GROUPS: { name: string; items: Meta[] }[] = [
     ['poundDelay', 'Pound wind-up', 0, 0.6, 0.01, 'Seconds'],
     ['poundSpeed', 'Pound speed', 10, 60, 1, 'm/s'],
     ['poundJumpHeight', 'Pound jump height', 1, 12, 0.1, 'Metres'],
+  ] },
+  { name: 'Lasso', items: [
+    ['lassoRange', 'Range', 3, 20, 0.5, 'Farthest hook you can catch, metres'],
+    ['ropeLength', 'Rope length', 2.5, 10, 0.1, 'The rope reels in to this, metres'],
+    ['swingGravity', 'Swing gravity', 8, 70, 1, 'Higher swings faster'],
+    ['swingPump', 'Pump', 0, 40, 1, 'How hard the stick drives the swing'],
+    ['swingAngle', 'Widest swing', 30, 85, 1, 'Degrees from straight down'],
+    ['swingJumpHeight', 'Launch height', 0.5, 6, 0.1, 'Metres, plus part of your upswing'],
   ] },
   { name: 'Walls', items: [
     ['wallSlideSpeed', 'Slide speed', 0, 15, 0.1, 'm/s'],

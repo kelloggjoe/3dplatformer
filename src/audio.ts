@@ -60,6 +60,7 @@ export class Sound {
         if (move === 'Long jump') this.noise(500, 1800, 0.25, 0.16);
         break;
       }
+      case 'lasso': this.noise(700, 3200, 0.13, 0.3, 1.5); this.tone(880, 1320, 0.12, 0.16, 'triangle', 0.06); break;
       case 'land': this.noise(420, 110, 0.09 + power * 0.07, 0.25 + power * 0.6); this.tone(130, 55, 0.1, 0.12 + power * 0.25, 'sine'); break;
       case 'step': this.noise(520 + Math.random() * 180, 220, 0.035, 0.1); break;
       case 'skid': this.noise(2100, 900, 0.2, 0.2, 2); break;

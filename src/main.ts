@@ -112,6 +112,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && pla
 input.bindTouchButton($('tJump'), 'jump');
 input.bindTouchButton($('tDive'), 'dive');
 input.bindTouchButton($('tCrouch'), 'crouch');
+input.bindTouchButton($('tLasso'), 'lasso');
 canvas.addEventListener('wheel', (e) => {
   settings.distance = Math.max(4, Math.min(14, settings.distance * (1 + Math.sign(e.deltaY) * 0.06)));
   camera.distance = settings.distance;
@@ -139,7 +140,7 @@ resetView(Math.PI);
 
 // ───────────────────────────── Feedback ─────────────────────────────
 
-let callT = 0;
+let callT = 0, lassoUses = 0;
 function call(text: string, sub = '', hold = 0.9) {
   const el = $('call');
   el.textContent = text;
@@ -166,6 +167,7 @@ function react(e: GameEvent) {
       if (e.move !== 'Jump' && e.move !== 'Ledge jump') call(e.move!);
       if (e.type === 'spring') { fx.ring(e.pos, 2.2); input.rumble(0.3, 0.6, 120); }
       break;
+    case 'lasso': lassoUses++; hero.kick(4); hero.onMove('Lasso'); input.rumble(0.2, 0.5, 70); break;
     case 'dive': hero.onMove('Dive'); fx.burst(e.pos, 6, 2, 0.14); call('Dive'); break;
     case 'pound': hero.onMove('Ground pound'); break;
     case 'land':
@@ -274,7 +276,7 @@ function update(real: number) {
   hero.update(dt, p, drawn);
   camera.update(playing ? dt : real, p, drawn, game.world);
   hero.setOpacity(Math.min(1, Math.max(0.15, (camera.arm - 0.9) / 1.6)));
-  view.update(dt, alpha, game, drawn, camera.cam);
+  view.update(dt, alpha, game, drawn, camera.cam, hero.hands[0]);
 
   // Continuous dust for anything that scrapes.
   dust += dt;
@@ -299,6 +301,10 @@ function update(real: number) {
   }
 
   // HUD
+  // Name the button beside the hook until the lasso has been used a few times.
+  const hint = playing && !!p.target && lassoUses < 4 && input.device !== 'touch';
+  $('hint').hidden = !hint;
+  if (hint) $('hintKey').textContent = input.device === 'gamepad' ? 'Y' : 'F';
   $('trial').hidden = !game.running && callT <= 0;
   if (game.running) $('clock').textContent = game.trialTime.toFixed(2);
   else if (game.finished) $('clock').textContent = game.finished.time.toFixed(2);

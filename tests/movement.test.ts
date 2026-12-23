@@ -193,6 +193,44 @@ describe('steep slopes', () => {
   });
 });
 
+describe('lasso', () => {
+  const hang = (tuning = {}) => {
+    const r = new Rig([boxGeo(-5, -2, -20, 5, 0, 0), boxGeo(-5, -40, -20, 5, -38, 60)], tuning);
+    r.p.hooks = [{ pos: new Vector3(0, 7, 8), prev: new Vector3(0, 7, 8) }];
+    r.p.spawn(new Vector3(0, 0, -6), 0); r.step({}, 10);
+    r.until(() => r.p.pos.z > -0.4, FWD);
+    r.step({ ...FWD, ...JUMP }).step({ ...FWD, jumpHeld: true }, 25).step({ ...FWD, lasso: true });
+    expect(r.p.state).toBe('swing');
+    return r;
+  };
+  it('keeps the rope taut and never swings past its widest angle', () => {
+    const r = hang();
+    r.step(FWD, 60);
+    for (let i = 0; i < 1200; i++) {
+      // Pump in time with the swing, the way a player building height would.
+      r.step({ z: Math.sign(r.p.vel.z) });
+      const d = Math.hypot(r.p.pos.x, r.p.pos.y + 1.5 - 7, r.p.pos.z - 8);
+      expect(Math.abs(d - r.p.rope)).toBeLessThan(0.02);
+      expect(Math.acos((7 - r.p.pos.y - 1.5) / d) * 57.3).toBeLessThan(T.swingAngle + 4);
+    }
+  });
+  it('launches forward and up with momentum', () => {
+    const r = hang();
+    r.until(() => r.p.pos.z > 11, FWD);
+    r.step({ ...FWD, ...JUMP });
+    expect(r.p.move).toBe('Swing jump');
+    expect(r.p.vel.y).toBeGreaterThan(10);
+    expect(r.p.speed).toBeGreaterThan(T.runSpeed - 0.5);
+  });
+  it('can also be thrown from the ground, and ignores hooks out of range', () => {
+    const r = settled(); r.p.hooks = [{ pos: new Vector3(0, 6, 4), prev: new Vector3(0, 6, 4) }];
+    r.step({ lasso: true }); r.until(() => r.p.state === 'swing', {}, 40);
+    const far = settled(); far.p.hooks = [{ pos: new Vector3(0, 6, 30), prev: new Vector3(0, 6, 30) }];
+    far.step({ lasso: true }, 40);
+    expect(far.p.state).toBe('run');
+  });
+});
+
 describe('moving platforms', () => {
   it('carries a standing player exactly', () => {
     const r = new Rig([boxGeo(50, 0, 50, 51, 1, 51)]);

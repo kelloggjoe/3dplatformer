@@ -36,6 +36,38 @@ export class Bot {
   land(x: number, z: number) { this.go(x, z, () => this.p.grounded || this.p.state === 'mantle'); this.held = false; }
   wait(s: number) { for (let i = 0; i < s / TICK; i++) this.tick({}); }
 
+  waitFor(done: () => boolean) { for (let n = 0; !done(); n++) { if (n > 3000) throw new Error('waited too long'); this.tick({}); } }
+  /** Jump off, then swing hook to hook, launching on each forward upswing. */
+  swings(x: number, z: number, hooks: number) {
+    const p = this.p, h = this.g.level.hooks;
+    this.jump(x, z);
+    for (let i = 0; i < hooks; i++) {
+      this.go(x, z, () => p.target !== null && p.vel.y < 3);
+      const at = h.indexOf(p.target!), aim = i + 1 < hooks ? h[at + 1].pos : { x, z };
+      this.tick({ ...this.toward(x, z), lasso: true, jumpHeld: true });
+      this.go(aim.x, aim.z, () => {
+        const d = this.toward(aim.x, aim.z), o = p.hook!.pos;
+        return (p.pos.x - o.x) * d.x + (p.pos.z - o.z) * d.z > p.rope * 0.68;
+      });
+      this.jump(aim.x, aim.z);
+    }
+    this.land(x, z);
+    this.wait(0.4);
+  }
+
+  lassoTrail() {
+    const p = this.p, moving = this.g.level.hooks[4];
+    p.spawn(p.pos.clone().set(-12, 0, -14)); this.wait(0.2);
+    this.go(-12, -42, () => p.pos.z < -21.5); this.swings(-12, -42, 1);
+    this.go(-12, -92, () => p.pos.z < -45.4); this.swings(-12, -91, 3);
+    this.go(-15.2, -91.5, () => Math.hypot(p.pos.x + 15.2, p.pos.z + 91.5) < 0.3);
+    this.waitFor(() => moving.pos.x < -23.05 && moving.pos.x > -24 && moving.pos.x < moving.prev.x);
+    this.go(-45, -91.5, () => p.pos.x < -16.4); this.swings(-46, -91.5, 1);
+    this.go(-45, -90, () => Math.hypot(p.pos.x + 45, p.pos.z + 90) < 0.5);
+    this.go(-45, -54, () => p.pos.z > -86.6); this.swings(-45, -54, 2);
+    this.go(-43.5, -42, () => p.pos.z > -50.6); this.swings(-38.5, -4, 3);
+  }
+
   run() {
     const p = this.p, g = this.g;
     g.toStart();
@@ -57,12 +89,12 @@ export class Bot {
     this.go(60, -58, () => p.pos.x > 46.2, { crouchHeld: true });
     this.jump(62, -58); this.land(62, -58);
     // Shuttle: wait for it to arrive, ride it across.
-    const shuttle = g.level.movers[1].body, disc = g.level.movers[2].body;
+    const [shuttle, disc] = g.level.movers.slice(-2).map((m) => m.body);
     this.go(65, -54.5, () => Math.hypot(p.pos.x - 65, p.pos.z + 54.5) < 0.5);
     this.go(65, -54.5, () => shuttle.pos.z < -47.8 && shuttle.pos.z > shuttle.prevPos.z - 0.001, {}, 1200);
     this.go(65, -48, () => p.pos.z > -52.6); this.jump(65, -47); this.land(65, -47.5);
     this.go(65, 0, () => p.pos.z > shuttle.pos.z + 1.4 || p.pos.z > -35);
-    while (shuttle.pos.z < -39.5) this.tick({});
+    this.waitFor(() => shuttle.pos.z >= -39.5);
     this.go(65, -30, () => p.pos.z > shuttle.pos.z + 1.9); this.jump(65, -30); this.land(65, -30);
     // Turntable.
     this.go(65, -18, () => p.pos.z > -26.5); this.jump(65, disc.pos.z); this.land(65, disc.pos.z);

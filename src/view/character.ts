@@ -15,7 +15,7 @@ export class Character {
   root = new Group();
   private spin = new Group();
   private body = new Group();
-  private hands: Object3D[] = [];
+  hands: Object3D[] = [];
   private feet: Object3D[] = [];
   private mats: MeshStandardMaterial[] = [];
 
@@ -80,6 +80,7 @@ export class Character {
     if (move === 'Triple jump') this.tumble('x', 2, 0.85);
     else if (move === 'Backflip') this.tumble('x', -1, 0.75);
     else if (move === 'Side flip') this.tumble('z', 1, 0.62);
+    else if (move === 'Swing jump') this.tumble('x', 1, 0.55);
     else if (move === 'Rollout') this.tumble('x', 1, 0.42);
     else if (move === 'Pound jump') this.tumble('y', 2, 0.9);
     else if (move === 'Spring') this.tumble('y', 1, 0.7);
@@ -114,7 +115,7 @@ export class Character {
     let pitch = 0, roll = 0, drop = 0;
     let H: [P3, P3] = [[-0.42, -0.08, 0.02], [0.42, -0.08, 0.02]];
     let F: [P3, P3] = [[-0.16, -0.68, 0.02], [0.16, -0.68, 0.02]];
-    let rate = 24;
+    let rate = 24, swingRoll = 0;
     const accel = (sp - this.lastSpeed) / Math.max(dt, 1e-3);
     this.lastSpeed = sp;
 
@@ -170,6 +171,15 @@ export class Character {
     } else if (s === 'ledge') {
       const w = Math.sin(this.idle * 12) * Math.min(0.08, sp * 0.05);
       H = [[-0.26 + w, 0.62, 0.3], [0.26 + w, 0.62, 0.3]]; F = [[-0.13, -0.66, 0.08], [0.13, -0.6, 0.14]];
+    } else if (s === 'swing' && p.hook) {
+      // Hang along the rope, legs trailing the motion.
+      const rx = p.hook.pos.x - pos.x, ry = p.hook.pos.y - pos.y - 1.5, rz = p.hook.pos.z - pos.z;
+      const c = Math.cos(p.facing), n = Math.sin(p.facing);
+      const ahead = rx * n + rz * c, side = rx * c - rz * n;
+      pitch = Math.atan2(ahead, ry); swingRoll = -Math.atan2(side, ry);
+      const along = clamp((p.vel.x * n + p.vel.z * c) * 0.035, -0.4, 0.4);
+      H = [[-0.05, 0.86, 0.04], [0.07, 0.7, 0.05]];
+      F = [[-0.13, -0.66, 0.1 - along], [0.13, -0.52, 0.22 - along * 0.8]];
     } else if (s === 'mantle') {
       pitch = 0.5;
       H = [[-0.34, 0.05, 0.34], [0.34, 0.05, 0.34]]; F = [[-0.15, -0.6, -0.1], [0.15, -0.35, 0.25]];
@@ -197,7 +207,7 @@ export class Character {
     const leaning = s === 'run';
     this.lean = damp(this.lean, leaning ? clamp(run * 0.16 + accel * 0.006, -0.3, 0.42) : 0, 12, dt);
     roll = leaning || s === 'slide' ? clamp(-turn * 26 * 0.028 * Math.min(1, run), -0.4, 0.4) : 0;
-    this.roll = damp(this.roll, roll, 9, dt);
+    this.roll = damp(this.roll, roll + swingRoll, swingRoll ? 18 : 9, dt);
     this.pitch = damp(this.pitch, pitch, 20, dt);
     this.drop = damp(this.drop, drop, rate, dt);
 

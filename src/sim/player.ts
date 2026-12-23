@@ -8,20 +8,21 @@ export interface Intent {
   jump: boolean; jumpHeld: boolean;
   crouch: boolean; crouchHeld: boolean;
   dive: boolean;
+  lasso: boolean;
 }
-export const IDLE: Intent = { x: 0, z: 0, jump: false, jumpHeld: false, crouch: false, crouchHeld: false, dive: false };
+export const IDLE: Intent = { x: 0, z: 0, jump: false, jumpHeld: false, crouch: false, crouchHeld: false, dive: false, lasso: false };
 
 export type State =
   | 'run' | 'skid' | 'crouch' | 'slide' | 'belly' | 'poundLand'
   | 'air' | 'dive' | 'poundStart' | 'pound' | 'wall' | 'steep'
-  | 'ledge' | 'mantle';
+  | 'ledge' | 'mantle' | 'swing';
 
 export type Move =
   | 'Fall' | 'Jump' | 'Double jump' | 'Triple jump' | 'Long jump' | 'Backflip' | 'Side flip'
-  | 'Wall jump' | 'Dive' | 'Rollout' | 'Ground pound' | 'Pound jump' | 'Ledge jump' | 'Spring';
+  | 'Wall jump' | 'Dive' | 'Rollout' | 'Ground pound' | 'Pound jump' | 'Ledge jump' | 'Spring' | 'Swing jump';
 
 export interface GameEvent {
-  type: 'jump' | 'land' | 'dive' | 'pound' | 'poundLand' | 'wallTouch' | 'ledge' | 'mantle' | 'skid' | 'slide' | 'step' | 'respawn' | 'spring' | 'gate' | 'finish' | 'start';
+  type: 'jump' | 'land' | 'dive' | 'pound' | 'poundLand' | 'wallTouch' | 'ledge' | 'mantle' | 'skid' | 'slide' | 'step' | 'respawn' | 'spring' | 'gate' | 'finish' | 'start' | 'lasso';
   move?: Move;
   pos: Vector3;
   power: number;
@@ -29,12 +30,17 @@ export interface GameEvent {
 
 export interface Spring { pos: Vector3; radius: number; height: number; squash: number }
 
+/** Something to lasso. Hooks fixed to a moving body are carried by it. */
+export interface Hook { pos: Vector3; prev: Vector3; body?: Body; local?: Vector3 }
+
 export const RADIUS = 0.38;
 export const HEIGHT = 1.6;
 export const LOW_HEIGHT = 0.95;
 /** The capsule floats this far above the feet; anything lower is walked over instead of collided with. */
 export const STEP = 0.36;
 export const HANG = 1.35;
+/** Height of the gripping hand above the feet: the end of the pendulum. */
+export const GRIP = 1.5;
 const WALKABLE = Math.cos((50 * Math.PI) / 180);
 const SLIDE_MIN = 4;
 const DEG = Math.PI / 180;
@@ -72,12 +78,21 @@ export class Player {
   events: GameEvent[] = [];
   safe = new Vector3();
   springs: Spring[] = [];
+  hooks: Hook[] = [];
+  /** The hook we're swinging from, and the one a lasso press would catch right now. */
+  hook: Hook | null = null;
+  target: Hook | null = null;
+  rope = 0;
 
   chain = 0;
   private chainT = 0;
   private jumpBuf = 0;
   private diveBuf = 0;
   private crouchBuf = 0;
+  private lassoBuf = 0;
+  private lastHook: Hook | null = null;
+  private hookCool = 0;
+  private ropeTo = 0;
   private coyote = 0;
   private wallT = 0;
   private flipT = 0;
@@ -124,7 +139,7 @@ export class Player {
     this.vel.set(0, 0, 0); this.base.set(0, 0, 0);
     this.facing = facing;
     this.ground = this.attached = null;
-    this.chain = this.jumpBuf = this.diveBuf = this.coyote = this.wallT = this.flipT = this.lock = 0;
+    this.chain = this.jumpBuf = this.diveBuf = this.coyote = this.wallT = this.flipT = this.lock = this.lassoBuf = 0;
     this.dived = this.ducked = false;
     this.fall();
   }
@@ -158,6 +173,8 @@ export class Player {
     if (this.state !== 'mantle') this.jumpBuf = tick(this.jumpBuf);
     this.diveBuf = tick(this.diveBuf);
     this.crouchBuf = tick(this.crouchBuf);
+    this.lassoBuf = tick(this.lassoBuf);
+    this.hookCool = tick(this.hookCool);
     this.chainT = tick(this.chainT);
     this.coyote = tick(this.coyote);
     this.wallT = tick(this.wallT);
@@ -169,10 +186,15 @@ export class Player {
     if (inp.jump) this.jumpBuf = Math.max(T.jumpBuffer, dt * 0.5);
     if (inp.dive) this.diveBuf = 0.12;
     if (inp.crouch) this.crouchBuf = 0.1;
+    // Generous, so throwing a moment before a hook comes into range still catches it.
+    if (inp.lasso) this.lassoBuf = 0.25;
 
     const m = Math.min(1, Math.hypot(inp.x, inp.z));
     const dir = v3.set(0, 0, 0).clone();
     if (m > 0.01) dir.set(inp.x, 0, inp.z).normalize();
+
+    this.target = this.state === 'swing' ? null : this.findHook(dir, m);
+    if (this.lassoBuf > 0 && this.target && this.tryLasso(dt, inp, dir, m)) return;
 
     switch (this.state) {
       case 'run': case 'skid': this.run(dt, inp, dir, m); break;
@@ -185,11 +207,13 @@ export class Player {
       case 'steep': this.steep(dt, inp, dir, m); break;
       case 'ledge': this.ledge(dt, inp, dir, m); break;
       case 'mantle': this.mantle(m, dir); break;
+      case 'swing': this.swing(dt, inp, dir, m); break;
     }
     if (this.ground) this.trackSafe(dt); else this.apexY = Math.max(this.apexY, this.pos.y);
   }
 
   private set(s: State) {
+    if (s !== 'swing') this.hook = null;
     if (this.state === s) return;
     this.state = s;
     this.stateTime = 0;
@@ -777,6 +801,140 @@ export class Player {
     this.control = 1;
     this.chain = 0;
     this.emit('jump', T.wallJumpHeight / T.jumpHeight, 'Wall jump');
+    this.air(dt, inp, dir, m);
+  }
+
+  // ───────────────────────────── Lasso ─────────────────────────────
+
+  /** Best hook to throw at: near, roughly the way we're heading, above us, and in plain sight. */
+  private findHook(dir: Vector3, m: number): Hook | null {
+    const fx = m > 0.3 ? dir.x : Math.sin(this.facing), fz = m > 0.3 ? dir.z : Math.cos(this.facing);
+    let best: Hook | null = null, bestScore = Infinity;
+    for (const h of this.hooks) {
+      if (h === this.lastHook && this.hookCool > 0) continue;
+      const dx = h.pos.x - this.pos.x, dy = h.pos.y - this.pos.y - GRIP, dz = h.pos.z - this.pos.z;
+      const d = Math.hypot(dx, dy, dz), flat = Math.hypot(dx, dz);
+      if (d > this.T.lassoRange || dy < 0.4) continue;
+      const ahead = flat > 1.5 ? (dx * fx + dz * fz) / flat : 0.5;
+      if (ahead < -0.1) continue;
+      const score = d - ahead * 5;
+      if (score >= bestScore) continue;
+      v2.set(this.pos.x, this.pos.y + GRIP - 0.3, this.pos.z);
+      v1.subVectors(h.pos, v2);
+      const l = v1.length();
+      if (this.world.raycast(v2, v1.divideScalar(l), l - 0.1)) continue;
+      best = h; bestScore = score;
+    }
+    return best;
+  }
+
+  private tryLasso(dt: number, inp: Intent, dir: Vector3, m: number): boolean {
+    const s = this.state;
+    if (s === 'ledge' || s === 'mantle') return false;
+    if (this.ground) {
+      // From the ground, hop first; the held-over press catches the hook on the way up.
+      if (!this.canStand()) return false;
+      this.set('run');
+      this.jump(dt, { ...inp, jumpHeld: true }, dir, m, 'Jump');
+      this.lassoBuf = 0.25;
+      return true;
+    }
+    if (this.airTime < 0.12 && this.move === 'Jump') return false;
+    const h = this.target!, T = this.T;
+    this.lassoBuf = 0;
+    this.attached = null;
+    this.vel.add(this.base);
+    this.base.set(0, 0, 0);
+    this.hookVelocity(h, dt, v1);
+    this.vel.sub(v1);
+
+    const r = new Vector3(this.pos.x, this.pos.y + GRIP, this.pos.z).sub(h.pos);
+    this.rope = r.length();
+    r.divideScalar(this.rope);
+    this.ropeTo = Math.min(T.ropeLength, this.rope);
+    // Shorten over ground, so the bottom of the swing clears it.
+    const floor = this.world.raycast(h.pos, DOWN, 20);
+    if (floor) this.ropeTo = Math.min(this.ropeTo, floor.t - GRIP - 0.7);
+    this.ropeTo = Math.max(2, this.ropeTo);
+
+    // Bend our momentum into the arc rather than cancelling what doesn't fit it, so a catch never feels like a stop.
+    const sp = this.speed, want = new Vector3();
+    if (m > 0.3) want.copy(dir);
+    else if (sp > 2) want.set(this.vel.x / sp, 0, this.vel.z / sp);
+    else want.set(Math.sin(this.facing), 0, Math.cos(this.facing));
+    want.addScaledVector(r, -want.dot(r)).normalize();
+    this.vel.copy(want).multiplyScalar(clamp(Math.hypot(sp, this.vel.y * 0.6), 6, 15));
+    this.chain = 0;
+    this.dived = false;
+    this.lastWall.set(0, 0, 0);
+    this.set('swing');
+    this.hook = h;
+    this.emit('lasso');
+    return true;
+  }
+
+  private hookVelocity(h: Hook, dt: number, out: Vector3) { return out.subVectors(h.pos, h.prev).divideScalar(dt); }
+
+  private swing(dt: number, inp: Intent, dir: Vector3, m: number) {
+    const T = this.T, h = this.hook!;
+    this.airTime += dt;
+    if (this.jumpBuf > 0) return this.swingRelease(dt, inp, dir, m, true);
+    if (this.lassoBuf > 0 || inp.crouch) return this.swingRelease(dt, inp, dir, m, false);
+
+    // Ride along with a moving hook; `vel` stays relative to it.
+    this.sweep(h.pos.x - h.prev.x, h.pos.y - h.prev.y, h.pos.z - h.prev.z);
+    this.rope = approach(this.rope, this.ropeTo, 11 * dt);
+
+    const r = new Vector3(this.pos.x, this.pos.y + GRIP, this.pos.z).sub(h.pos).normalize();
+    const v = this.vel, g = T.swingGravity;
+    v.y -= g * dt;
+    // Energy measured from the bottom of the arc decides whether pumping may still add speed.
+    const energy = v.lengthSq() / 2 + g * this.rope * (1 + r.y);
+    const limit = g * this.rope * (1 - Math.cos(T.swingAngle * DEG));
+    if (m > 0) {
+      const push = v1.copy(dir).addScaledVector(r, -dir.dot(r));
+      if (energy < limit || push.dot(v) < 0) v.addScaledVector(push, T.swingPump * m * dt);
+      // Bleed off sideways drift so the arc lines up with the stick.
+      const side = v2.set(dir.z, 0, -dir.x);
+      v.addScaledVector(side, -v.dot(side) * (1 - Math.exp(-3 * dt)));
+      this.facing = this.turnTo(Math.atan2(dir.x, dir.z), 420 * DEG * dt);
+    } else v.multiplyScalar(Math.exp(-0.35 * dt));
+    if (energy > limit) v.multiplyScalar(Math.exp(-2.5 * dt));
+    v.addScaledVector(r, -v.dot(r));
+    this.sweep(v.x * dt, v.y * dt, v.z * dt);
+
+    r.set(this.pos.x, this.pos.y + GRIP, this.pos.z).sub(h.pos);
+    const d = r.length();
+    if (d > this.rope) {
+      const k = this.rope / d - 1;
+      this.sweep(r.x * k, r.y * k, r.z * k);
+    }
+    r.divideScalar(d);
+    v.addScaledVector(r, -v.dot(r));
+
+    if (v.y > 0) return;
+    const hit = this.probe(STEP, 0);
+    if (hit && !hit.steep) { this.move = 'Fall'; this.hookVelocity(h, dt, this.base).setY(0); this.land(hit, dt); }
+  }
+
+  private swingRelease(dt: number, inp: Intent, dir: Vector3, m: number, launch: boolean) {
+    const T = this.T, h = this.hook!, vy = this.vel.y;
+    this.lastHook = h;
+    this.hookCool = 0.6;
+    this.lassoBuf = this.crouchBuf = 0;
+    this.hookVelocity(h, dt, this.base).setY(0);
+    if (!launch) { this.fall(); return; }
+    // Never leave slower than a run in the direction asked for.
+    if (m > 0.3) {
+      const along = this.vel.x * dir.x + this.vel.z * dir.z;
+      if (along > -1 && along < T.runSpeed) { this.vel.x += dir.x * (T.runSpeed - along); this.vel.z += dir.z * (T.runSpeed - along); }
+    }
+    this.jumpFrom.copy(this.pos);
+    this.apexY = this.pos.y;
+    this.begin('Swing jump', T.swingJumpHeight, 1, true);
+    this.vel.y += Math.max(0, vy) * 0.45;
+    this.control = 0.9;
+    this.emit('jump', 1.2, 'Swing jump');
     this.air(dt, inp, dir, m);
   }
 

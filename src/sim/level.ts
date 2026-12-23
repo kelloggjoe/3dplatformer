@@ -2,7 +2,7 @@ import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Vector3
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Body, Collider } from './collision';
 import type { Gate } from './game';
-import type { Spring } from './player';
+import type { Hook, Spring } from './player';
 
 export interface Sign { text: string; sub?: string; pos: Vector3; yaw: number; flat?: boolean; size: number }
 export interface Mover { body: Body; geometry: BufferGeometry }
@@ -11,6 +11,7 @@ export interface Level {
   groundGeometry: BufferGeometry;
   movers: Mover[];
   springs: Spring[];
+  hooks: Hook[];
   gates: Gate[];
   signs: Sign[];
   spawn: Vector3; spawnFacing: number;
@@ -31,6 +32,8 @@ export function buildLevel(): Level {
   const signs: Sign[] = [];
   const springs: Spring[] = [];
   const movers: Mover[] = [];
+  const hooks: Hook[] = [];
+  const hook = (x: number, y: number, z: number) => { hooks.push({ pos: V(x, y, z), prev: V(x, y, z) }); };
 
   const clean = (g: BufferGeometry) => {
     const n = g.index ? g.toNonIndexed() : g;
@@ -157,6 +160,25 @@ export function buildLevel(): Level {
     spring(-45, H(35, 20), 0, 12);
   }
 
+  // ───────────── Lasso trail ─────────────
+  // A loop off the north-west corner: one swing, a chain of three, a moving hook, then a climb to the high deck.
+  floorSign('Lasso trail', 'Jump, then F', -10.4, 0, -17.6, NORTH, 0.75);
+  hook(-12, 7, -30.5);
+  box(-16, -2.5, -46, -8, 0, -39);
+  floorSign('Chain three', undefined, -12, 0, -42.5, NORTH, 0.9);
+  hook(-12, 7.2, -54); hook(-12, 7.8, -66); hook(-12, 8.4, -78);
+  box(-17, -1.5, -96, -7, 1, -87);
+  floorSign('Moving hook', undefined, -13, 1, -91.5, WEST, 0.9);
+  {
+    const carrier = mover(new BoxGeometry(1.6, 0.5, 1.6), (t, b) => { b.pos.set(mix(-23, -34, 0.5 - 0.56 * Math.cos(t * 0.9)), 9.6, -91.5); });
+    hooks.push({ pos: V(-23, 8.8, -91.5), prev: V(-23, 8.8, -91.5), body: carrier, local: V(0, -0.8, 0) });
+  }
+  box(-50, -0.5, -96, -41, 2, -86);
+  floorSign('Climb', undefined, -45, 2, -89, 0, 0.9);
+  hook(-45, 9.4, -78); hook(-45, 11, -67);
+  box(-49, 2.5, -58, -41, 5, -50);
+  hook(-43, 12.6, -42); hook(-41, 14.4, -31); hook(-39.5, 16.2, -19.5);
+
   // ───────────── Time trial ─────────────
   // Two gaps out, the second with a run-up for a double.
   box(-4, -2.5, -34, 4, 0, -27);
@@ -215,11 +237,12 @@ export function buildLevel(): Level {
     const body = new Body(new Collider(geometry), 'mover');
     body.motion = motion;
     movers.push({ body, geometry });
+    return body;
   }
 
   const groundGeometry = mergeGeometries(parts)!;
   return {
-    ground: new Body(new Collider(groundGeometry)), groundGeometry, movers, springs, gates, signs,
+    ground: new Body(new Collider(groundGeometry)), groundGeometry, movers, springs, hooks, gates, signs,
     spawn: V(0, 0, 6), spawnFacing: NORTH,
     trialStart: { pos: V(0, 0, -15), facing: NORTH },
     killY: -20,

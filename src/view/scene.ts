@@ -84,6 +84,12 @@ export class SceneView {
   private movers: THREE.Mesh[] = [];
   private springs: THREE.Group[] = [];
   private gates: THREE.Mesh[] = [];
+  private hooks: THREE.Group[] = [];
+  private reticle: THREE.Mesh;
+  private rope: THREE.Mesh;
+  private loop: THREE.Mesh;
+  private throwT = 0;
+  private lastHook = new THREE.Vector3();
   private beam: THREE.Mesh;
   private blob: THREE.Mesh;
   private ring: THREE.Mesh;
@@ -139,6 +145,29 @@ export class SceneView {
       this.springs.push(g);
     }
 
+    const gold = new THREE.MeshStandardMaterial({ color: C.spring, roughness: 0.35, emissive: C.spring, emissiveIntensity: 0.25 });
+    for (const h of level.hooks) {
+      // Origin is the grab point: the bottom of a ring hanging from a floating cap.
+      const g = new THREE.Group();
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.09, 12, 32), gold);
+      ring.position.y = 0.36;
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.16, 0.24, 24), base);
+      cap.position.y = 0.86;
+      ring.castShadow = cap.castShadow = true;
+      g.add(ring, cap);
+      g.position.copy(h.pos);
+      s.add(g);
+      this.hooks.push(g);
+    }
+    this.reticle = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.74, 40), new THREE.MeshBasicMaterial({ color: C.gate, transparent: true, depthTest: false }));
+    this.reticle.renderOrder = 5;
+    const hemp = new THREE.MeshStandardMaterial({ color: 0xc98a3c, roughness: 0.8 });
+    this.rope = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1, 8, 24), hemp);
+    this.loop = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.035, 8, 24), hemp);
+    this.rope.frustumCulled = false;
+    this.rope.castShadow = true;
+    s.add(this.reticle, this.rope, this.loop);
+
     level.gates.forEach((g) => {
       const m = new THREE.Mesh(new THREE.TorusGeometry(g.radius, 0.11, 12, 64), this.gateCold);
       m.position.copy(g.pos);
@@ -184,7 +213,35 @@ export class SceneView {
     }
   }
 
-  update(dt: number, alpha: number, game: Game, pos: THREE.Vector3, cam: THREE.Camera) {
+  /** The rope flies out over a few frames, then hangs taut from the player's hand. */
+  private drawLasso(dt: number, alpha: number, game: Game, hand: THREE.Object3D, cam: THREE.Camera) {
+    const p = game.player;
+    this.level.hooks.forEach((h, i) => {
+      this.hooks[i].position.lerpVectors(h.prev, h.pos, alpha);
+      // A hook you've just passed can end up right against the lens.
+      this.hooks[i].visible = h === p.hook || this.hooks[i].position.distanceTo(cam.position) > 4.5;
+      if (h === p.hook) this.lastHook.copy(this.hooks[i].position);
+      if (h === p.target) this.reticle.position.copy(this.hooks[i].position).y += 0.36;
+    });
+    this.reticle.visible = !!p.target;
+    this.reticle.quaternion.copy(cam.quaternion);
+    this.reticle.scale.setScalar(1 + Math.sin(game.time * 7) * 0.07);
+
+    this.throwT = Math.max(0, Math.min(1, this.throwT + (p.hook ? dt / 0.09 : -dt / 0.12)));
+    const show = this.throwT > 0 && !!p.hook || this.throwT > 0.05 && p.move === 'Swing jump';
+    this.rope.visible = this.loop.visible = show;
+    if (!show) return;
+    const from = hand.getWorldPosition(new THREE.Vector3()), to = from.clone().lerp(this.lastHook, this.throwT);
+    const d = to.clone().sub(from), l = Math.max(0.01, d.length());
+    this.rope.position.copy(from).addScaledVector(d, 0.5);
+    this.rope.scale.set(1, l, 1);
+    this.rope.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.divideScalar(l));
+    this.loop.position.copy(to);
+    this.loop.quaternion.copy(this.rope.quaternion);
+  }
+
+  update(dt: number, alpha: number, game: Game, pos: THREE.Vector3, cam: THREE.Camera, hand: THREE.Object3D) {
+    this.drawLasso(dt, alpha, game, hand, cam);
     this.level.movers.forEach((m, i) => {
       this.movers[i].position.lerpVectors(m.body.prevPos, m.body.pos, alpha);
       this.movers[i].quaternion.slerpQuaternions(m.body.prevQuat, m.body.quat, alpha);
