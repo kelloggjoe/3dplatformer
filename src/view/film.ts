@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Character, type Stance } from './character';
-import { cel } from './paint';
+import { canvas, cel } from './paint';
 
 export type V3 = [number, number, number];
 /** One camera set-up. In the hub, measured from where you start, looking the way you'll face. */
@@ -24,7 +24,7 @@ export const toss = (t: number, t0: number, t1: number, a: V3, b: V3, up: number
 
 type Pose = Partial<Omit<Stance, 'at' | 'yaw'>>;
 const REST: Omit<Stance, 'at' | 'yaw'> = { tilt: [0, 0, 0], head: [0, 0, 0], drop: 0, H: [[-0.42, -0.08, 0.02], [0.42, -0.08, 0.02]], F: [[-0.16, -0.68, 0.02], [0.16, -0.68, 0.02]], fall: 0, wind: 0, squash: 1 };
-/** The Drifter's whole acting range. */
+/** The Cowboy's whole acting range. */
 export const POSE = {
   stand: {},
   sit: { F: [[-0.16, -0.42, 0.36], [0.16, -0.42, 0.36]], H: [[-0.38, 0.02, 0.28], [0.38, 0.02, 0.28]] },
@@ -68,6 +68,20 @@ export function flail(q: Omit<Stance, 'at' | 'yaw'>, t: number) {
 }
 export interface Script { length: number; cuts: Cut[]; cues: Cue[]; act: (t: number, dt: number) => void }
 
+const soft = () => canvas(32, 32, (x) => { const g = x.createRadialGradient(16, 16, 0, 16, 16, 15); g.addColorStop(0, '#fff'); g.addColorStop(1, '#fff0'); x.fillStyle = g; x.fillRect(0, 0, 32, 32); });
+/** The one from the title screen. It's a small solar system. */
+export function planet(to: THREE.Object3D, at: V3, size: number, face: [string, string, string], ring: string) {
+  const t = canvas(1024, 512, (x) => {
+    const oval = (from: number, to: number) => { for (const [r, w, a] of [[1, 26, 0.95], [0.86, 12, 0.6], [0.76, 30, 0.8]]) { x.globalAlpha = a; x.lineWidth = w; x.strokeStyle = ring; x.beginPath(); x.ellipse(0, 0, 480 * r, 118 * r, 0, from, to); x.stroke(); } x.globalAlpha = 1; };
+    x.translate(512, 256); x.rotate(-0.16); oval(Math.PI, Math.PI * 2);
+    x.save(); x.beginPath(); x.arc(0, 0, 218, 0, 7); x.clip(); const g = x.createLinearGradient(-200, -160, 200, 160); face.forEach((c, i) => g.addColorStop(i / 2, c)); x.fillStyle = g; x.fillRect(-256, -256, 512, 512); x.globalAlpha = 0.16; x.fillStyle = '#fff'; for (const [y, h] of [[-150, 22], [-92, 40], [-10, 16], [44, 46], [128, 20]]) { x.beginPath(); x.ellipse(0, y, 260, h, 0, 0, 7); x.fill(); } x.restore(); oval(0, Math.PI);
+  });
+  const o = new THREE.Mesh(new THREE.PlaneGeometry(size * 2, size), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, fog: false })); o.position.set(...at); o.renderOrder = -1; to.add(o); return o;
+}
+
+/** How a set is lit: one hard light, very little fill, an edge from behind, and air you can see. */
+export interface Mood { fill: number; key: number; keyColor: number; rim: number; rimPower: number; haze: number; near: number; far: number; /** The same, out in the street: the building against the sky. */ out: { fill: number; key: number; rim: number; rimPower: number; near: number; far: number; haze: number }; /** Light falling through the room: from, to, how wide at the bottom, colour, strength. */ shafts: [from: V3, to: V3, r: number, color: number, power: number][] }
+
 /** A silent short: its own set, its own light, and a last scene out in the hub itself. */
 export class Film {
   set = new THREE.Scene();
@@ -75,15 +89,31 @@ export class Film {
   tail = new THREE.Group();
   hero = new Character();
   sun = new THREE.DirectionalLight(0xfff0d8, 2.2);
+  /** Always on the far side of whoever is being filmed, so everyone has an edge. */
+  private rim = new THREE.DirectionalLight(0xffffff, 1);
+  private fill: THREE.HemisphereLight;
+  private full: number;
+  private fog = new THREE.Fog(0, 5, 40);
+  private clock = { value: 0 };
+  private motes: THREE.Points;
+  private inside: THREE.Object3D[] = [];
   t = 0;
   script!: Script;
   private cue = 0;
   private a = new THREE.Vector3();
   private b = new THREE.Vector3();
 
-  constructor(spawn: THREE.Vector3, facing: number, sky: { top: number; low: number; hemi: number; ground: number; power: number }) {
+  constructor(spawn: THREE.Vector3, facing: number, sky: { top: number; low: number; hemi: number; ground: number; power: number }, private mood: Mood) {
     this.tail.position.copy(spawn); this.tail.rotation.y = facing;
-    this.set.add(new THREE.HemisphereLight(sky.hemi, sky.ground, sky.power), this.sun, this.sun.target);
+    this.fill = new THREE.HemisphereLight(sky.hemi, sky.ground, sky.power); this.full = sky.power;
+    this.set.add(this.fill, this.sun, this.sun.target, this.rim, this.rim.target); this.set.fog = this.fog;
+    for (const [from, to, r, color, power] of mood.shafts) {
+      const a = new THREE.Vector3(...from), d = new THREE.Vector3(...to).sub(a), l = d.length(), g = new THREE.CylinderGeometry(r, r * 0.22, l, 36, 1, true).translate(0, l / 2, 0);
+      const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { c: { value: new THREE.Color(color).multiplyScalar(power) }, t: this.clock }, vertexShader: 'varying vec2 u; varying vec3 n, e; void main(){ u = uv; vec4 q = modelViewMatrix * vec4(position, 1.); n = normalize(normalMatrix * normal); e = normalize(-q.xyz); gl_Position = projectionMatrix * q; }', fragmentShader: 'uniform vec3 c; uniform float t; varying vec2 u; varying vec3 n, e; void main(){ float a = pow(abs(dot(normalize(n), normalize(e))), 2.2); a *= smoothstep(0., .12, u.y) * pow(1. - u.y, .8); a *= .82 + .18 * sin(u.x * 43. + sin(u.y * 6. + t * .5) * 2.); gl_FragColor = vec4(c * a, 1.); }' }));
+      m.position.copy(a); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); m.renderOrder = 5; this.set.add(m); this.inside.push(m);
+    }
+    { const n = 260, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { p[i * 3] = (Math.sin(i * 91.7) * 43758.5 % 1) * 9; p[i * 3 + 1] = 0.4 + Math.abs(Math.sin(i * 37.3) * 9631.7 % 1) * 5; p[i * 3 + 2] = (Math.sin(i * 17.9) * 7531.3 % 1) * 6; }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); this.motes = new THREE.Points(g, new THREE.PointsMaterial({ color: mood.keyColor, size: 0.05, map: soft(), transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending })); this.motes.frustumCulled = false; this.set.add(this.motes); this.inside.push(this.motes); }
     this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0005; this.sun.shadow.normalBias = 0.05;
     const c = this.sun.shadow.camera; c.left = c.bottom = -13; c.right = c.top = 13; c.near = 1; c.far = 60;
     const dome = new THREE.Mesh(new THREE.SphereGeometry(180, 24, 12), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { a: { value: new THREE.Color(sky.top) }, b: { value: new THREE.Color(sky.low) } }, vertexShader: 'varying float h; void main(){ h = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying float h; uniform vec3 a, b; void main(){ gl_FragColor = vec4(mix(b, a, smoothstep(-.02, .5, h)), 1.);\n#include <colorspace_fragment>\n}' }));
@@ -107,7 +137,16 @@ export class Film {
     this.a.set(...mix3(s.from, s.to ?? s.from, k)); this.b.set(...mix3(s.look, s.lookTo ?? s.look, k));
     if (s.hub) { this.tail.updateMatrixWorld(); this.tail.localToWorld(this.a); this.tail.localToWorld(this.b); }
     if (s.shake && !still) { this.a.y += Math.sin(this.t * 61) * s.shake; this.a.x += Math.sin(this.t * 47) * s.shake; }
+    // Somebody is holding this camera, and breathing.
+    if (!still) { const t = this.t, q = this.a.distanceTo(this.b) * 0.0035; this.b.x += (Math.sin(t * 1.1) + Math.sin(t * 2.7 + 1) * 0.4) * q; this.b.y += (Math.sin(t * 0.9 + 2) + Math.sin(t * 3.1) * 0.35) * q; }
     cam.position.copy(this.a); cam.lookAt(this.b);
+    if (!s.hub) {
+      const m = this.mood, street = this.a.x > 30, o = street ? m.out : m; this.clock.value = this.t;
+      this.fill.intensity = this.full * o.fill; this.sun.intensity = o.key; this.sun.color.setHex(m.keyColor); this.rim.color.setHex(o.rim); this.rim.intensity = o.rimPower;
+      this.fog.color.setHex(o.haze); this.fog.near = o.near; this.fog.far = o.far; for (const q of this.inside) q.visible = !street;
+      this.rim.target.position.copy(this.b); this.rim.position.subVectors(this.b, this.a).setY(0).normalize().multiplyScalar(9).add(this.b); this.rim.position.y += 6.5; this.rim.position.x += 2;
+      this.motes.position.set(Math.sin(this.t * 0.21) * 0.6, Math.sin(this.t * 0.17) * 0.4, this.t * 0.06);
+    }
     // On a narrow screen, stand back rather than cut people off.
     const f = Math.min(100, (Math.atan((Math.tan(((s.fov ?? 40) * Math.PI) / 360) * Math.max(1.6, cam.aspect)) / cam.aspect) * 360) / Math.PI); if (cam.fov !== f) { cam.fov = f; cam.updateProjectionMatrix(); }
   }

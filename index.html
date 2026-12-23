@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Masked Drifter</title>
-<meta name="claude:search" content="Masked Drifter, a playable 3D platformer with a space cowboy theme, in the browser. Open hubs in the style of Super Mario Odyssey, each with thirteen to seventeen golden cowboy hats to find through platforming challenges and secrets, two hidden New York team patches, and a boss fight with three hearts. The player runs, triple jumps, wall jumps, dives, rolls like a tumbleweed, swings from a lasso, bounces off drones, and earns spur boots for rail grinding and wall running and a poncho for gliding. Also has a movement gym, four timed obstacle courses with medals and ghosts, and live tuning sliders. Works with keyboard and mouse, gamepad or touch.">
+<title>Space Cowboy</title>
+<meta name="claude:search" content="Space Cowboy, a playable 3D platformer in the browser. Open hubs in the style of Super Mario Odyssey, each with fourteen to seventeen golden cowboy hats to find through platforming challenges and secrets, two hidden New York team patches, and a boss fight with three hearts. The player runs, triple jumps, wall jumps, dives, rolls like a tumbleweed, swings from a lasso, bounces off drones, and earns spur boots for rail grinding and wall running and a poncho for gliding. Also has a movement gym, four timed obstacle courses with medals and ghosts, and live tuning sliders. Works with keyboard and mouse, gamepad or touch.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
@@ -49,7 +49,7 @@
 <aside id="panel" hidden aria-label="Tuning"></aside>
 
 <main id="menu">
-  <h1 id="logo" aria-label="Masked Drifter"><span>Masked</span><svg viewBox="0 0 64 34" aria-hidden="true"><path d="M2 20c9 13 51 13 60 0-6 4-10 4-15 3L43 6c-2-5-7-3-11-1-4-2-9-4-11 1l-4 17c-5 1-9 1-15-3z"/></svg><span>Drifter</span></h1>
+  <h1 id="logo" aria-label="Space Cowboy"><span>Space</span><span>C<i>o<svg viewBox="0 0 64 34" aria-hidden="true"><path d="M2 20c9 13 51 13 60 0-6 4-10 4-15 3L43 6c-2-5-7-3-11-1-4-2-9-4-11 1l-4 17c-5 1-9 1-15-3z"/></svg></i>wboy</span></h1>
   <nav id="list" aria-label="Menu">
     <button id="play" class="big" type="button">Play</button>
     <button id="worldsBtn" class="big" type="button" data-pane="worldsPane">Worlds</button>
@@ -59,6 +59,7 @@
     <button type="button" data-pane="guidePane">Action guide</button>
     <button id="practiceBtn" type="button" data-pane="practicePane">Practice</button>
     <button id="tuneBtn" type="button" data-pane="optionsPane">Options</button>
+    <button id="soundsBtn" type="button" data-pane="soundsPane">Sounds</button>
   </nav>
   <div id="pane" hidden>
     <button id="paneBack" type="button" aria-label="Close">Back</button>
@@ -98,12 +99,13 @@
     </section>
     <section id="practicePane" hidden><h2>Practice</h2><p>A yard to try every move in, and four timed courses.</p><div id="courses"></div></section>
     <section id="optionsPane" hidden><h2>Options</h2><div id="options"></div></section>
+    <section id="soundsPane" hidden><h2>Sounds</h2><div id="sounds"></div></section>
   </div>
   <footer><span id="menuInfo"></span><span class="hint"><kbd id="hintMove"></kbd> Select</span><span class="hint"><kbd id="hintGo"></kbd> Confirm</span><span class="hint" id="hintOut" hidden><kbd id="hintBack"></kbd> Back</span><span class="tap">Tap to select</span></footer>
 </main>
 
 <main id="end" hidden>
-  <h1>Ride on, Drifter</h1>
+  <h1>Happy trails, Space Cowboy</h1>
   <p id="endText"></p>
   <dl><dt>Hats</dt><dd id="endHats"></dd><dt>Patches</dt><dd id="endPatches"></dd><dt>Time</dt><dd id="endTime"></dd><dt>Falls</dt><dd id="endFalls"></dd></dl>
   <button id="endBtn" type="button">Keep exploring</button>

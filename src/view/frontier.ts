@@ -70,7 +70,7 @@ const shared: { brand?: THREE.Texture; poster?: THREE.Texture } = {};
 export function surface() {
   shared.brand ??= canvas(128, 128, (x) => { x.translate(14, 14); brand(x, '#fff'); });
   shared.poster ??= rodeo(1024, 640);
-  return painted('frontier', { uBrand: { value: shared.brand }, uPoster: { value: shared.poster } }, `uniform sampler2D uBrand, uPoster;
+  return painted('frontier', { uBrand: { value: shared.brand }, uPoster: { value: shared.poster }, uT: clock }, `uniform sampler2D uBrand, uPoster; uniform float uT;
         const vec3 SAND = ${glsl(F.sand)}, SUN = ${glsl(F.sun)}, ORANGE = ${glsl(F.orange)}, RED = ${glsl(F.red)}, SHADE = ${glsl(F.shade)}, WOOD = ${glsl(F.wood)}, TURQ = ${glsl(F.turq)}, BONE = ${glsl(F.bone)}, RUST = ${glsl(F.rust)}, IRON = ${glsl(F.iron)};
         // Layers laid down one sea at a time: thick pale sandstone over thin red shale.
         vec3 strata(vec3 p, float along) {
@@ -173,6 +173,8 @@ export function surface() {
         }
         // Whatever the sun misses goes violet, and the canyon keeps its own dusk.
         base *= mix(vec3(.66, .5, .74), vec3(1.), lit);
+        // Clouds go over, slowly.
+        base *= mix(vec3(1.), vec3(.8, .72, .88), smoothstep(.56, .64, soft(vW.xz * .017 + vec2(uT * .02, uT * .011)) * .75 + soft(vW.xz * .06 + uT * .03) * .25) * lit * step(-13., vW.y));
         if (skin == 20. || skin == 28.) base = mix(base, base * vec3(.5, .4, .72) + SHADE * .12, smoothstep(-6., -34., vW.y) * .8);
         // Down the well there's no sun, only lamps.
         { float in0 = step(-37., vW.x) * step(vW.x, -4.9) * step(-18.1, vW.z) * step(vW.z, 17.1) * step(-14.3, vW.y) * step(vW.y, -8.4);
@@ -350,22 +352,22 @@ export class Frontier implements Stage {
 
     // ── Saloon: front on the main street ──
     const W = -Math.PI / 2, E = Math.PI / 2, S = 0, N = Math.PI;
-    { const f = face(9, 0, 20.5, W); f.door(0, 2.4, 2.1, red); for (const a of [-4.2, 4.2]) f.window(a, 1.3, 1.9, 1.3, 1); f.sign('mug', 0, 3.85, 3.6); for (const a of [-4.4, 4.4]) f.window(a, 3.85, 1.5, 1.2, 1); f.wanted(0, 2.05, 1.25, 0.05); f.wanted(2, -2, 1.2, -0.07);
-      const b = face(15.5, 0, 14, N); b.window(-3.6, 2.6, 1.7, 1.8, 1); b.window(3.6, 2.6, 1.7, 1.8, 1); b.poster(0, 0, 2.6, 3.6, 0.02); const c = face(15.5, 0, 27, S); c.door(3); c.window(-2.6, 2.6); for (const z of [15, 20.5, 26]) { put(C(0.16, 0.2, 0.32, 7), cel(0xffc860, { emissive: 0xffa030, emissiveIntensity: 0.6 }), 6.6, 1.75, z); put(C(0.02, 0.02, 0.3, 4), iron, 6.6, 2, z); } }
+    { const f = face(9, 0, 20.5, W); f.door(0, 2.4, 2.1, red); for (const a of [-4.2, 4.2]) f.window(a, 1.3, 1.9, 1.3, 1); f.sign('mug', 0, 3.85, 3.6); for (const a of [-4.4, 4.4]) f.window(a, 3.85, 1.5, 1.2, 1); for (const a of [-4.4, -1.4]) f.window(a, 6.3, 1.4, 1.6, a < -2 ? 1 : 0); for (const a of [1.7, 4.6]) f.window(a, 6.2, 1.5, 1.7, 1); f.on(B(13.4, 0.34, 0.5), wood, 0, 7.6, 0.16); for (let i = 0; i < 9; i++) f.on(B(0.22, 0.42, 0.42), pale, i * 1.6 - 6.4, 7.25, 0.18); f.wanted(0, 2.05, 1.25, 0.05); f.wanted(2, -2, 1.2, -0.07);
+      const b = face(15.5, 0, 14, N); b.window(-3.6, 2.6, 1.7, 1.8, 1); b.window(3.6, 2.6, 1.7, 1.8, 1); b.poster(0, 0, 2.6, 3.6, 0.02); for (const a of [-3.6, 0, 3.6]) b.window(a, 5.8, 1.5, 1.6, a ? 1 : 0); const c = face(15.5, 0, 27, S); c.door(3); c.window(-2.6, 2.6); c.window(-3, 5.7, 1.5, 1.6, 1); c.window(2.8, 5.7, 1.5, 1.6); for (const z of [15, 20.5, 26]) { put(C(0.16, 0.2, 0.32, 7), cel(0xffc860, { emissive: 0xffa030, emissiveIntensity: 0.6 }), 6.6, 1.75, z); put(C(0.02, 0.02, 0.3, 4), iron, 6.6, 2, z); } }
     // ── Sheriff ──
-    { const f = face(10, 0, 0, W); const m = mural(8.6, 4.6); m.position.set(0.6, 3.9, 0.03); f.g.add(m); f.door(-3.6, 1.7, 2.6); const s = face(17, 0, 5, S); s.sign('star', 0, 5, 3.4); s.door(0); s.window(-4, 2.3); s.window(4, 2.3); for (const [k, a] of [[0, -2.1], [1, 1.7], [2, 2.5]]) s.wanted(k, a, 1.7, (a % 1) * 0.1); for (const a of [-4, 4]) for (let i = -2; i < 3; i++) s.on(B(0.06, 1.7, 0.06), iron, a + i * 0.3, 2.3, 0.2); const n = face(17, 0, -5, N); n.window(-3.5, 3); n.window(3.5, 3); for (let i = 0; i < 7; i++) { s.on(C(0.17, 0.17, 0.7, 7).rotateX(E), wood, i * 1.9 - 5.7, 5.95 - (Math.abs(i - 3) < 2 ? 9 : 0), 0.2); } }
+    { const f = face(10, 0, 0, W); const m = mural(8.6, 4.6); m.position.set(0.6, 3.9, 0.03); f.g.add(m); f.door(-3.6, 1.7, 2.6); const s = face(17, 0, 5, S); s.sign('star', 0, 4.7, 3.4); for (const a of [-4.4, 0, 4.4]) s.window(a, 7.4, 1.4, 1.5, a ? 0 : 1); for (const [q, z] of [[f, 0], [s, 0]] as const) q.on(B(q === f ? 10.3 : 14.3, 0.3, 0.45), pale, 0, 9.1, 0.14 + z); s.door(0); s.window(-4, 2.3); s.window(4, 2.3); for (const [k, a] of [[0, -2.1], [1, 1.7], [2, 2.5]]) s.wanted(k, a, 1.7, (a % 1) * 0.1); for (const a of [-4, 4]) for (let i = -2; i < 3; i++) s.on(B(0.06, 1.7, 0.06), iron, a + i * 0.3, 2.3, 0.2); const n = face(17, 0, -5, N); n.window(-3.5, 3); n.window(3.5, 3); n.window(-3.5, 6.6); n.window(3.5, 6.6); for (let i = 0; i < 7; i++) { s.on(C(0.17, 0.17, 0.7, 7).rotateX(E), wood, i * 1.9 - 5.7, 5.95 - (Math.abs(i - 3) < 2 ? 9 : 0), 0.2); } }
     // ── General store, formerly a freighter ──
-    { const f = face(-10, 0, 22, E); f.door(0.4, 2, 2.9, turq); f.sign('crate', 0.4, 4.7, 3.2); for (const a of [-2.8]) { f.on(C(0.75, 0.75, 0.2, 14).rotateX(E), iron, a, 3.2, 0.06); f.on(C(0.55, 0.55, 0.24, 14).rotateX(E), glass, a, 3.2, 0.08); }
+    { const f = face(-10, 0, 22, E); f.door(0.4, 2, 2.9, turq); f.sign('crate', 0.4, 4.9, 3.6); for (const a of [-4.6, 4.8]) { f.on(C(0.62, 0.62, 0.2, 14).rotateX(E), iron, a, 6.6, 0.06); f.on(C(0.44, 0.44, 0.24, 14).rotateX(E), glass, a, 6.6, 0.08); } for (const a of [-2.8]) { f.on(C(0.75, 0.75, 0.2, 14).rotateX(E), iron, a, 3.2, 0.06); f.on(C(0.55, 0.55, 0.24, 14).rotateX(E), glass, a, 3.2, 0.08); }
       const n = face(-18, 0, 18, N); for (let i = 0; i < 4; i++) { n.on(C(0.85, 0.85, 0.2, 14).rotateX(E), iron, i * 3.4 - 5.1, 3, 0.06); n.on(C(0.62, 0.62, 0.24, 14).rotateX(E), glass, i * 3.4 - 5.1, 3, 0.08); } const s = face(-18, 0, 31, S); s.poster(1, 1, 3.2, 5, -0.02); const w = face(-26, 0, 24.5, W);
       for (const a of [-3.6, 0, 3.6]) { w.on(C(1.15, 1.5, 1.7, 10, ).rotateX(E), iron, a, 3, 0.8); w.on(C(1, 1.2, 0.3, 10).rotateX(E), dark, a, 3, 1.62); }
-      const d = group(-23, 6.4, 28.2); put(C(0.1, 0.16, 2.6, 6), iron, 0, 1.3, 0, 0, 0, 0, d); put(new THREE.SphereGeometry(1.5, 12, 5, 0, 7, 0, 1.05).rotateX(Math.PI), cream, 0, 4, 0, 0, 0.7, 0.3, d); }
+      const d = group(-23.4, 8.4, 28.8); put(C(0.1, 0.16, 2.6, 6), iron, 0, 1.3, 0, 0, 0, 0, d); put(new THREE.SphereGeometry(1.5, 12, 5, 0, 7, 0, 1.05).rotateX(Math.PI), cream, 0, 4, 0, 0, 0.7, 0.3, d); }
     // ── Stable ──
-    { const f = face(-15, 0, -12.2, E); f.door(0, 3, 2.9, rust); f.sign('shoe', 4, 2.6, 1.9); const s = face(-22.5, 0, -2, S); s.poster(0, -3.6, 1.9, 3.4, 0.03); s.window(2.8, 1.9, 1.5, 1.3); s.window(5.4, 1.9, 1.5, 1.3); const n = face(-22.5, 0, -16, N); n.window(-3, 1.9, 1.5, 1.3); n.window(3, 1.9, 1.5, 1.3); }
+    { const f = face(-15, 0, -12.2, E); f.door(0, 3, 2.9, rust); f.sign('shoe', 0, 4.4, 3); f.window(4.6, 4.5, 1.4, 1.4); f.window(-2.9, 4.5, 1.4, 1.4, 1); const s = face(-22.5, 0, -2, S); s.poster(0, -3.6, 1.9, 3.4, 0.03); s.window(2.8, 1.9, 1.5, 1.3); s.window(5.4, 1.9, 1.5, 1.3); for (const a of [-4.6, 0, 3.4]) s.window(a, 4.6, 1.5, 1.4, a ? 0 : 1); const n = face(-22.5, 0, -16, N); n.window(-3, 1.9, 1.5, 1.3); n.window(3, 1.9, 1.5, 1.3); }
     // ── Line shack at the bottom of the hill ──
     { const w = face(65, 1, 75, N); w.sign('bolt', 5.6, 3.6, 2.4); w.wanted(0, -4.2, 1.8, 0.05); w.window(-6, 2.6); skull(w.g, 0.62, 0, 4.35, 0.3); }
 
     // ── The gate: the biggest head anybody ever found ──
-    { const g = group(0, 0, -39.5, 0); skull(g, 1.75, 0, 11.4, 1.1); for (const s of [-1, 1]) { put(B(2.5, 0.5, 2.6), wood, s * 5.5, 9.1, 0, 0, 0, 0, g); put(taper([[s * 5.5, 9.3, 0], [s * 6.4, 10.4, 0], [s * 5.9, 11.8, 0]], [0.5, 0.36, 0.05], 7), bone, 0, 0, 0, 0, 0, 0, g); for (let i = 0; i < 3; i++) put(new THREE.TorusGeometry(1.42, 0.07, 5, 4).rotateX(E).rotateY(Math.PI / 4), rope, s * 5.5, 5.6 + i * 0.2, 0, 0, 0, 0, g); }
+    { const g = group(0, 0, -39.5, 0); skull(g, 1.75, 0, 12.3, 0.45); put(B(0.7, 2.6, 0.5), wood, 0, 11.2, -0.3, 0, 0, 0, g); for (const s of [-1, 1]) { put(B(2.5, 0.5, 2.6), wood, s * 5.5, 9.1, 0, 0, 0, 0, g); put(taper([[s * 5.5, 9.3, 0], [s * 6.4, 10.4, 0], [s * 5.9, 11.8, 0]], [0.5, 0.36, 0.05], 7), bone, 0, 0, 0, 0, 0, 0, g); for (let i = 0; i < 3; i++) put(new THREE.TorusGeometry(1.42, 0.07, 5, 4).rotateX(E).rotateY(Math.PI / 4), rope, s * 5.5, 5.6 + i * 0.2, 0, 0, 0, 0, g); }
       // Steel bars either side, bent outwards. From the inside.
       for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const x = s * (7.3 + i * 0.95), b = Math.max(0, 1 - Math.abs(i - 2) * 0.42) * 1.6; put(taper([[x, -0.2, 0], [x, 1.4, b * 0.5], [x + s * b * 0.3, 2.6, b], [x, 3.8, b * 0.3]], [0.12, 0.12, 0.12, 0.1], 6), iron, 0, 0, 0.6, 0, 0, 0, g); } }
 

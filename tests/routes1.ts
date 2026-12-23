@@ -1,4 +1,5 @@
 import { Vector3 } from 'three';
+import { CHIMNEYS } from '../src/sim/hubs/hub1';
 import { at, type Rider } from './rider';
 import { CAVES } from '../src/sim/hubs/well';
 import { aboard, POND, STACK } from '../src/sim/hubs/canyon';
@@ -44,15 +45,13 @@ export const hub1: Record<string, (b: Rider) => void> = {
     b.runTo(at(-30, -97.4)); b.drones(d.slice(7), at(-30, -110)); b.take('fly');
   },
   pound(b) {
-    b.settle(0, 13); b.pound();
-    // Porch, saloon roof, ring, bank roof.
-    b.path([3.2, 20]); b.jumpTo(at(7.6, 20.6)); b.runTo(at(8, 20.8)); b.jumpTo(at(12, 21)); b.settle(17, 21); b.pound();
-    b.runTo(at(15.6, 15)); const ring = b.hub.hooks[0].pos; b.jump(ring.x, ring.z); b.swing([ring], at(16, -2)); b.land(16, 0); b.settle(17, 0); b.pound();
-    b.path([5, 1], [-11, -5]); b.settle(-11.6, -5); b.jumpTo(at(-14, -5)); b.jumpTo(at(-17, -6)); b.settle(-22, -9); b.pound();
-    b.path([-33, 10], [-41.5, 24]); b.jumpTo(at(-52, 24)); b.settle(-53, 24); b.pound();
+    const [bar, bank, store, barn] = CHIMNEYS, p = b.p, up = (q: { x: number; y: number; z: number }) => { b.jumpTo(at(q.x, q.z)); b.settle(q.x, q.z, 0.3); if (Math.abs(p.pos.y - q.y) > 0.2) b.fail('not on the chimney'); b.pound(); };
+    b.path([3.2, 22.5]); b.jumpTo(at(7.6, 23)); b.settle(7.6, 22.4); b.jumpTo(at(7.8, 18)); b.settle(7.8, 17.5); b.jumpTo(at(11, 17.5)); b.settle(17.4, 18.6); up(bar);
+    b.runTo(at(15.6, 15)); const ring = b.hub.hooks[0].pos; b.jump(ring.x, ring.z); b.swing([ring], at(16, -2)); b.land(16, 0); b.settle(16.4, -1); up(bank);
+    b.path([5, 1], [-11, -5]); b.settle(-11.6, -5); b.jumpTo(at(-14, -5)); b.settle(-14, -3.6); b.jumpTo(at(-16, -0.6)); b.settle(-16.4, -0.6); b.jumpTo(at(-18, -5)); b.settle(-20.6, -7.4); up(barn);
+    b.path([-13, -9], [-8.6, 6], [-6, 26]); b.jumpTo(at(-9, 26)); b.settle(-9, 26); b.jumpTo(at(-8.4, 29)); b.settle(-8.4, 30.2); b.jumpTo(at(-8.4, 32.8)); b.settle(-8.4, 32.4); b.jumpTo(at(-12, 29.4)); b.settle(-16.6, 25.6); up(store);
     if (!b.hat('pound').shown) b.fail('too slow');
-    b.log.push(`clock ${b.a.clock?.left}`);
-    b.runTo(at(-49.8, 23.6)); b.longTo(at(-38, 21)); b.path([-29, 14], [-20, 14.5]); b.take('pound');
+    b.log.push(`clock ${b.g.time.toFixed(1)}`); b.path([-8, 20], [0, 13]); b.take('pound');
   },
   well(b) {
     b.path([-4, 14]); b.settle(-9.4, 10); b.jumpTo(at(-13, 10));
@@ -141,7 +140,7 @@ export const hub1: Record<string, (b: Rider) => void> = {
 
 /** Out to the windmill and up on a blade. */
 function windmill(b: Rider) {
-  b.path([0, 14], [-9, 12], [-10.5, 1], [-36, -8]);
+  b.path([0, 14], [-9, 12], [-10.5, 3], [-32.5, 2], [-36, -8]);
   b.runTo(at(-39.6, -8)); const h = b.hub.hooks;
   // Town hook is 0; canyon hooks 1 to 3, blades 4 to 7.
   b.jump(-48, -8); b.swing([h[1].pos], at(-60, -8)); b.land(-60, -8);

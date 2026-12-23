@@ -1,4 +1,5 @@
-import { CapsuleGeometry, Group, type PerspectiveCamera, Mesh, MeshBasicMaterial, SphereGeometry, Vector3 } from 'three';
+import { arrive, depart } from './ui/arrive';
+import { CapsuleGeometry, Color, Group, type PerspectiveCamera, Mesh, MeshBasicMaterial, SphereGeometry, Vector3 } from 'three';
 import './ui/style.css';
 import { Sound } from './audio';
 import { Input } from './input';
@@ -10,6 +11,7 @@ import ghosts from './sim/ghosts.json';
 import { buildLevel } from './sim/level';
 import { IDLE, type GameEvent } from './sim/player';
 import { DEFAULTS, type Tuning } from './sim/tuning';
+import { buildSounds, jukebox } from './ui/sounds';
 import { StoryUI } from './ui/story';
 import { Menu } from './ui/menu';
 import { buildOptions, buildPanel, load, save, SETTINGS, type Settings } from './ui/panel';
@@ -192,7 +194,7 @@ $('play').onclick = () => setPlaying(true);
 // Browsers keep a page quiet until it's touched, so the title gets its music with the first press.
 for (const e of ['pointerdown', 'keydown'] as const) addEventListener(e, () => sound.unlock(), { once: true });
 $('filmBtn').onclick = () => { setPlaying(true); story()?.home(); game.events.length = 0; roll(); };
-$('skip').onclick = () => cut();
+$('skip').onclick = () => { if (film) cut(); else if (shots[0]?.set) { shots = shots.filter((q) => q.set !== shots[0].set); if (!shots.length) { camera.snap(game.player.pos, camera.yaw); hero.reset(game.player); } } };
 $('talk').onclick = () => story()?.next();
 canvas.addEventListener('pointerdown', () => { if (playing && !input.locked) story()?.next(); });
 $('homeBtn').onclick = () => { setPlaying(true); story()?.home(); };
@@ -214,7 +216,7 @@ $('wipe').onclick = () => {
 $('endBtn').onclick = () => { $('end').hidden = true; setPlaying(true); };
 $('pauseBtn').onclick = () => setPlaying(false);
 buildOptions($('options'), settings, () => { applySettings(); }, () => toggleTune(true));
-list.onOpen = (id) => { calm(); if (id === 'optionsPane') buildOptions($('options'), settings, () => applySettings(), () => toggleTune(true)); };
+list.onOpen = (id) => { calm(); if (id === 'soundsPane') buildSounds($('sounds'), sound); if (id === 'optionsPane') buildOptions($('options'), settings, () => applySettings(), () => toggleTune(true)); };
 list.onMove = () => sound.play('menu');
 addEventListener('blur', () => { if (playing && panel.hidden && input.device !== 'gamepad') setPlaying(false); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && playing) setPlaying(false); sound.rest(document.hidden); });
@@ -253,17 +255,19 @@ function keep() { if (progress.time > 0) save('story', progress); }
 setInterval(() => { if (playing && story()) keep(); }, 5000);
 
 /** A short look at something, then back to the player. `live` keeps the world moving. */
-interface Shot { from: Vector3; look: Vector3; to?: Vector3; hold: number; live?: boolean; t: number }
+interface Shot { from: Vector3; look: Vector3; to?: Vector3; pan?: Vector3; hold: number; live?: boolean; t: number; /** Called every frame with the time before and after it. */ act?: (was: number, now: number) => void; /** Skipping one skips them all. */ set?: string }
 let shots: Shot[] = [], hitStop = 0, lastBeat = 0, leaving = false;
 const shoot = (...s: Omit<Shot, 't'>[]) => { if (!shots.length) input.drain(); shots.push(...s.map((q) => ({ ...q, t: 0 }))); };
 let fadeAt = 0;
 /** Fade to the given strength over `secs`. */
 function fade(to: number, secs: number) { const f = $('fade'); f.style.transition = secs ? `opacity ${secs}s linear` : 'none'; f.style.opacity = String(to); fadeAt = to; }
 
+/** In a little, and round a little: a camera on a crane, not on a stick. */
+const drift = (from: Vector3, look: Vector3, way: number) => { const d = look.clone().sub(from); return from.clone().addScaledVector(d, 0.14).add(new Vector3(-d.z, 0, d.x).multiplyScalar(0.13 * way)).setY(from.y + d.y * 0.14 + Math.min(2, d.length() * 0.04)); };
 function goHub(i: number, arrive = false) {
   leaving = false; cheer = null; near = 0; hero.cheer(0, -1, drawn, 0);
   shots = [];
-  $('banner').classList.remove('on');
+  $('banner').classList.remove('on'); depart();
   const a = new Adventure(buildHub(i), tuning, progress);
   enter(a);
   dress();
@@ -273,9 +277,9 @@ function goHub(i: number, arrive = false) {
   if (!progress.seen[i]) return roll();
   if (arrive) {
     const t = a.hub.tour;
-    t.forEach(([from, look], k) => shoot({ from, look, to: from.clone().lerp(look, 0.12), hold: k === t.length - 1 ? 1.6 : 2.2, live: true }));
+    t.forEach(([from, look], k) => shoot({ from, look, to: drift(from, look, k % 2 ? -1 : 1), hold: k === t.length - 1 ? 2.2 : 2.8, live: true }));
   }
-  ui.banner(a.hub.name, arrive ? 5.5 : 3.5);
+  announce(a, arrive ? 5.5 : 4.2);
 }
 
 /** Everything you've been given, sewn on. */
@@ -292,7 +296,7 @@ function roll() {
   const a = story(); if (!a) return;
   strike();
   shots = []; a.talk = null;
-  $('banner').classList.remove('on');
+  $('banner').classList.remove('on'); depart();
   const floor = a.world.raycast(a.hub.spawn.clone().setY(a.hub.spawn.y + 0.5), new Vector3(0, -1, 0), 4), at = a.hub.spawn.clone(); if (floor) at.y = at.y + 0.5 - floor.t;
   film = makeFilm(a.hub.index, a.hub, at);
   dress(film.hero);
@@ -311,7 +315,7 @@ function cut() {
   back = f.outside && f.t > f.script.length - 4 ? 0 : 1;
   if (back) { fade(1, 0); requestAnimationFrame(() => fade(0, 0.4)); f.dispose(); } else { struck = f; f.hero.root.removeFromParent(); }
   input.drain(); resetView(a.hub.spawnFacing);
-  ui.banner(a.hub.name, 4);
+  announce(a, 4.6);
 }
 function strike() { film?.dispose(); struck?.dispose(); film = struck = null; }
 
@@ -320,7 +324,7 @@ function strike() { film?.dispose(); struck?.dispose(); film = struck = null; }
 const CHEER = 2.6;
 let cheer: { t: number; what: number } | null = null, near = 0; const cheerCam = { way: new Vector3(0, 0, 1), arm: 3 };
 function celebrate(at: Vector3, what: number) {
-  $('banner').classList.remove('on');
+  $('banner').classList.remove('on'); depart();
   cheer = { t: 0, what }; input.drain(); fx.burst(at, 22, 7, 0.16); fx.ring(at, 3);
   // Toward where you're already looking from, so the camera only ever has to come closer.
   const p = game.player.pos, way = cheerCam.way.subVectors(camera.cam.position, p).setY(0); if (way.length() < 0.3) way.set(0, 0, 1); way.normalize().setY(0.1).normalize();
@@ -372,6 +376,28 @@ function theEnd() {
   $('endBtn').focus({ preventScroll: true });
 }
 
+const announce = (a: Adventure, hold: number) => arrive(a.hub.index, hold, (n) => sound.play(n ? 'clack' : 'flip'));
+
+/** Five hats: they light up over the gate one at a time, something heavy lets go, and it opens. The same in every hub. */
+function openGate(a: Adventure) {
+  const g = a.hub.gate.pos, P = (x: number, y: number, z: number) => new Vector3(g.x + x, g.y - 3 + y, g.z + z), at = (was: number, now: number, t: number) => was < t && now >= t;
+  a.held = true; a.lamps = 0;
+  const earth = new Color([0xdca878, 0xd8ccb8, 0x9a88b4][a.hub.index]);
+  const dust = (n: number, v: number, s: number) => { const was = fx.tint; fx.tint = earth; for (let i = 0; i < n; i++) fx.puff(P(((i + Math.random()) / n - 0.5) * 9.4, 0.15 + Math.random() * 0.3, 0.6), new Vector3((Math.random() - 0.5) * v, 0.5 + Math.random() * v * 0.5, v * (0.3 + Math.random() * 0.7)), s * (0.5 + Math.random()), 0.5 + Math.random() * 0.5); fx.tint = was; };
+  shoot(
+    { set: 'gate', from: P(-5.6, 7, 6.4), to: P(3.2, 8, 7.2), look: P(-3.4, 9, 0), pan: P(2.6, 9.1, 0), hold: 2.5, act: (w, t) => { for (let i = 0; i < 5; i++) if (at(w, t, 0.45 + i * 0.34)) { a.lamps = i + 1; sound.play('star', '', i + 1); fx.burst(P((i - 2) * 1.7, 9.6, 0.9), i === 4 ? 22 : 9, i === 4 ? 7 : 4, 0.13); if (i === 4) jolt = 0.7; } } },
+    { set: 'gate', from: P(-3.6, 0.7, 5.4), to: P(-3.2, 0.8, 4.9), look: P(0.6, 3.6, 0), hold: 1.15, act: (w, t) => { for (const k of [0.12, 0.62]) if (at(w, t, k)) { sound.play('clunk'); jolt = k > 0.5 ? 1 : 0.6; dust(16, 2.5, 0.2); input.rumble(0.7, 0.3, 120); } } },
+    { set: 'gate', from: P(1.6, 1.1, 9), to: P(0.4, 2.7, 17.5), look: P(0, 3.4, 0), pan: P(0, 4.2, 0), hold: 3.5, act: (w, t) => {
+      if (at(w, t, 0.15)) { a.held = false; sound.play('grindOpen'); }
+      if (t < 2.5 && Math.floor(w * 11) !== Math.floor(t * 11)) { dust(9, 2.6, 0.34); jolt = 0.22; }
+      if (at(w, t, 2.55)) { sound.play('clunk'); sound.play('reveal'); jolt = 1; dust(46, 6.5, 0.5); fx.ring(P(0, 0.1, 1.4), 7); input.rumble(1, 0.6, 260); }
+    } });
+}
+/** The game camera's own lens, while a shot borrows it. */
+let ownFov = 0;
+/** Shakes a camera that is on rails. */
+let jolt = 0;
+
 function storyBeat(e: GameEvent, a: Adventure) {
   const p = a.p;
   switch (e.type) {
@@ -393,8 +419,7 @@ function storyBeat(e: GameEvent, a: Adventure) {
     case 'open': {
       // Small doors open where you can see them. Only the hub's gate is worth cutting away for.
       if (!e.power) { fx.burst(e.pos, 12, 5, 0.15); break; }
-      const g = a.hub.gate;
-      shoot({ from: g.look, look: g.pos, hold: 2.6 });
+      openGate(a);
       break;
     }
     case 'bell': fx.burst(e.pos, 12, 5, 0.15); input.rumble(0.6, 0.6, 120); break;
@@ -531,9 +556,10 @@ function telemetry() {
 
 // ───────────────────────────── Loop ─────────────────────────────
 
+const rate = { sharp: 2, from: 2, was: 0, sum: 0, n: 0, done: false };
 function resize() {
   const w = innerWidth, h = innerHeight;
-  view.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  view.renderer.setPixelRatio(Math.min(devicePixelRatio, rate.sharp));
   view.renderer.setSize(w, h, false);
   camera.cam.aspect = w / h;
   // Keep the player centred in what's left of the screen beside the tuning panel.
@@ -559,9 +585,17 @@ function tick() {
   for (const e of game.events.splice(0)) { react(e); if (game !== now) return; }
 }
 
+/** Keeps the pace up on slower machines: when frames run late for a second or so, it draws a little less sharply. If that doesn't help, sharpness wasn't the trouble, and it goes back. */
+function steady(real: number) {
+  if (!playing || film || real >= 0.1 || rate.done) { rate.sum = rate.n = 0; return; }
+  rate.sum += real; if (++rate.n < 90) return; const mean = rate.sum / rate.n; rate.sum = rate.n = 0;
+  if (rate.was && mean > rate.was * 0.93) { rate.sharp = rate.from; rate.done = true; resize(); return; }
+  rate.was = 0; const now = Math.min(devicePixelRatio, rate.sharp);
+  if (mean > 1 / 52 && now > 1) { rate.from = rate.sharp; rate.was = mean; rate.sharp = Math.max(1, now - 0.35); resize(); }
+}
 function frame(now: number) {
   requestAnimationFrame(frame);
-  const real = Math.min(0.1, Math.max(0, (now - last) / 1000));
+  const real = Math.min(0.1, Math.max(0, (now - last) / 1000)); steady(real);
   last = now;
   step = real; update(real);
   band(real);
@@ -571,6 +605,9 @@ function frame(now: number) {
 let hush = 0, step = 0;
 function band(real: number) {
   const a = story(); hush = Math.max(0, hush - real);
+  // Listening to one thing at a time.
+  if (!playing && !$('soundsPane').hidden && list.open) { const j = jukebox.on; music.update(real, sound.ctx, { hub: j?.hub ?? Math.max(0, music.song), boss: !!j?.boss, far: false, level: j ? 1 : 0 }); return; }
+  jukebox.on = null;
   music.update(real, sound.ctx, { hub: a ? a.hub.index : 0, boss: !!a && a.mode === 'fight', far: !playing, level: film ? 0 : !playing ? 0.55 : cheer || hush > 0 ? 0.12 : a?.talk ? 0.6 : 1 });
 }
 function draw() {
@@ -594,9 +631,11 @@ function update(real: number) {
   view.bare = false;
   const shot = shots[0];
   if (shot && playing && !cheer) {
-    shot.t += real;
-    if (shot.t > shot.hold || (shot.t > 0.25 && input.skip())) { shots.shift(); if (!shots.length) { camera.snap(p.pos, camera.yaw); hero.reset(p); } }
+    const was = shot.t, skip = was > 0.25 && input.skip(); shot.t += real; if (!skip) shot.act?.(was, shot.t);
+    if (shot.t > shot.hold || skip) { shots.shift(); if (skip && shot.set) shots = shots.filter((q) => q.set !== shot.set); if (!shots.length) { camera.snap(p.pos, camera.yaw); hero.reset(p); } }
   }
+  // However it ended, the gate is open now.
+  if (a && (a.held || a.lamps >= 0) && !shots.some((q) => q.set === 'gate')) { a.held = false; a.lamps = -1; }
   hitStop = Math.max(0, hitStop - real);
   if (cheer && playing) { const was = cheer.t; cheer.t += real; if (!cheer.what && was < Character.ON && cheer.t >= Character.ON) hatsOn(); if (cheer.t > CHEER || (cheer.t > 1.8 && input.skip())) { cheer = null; input.drain(); hero.reset(p); hero.cheer(0, -1, drawn, 0); } }
   const frozen = !!shot && !shot.live || !!cheer;
@@ -619,11 +658,19 @@ function update(real: number) {
   camera.peer = a ? a.peer : 0;
   camera.gaze = a ? a.gaze : null;
   camera.stage = a ? a.stage : null;
+  if (ownFov) { camera.cam.fov = ownFov; ownFov = 0; camera.cam.updateProjectionMatrix(); }
   camera.update(playing ? dt : real, p, drawn, game.world);
   if (shots.length && playing && !cheer) {
     const q = shots[0], k = Math.min(1, q.t / q.hold), e = k * k * (3 - 2 * k);
     camera.cam.position.copy(q.from).lerp(q.to ?? q.from.clone().lerp(q.look, 0.08), e);
-    camera.cam.lookAt(q.look);
+    const c = camera.cam, at = q.pan ? q.look.clone().lerp(q.pan, e) : q.look;
+    // A narrow screen gets a wider lens, and at the gate the camera stands back as well.
+    if (c.aspect < 1.6) {
+      const want = Math.tan(c.fov * Math.PI / 360) * 1.6, wide = Math.min(q.set ? 88 : 100, Math.atan(want / c.aspect) * 360 / Math.PI); ownFov = c.fov; c.fov = wide; c.updateProjectionMatrix();
+      if (q.set) { const y = c.position.y; c.position.sub(at).multiplyScalar(Math.max(1, want / (Math.tan(wide * Math.PI / 360) * c.aspect))).add(at).setY(y); }
+    }
+    c.lookAt(at);
+    jolt *= Math.exp(-7 * real); if (jolt > 0.01 && settings.shake) { const w = performance.now() * 0.06; camera.cam.position.y += Math.sin(w) * jolt * 0.16; camera.cam.rotateZ(Math.sin(w * 1.3) * jolt * 0.012); }
   }
   if (back < 1 && playing) {
     back = Math.min(1, back + real / 1.1); const e = back * back * (3 - 2 * back), c = camera.cam, dir = c.getWorldDirection(new Vector3()).multiplyScalar(5).add(c.position);
@@ -657,7 +704,7 @@ function update(real: number) {
     if (scrape > 0.09) { scrape = 0; sound.play('scrape', '', Math.min(1.2, p.vel.length() / tuning.railMax)); if (a?.stage?.fov && (gust = (gust + 1) % 3) === 0) sound.play('rush', '', Math.min(1.4, p.vel.length() / 30)); }
   }
   const fast = Math.min(1, Math.max(0, (Math.hypot(p.vel.x + p.base.x, p.vel.z + p.base.z) - tuning.runSpeed * 1.08) / 4));
-  fx.update(cheer && playing ? real : dt, new Vector3(drawn.x, drawn.y + 0.75, drawn.z), fast, camera.cam);
+  fx.update(frozen && playing ? real : dt, new Vector3(drawn.x, drawn.y + 0.75, drawn.z), fast, camera.cam);
 
   // Ghost
   const best = rival();
@@ -689,19 +736,22 @@ function update(real: number) {
 }
 function hud() {
   const k = story()?.talk ?? null;
-  $('hud').classList.toggle('cine', shots.length > 0 || !!film);
+  const cine = shots.length > 0 || !!film; $('hud').classList.toggle('cine', cine); document.body.classList.toggle('cine', cine);
   $('hud').classList.toggle('chat', !!k);
-  $('touch').hidden = input.device !== 'touch' || !playing || !!film || !!k;
-  $('skip').hidden = !film || !playing;
+  $('touch').hidden = input.device !== 'touch' || !playing || cine || !!k;
+  $('skip').hidden = !playing || !!cheer || !(film || shots[0]?.set);
   const how = input.device === 'touch' ? '' : input.device === 'gamepad' ? 'A' : 'Space'; if (how !== reel) { reel = how; $('skipKey').textContent = how; $('skipKey').hidden = !how; }
   ui.talk(k);
 }
-$('menuText').textContent = rules.free ? 'Go anywhere you like. The first two bosses are waiting already; the Vulture wants to see five hats.' : 'Find any five hats in a hub to open the way to its boss.';
+$('menuText').textContent = rules.free ? 'Go anywhere you like. Any five hats in a hub open the way to its boss.' : 'Find any five hats in a hub to open the way to its boss.';
 dress(title.hero); list.reset();
 showBest();
+// The sound list is a workbench, so the public site only has it at #sounds.
+if (location.hostname.endsWith('joeferber.com') && location.hash !== '#sounds') $('soundsBtn').hidden = true;
+document.body.classList.add('ready');
 requestAnimationFrame(frame);
 
 // A handle for automated playtests and console tinkering.
-const handle = { camera, title, list, input, music, sound, tuning, settings, hero, progress, setPlaying, startCourse, goHub, update, skipShots: () => { shots = []; cheer = null; near = 0; hero.cheer(0, -1, drawn, 0); cut(); back = 1; struck?.dispose(); struck = null; }, roll, cut, draw };
+const handle = { announce, camera, title, list, input, music, sound, tuning, settings, hero, progress, setPlaying, startCourse, goHub, update, skipShots: () => { shots = []; cheer = null; near = 0; hero.cheer(0, -1, drawn, 0); cut(); back = 1; struck?.dispose(); struck = null; }, roll, cut, draw };
 Object.defineProperties(handle, { game: { get: () => game }, view: { get: () => view }, fx: { get: () => fx }, fading: { get: () => fadeAt }, shots: { get: () => shots.length }, cheering: { get: () => !!cheer }, film: { get: () => film } });
 Object.assign(window, { gym: handle });

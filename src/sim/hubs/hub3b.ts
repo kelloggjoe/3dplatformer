@@ -43,7 +43,9 @@ export const arm = (t: number, i: number) => { const u = 0.5 - 0.5 * Math.cos(t 
 export const POSTS = [[-26, 62], [2, 72], [22, 64], [22, 100], [-8, 92], [15, 45], [-36, 48], [-52, 58], [-84, 58], [-92, 24], [-60, 8], [-44, -8], [-24, -14], [-76, -18], [-82, -50], [-30, -36], [36, 70], [58, 104], [40, 104], [-24, 104], [-70, 106]];
 export const BINS = [[-47, 13], [-31, 17], [-37, 32], [-83, -6], [13, 81], [27, 76], [-6, 107.6], [15.4, 107.6], [-97.6, 40], [-97.6, -20], [27.4, 58], [27.6, 24], [-22.4, -40], [-22.6, -62], [57, 76], [-86, 109], [-40, 109], [48, 109]];
 /** Parked, for years: where, which way, and what colour. */
-export const CARS = [[44, 105, 1.5, 0], [25, 6, 0.1, 1], [-50, 62, 1.6, 2], [-97, 14, 0, 1], [-82, -44, 0.2, 0], [58, 92, 0, 2], [-24, 48, 1.5, 0], [17, 103, 0.2, 1]] as const;
+export const CARS = [[44, 105, 1.5, 0], [25, 6, 0.1, 1], [-50, 62, 1.6, 2], [-97, 14, 0, 1], [-82, -44, 0.2, 0], [58, 92, 0, 2], [-29.4, 48, 1.5, 0], [17, 103, 0.2, 1]] as const;
+/** The one with steam coming out from under the hood. */
+export const WRECK = 6;
 export function backstreets(k: HubKit) {
   const { box, pillar, launcher } = k;
   // ───────────── The ground ─────────────
@@ -51,7 +53,7 @@ export function backstreets(k: HubKit) {
   for (const [x0, z0, x1, z1] of LOTS) box(x0, LOW - 6, z0, x1, LOW, z1);
   WALLS.forEach(([x0, z0, x1, z1, top], i) => { k.paint(i % 3 === 1 ? 'street' : 'deco'); box(x0, LOW - 8, z0, x1, top, z1); });
   BLOCKS.forEach(([x0, z0, x1, z1, top], i) => { k.paint(i % 2 ? 'deco' : 'street'); box(x0, LOW, z0, x1, top, z1); });
-  k.paint('clear'); for (const [x, z, a] of CARS) { const w = Math.abs(Math.cos(a)) > 0.7 ? [1.1, 2.6] : [2.6, 1.1]; box(x - w[0], LOW, z - w[1], x + w[0], LOW + 1.15, z + w[1]); }
+  k.paint('clear'); for (const [i, [x, z, a]] of CARS.entries()) { if (i === WRECK) continue; const w = Math.abs(Math.cos(a)) > 0.7 ? [1.1, 2.6] : [2.6, 1.1]; box(x - w[0], LOW, z - w[1], x + w[0], LOW + 1.15, z + w[1]); }
   for (const [x, z] of POSTS) box(x - 0.2, LOW, z - 0.2, x + 0.2, LOW + 6.4, z + 0.2);
   for (const [x, z] of BINS) k.pillar(x, LOW + 1.3, z, 0.55, 1.4, 8);
   for (const [x, z, r, top] of DRUMS) pillar(x, top, z, r, top - LOW, 14);
@@ -62,6 +64,19 @@ export function backstreets(k: HubKit) {
   // An alley between two buildings, behind the bins, naturally.
   k.paint('steel'); box(-39.6, LOW, 21.6, -37.2, LOW + 1.7, 24); box(-46.6, LOW, 20, -44.6, LOW + 1.5, 21.8);
   k.stranger(V(-42, LOW, 22.2), WEST, 'Down on the streets, in the alley south-west of the plaza, behind the bins.');
+
+  // ───────────── Overheated ─────────────
+  // Parked, for years, and yet the engine's running. One good stomp and it's scrap.
+  {
+    const [x, z, yaw] = CARS[WRECK], q = k.prop('jalopy', V(x, LOW, z), 1, yaw), at = V(x, LOW + 1.15, z);
+    const hat = k.hat({ id: 'jalopy', name: 'Overheated', secret: true, hint: 'One of the parked cars down on the back streets has smoke pouring out of it. Nobody has driven it in years.', solve: 'Go down to the streets south-west of the plaza, find the smoking car and ground pound it.', shown: false }, V(x + 4.7, LOW + 1.2, z + 0.4), V(x + 6, LOW, z + 5)), rest = hat.pos.clone();
+    // What's left of it is low, but you can still stand on it.
+    k.mover(new BoxGeometry(5.2, 1.15, 2.2).translate(0, 0.575, 0), (_, b) => { b.pos.set(x, LOW - 0.42 * Math.min(1, q.a * 6), z); }, 'none');
+    const s = k.stake(at, (a) => { a.say('boom', at); a.say('smash', at); up = 0; if (a.p.pos.x > x + 0.6) rest.x = x - 4.7; }, true, 'blank'); s.reach = 2.7;
+    // The hat comes out of the engine, over the top, and lands beside the wreck.
+    let up = -1; const out = V(0, 0, 0);
+    k.scripts.push((a) => { if (a.has(hat)) { hat.shown = true; s.down = true; } else if (up >= 0 && up < 1.35) { up += 1 / 120; const u = Math.min(1, Math.max(0, up - 0.2) / 1.1); out.set(x + Math.sign(rest.x - x) * 1.95, LOW + 1.3, z); hat.pos.lerpVectors(out, rest, u); hat.pos.y += 13 * u * (1 - u); if (up > 0.2) a.reveal(hat); } q.a = s.down ? Math.min(1, q.a + 1 / 120 / 0.9) : 0; });
+  }
 
   // ───────────── Ways up ─────────────
   // Steam out of the gratings: fast, and tall enough to reach the roofs. And pads, for the hurried.

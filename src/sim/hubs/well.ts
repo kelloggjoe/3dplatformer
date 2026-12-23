@@ -5,6 +5,8 @@ import { type HubKit, V } from './kit';
 /** Down the well: four caves under the town, joined by three holes you have to crawl through. */
 export const DEPTH = -14, LID = -9.5, CRAWL = 1.15;
 type Room = [x0: number, z0: number, x1: number, z1: number];
+/** The roof over it is shallow enough to stand on. */
+export const PITCH = 0.5;
 /** Where the lamps hang. */
 export const LAMPS: [number, number][] = [[-9.8, 14.8], [-19.2, -16], [-27.8, -6.2], [-34.8, 8], [-24.2, 15.2], [-6.8, -4.8]];
 export const CAVES: Room[] = [[-25, 4, -9, 16], [-20, -17, -6, -4], [-35, -7, -27, 1], [-35.8, 7, -27, 16]];
@@ -15,7 +17,10 @@ export function well(k: HubKit) {
   k.paint('clear');
   for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; k.parts.push(new BoxGeometry(1.06, 1, 0.62).toNonIndexed().translate(0, 0.5, 1.82).rotateY(a).translate(-13, 0, 10)); }
   for (const p of k.parts.slice(-12)) p.deleteAttribute('uv');
-  k.prop('well', V(-13, 0, 10), 1);
+  const n = k.parts.length;
+  for (const s of [-1, 1]) { k.parts.push(new BoxGeometry(5.1, 0.16, 2).toNonIndexed().rotateX(s * PITCH).translate(0, 4.07, s * 0.88).rotateY(Math.PI / 2).translate(-13, 0, 10)); k.parts.push(new BoxGeometry(0.24, 3.7, 0.24).toNonIndexed().translate(-13, 1.85, 10 + s * 1.95)); }
+  for (const p of k.parts.slice(n)) p.deleteAttribute('uv');
+  k.prop('well', V(-13, 0, 10), 1, Math.PI / 2);
   k.paint('rock');
   // The shaft down through the mesa.
   for (const [x0, z0, x1, z1] of [[-15, 8, -11, 8.5], [-15, 11.5, -11, 12], [-15, 8.5, -14.5, 11.5], [-11.5, 8.5, -11, 11.5]]) box(x0, LID, z0, x1, -0.02, z1);

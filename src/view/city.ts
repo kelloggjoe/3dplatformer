@@ -1,11 +1,12 @@
-import { BINS, BLOCKS, CARS, DRUMS, LOTS, LOW, POSTS, ROLLER, WALLS } from '../sim/hubs/hub3b';
+import { BINS, BLOCKS, CARS, DRUMS, LOTS, LOW, POSTS, ROLLER, WALLS, WRECK } from '../sim/hubs/hub3b';
 import * as THREE from 'three';
+import { parked } from './car';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { HubLevel } from '../sim/adventure';
 import { dress, type Skin } from '../sim/hubs/kit';
 import { ALLEY, front, TOWN } from '../sim/hubs/hub3';
 import { THRONE } from '../sim/hubs/vulture';
-import { COIN, CREST, N, billboard, canvas, cards, cel, css, emblem, neon, fuse, bandit, shopWindow, thin } from './paint';
+import { COIN, CREST, N, billboard, canvas, cards, cel, css, emblem, neon, fuse, bandit, shopWindow, thin, PROUD } from './paint';
 import type { Stage } from './stage';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -45,8 +46,8 @@ export function surface(tint = 0, back = 0) {
     });
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>
-        attribute vec4 box, ext; varying vec3 vP, vN, vW; varying vec4 vBox, vExt;`)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position; vN = normal; vBox = box; vExt = ext; vW = (modelMatrix * vec4(position, 1.)).xyz;\n// Boards and brass lie on top of whatever they share a face with.\nif (ext.w > 2.5 && ext.w < 4.5) transformed += normal * .012;')
+        attribute vec4 box, ext; varying vec3 vP, vN, vW; varying vec4 vBox, vExt;\n${PROUD}`)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position; vN = normal; vBox = box; vExt = ext; vW = (modelMatrix * vec4(position, 1.)).xyz;\n// Boards and brass lie on top of whatever they share a face with.\nif (ext.w > 2.5 && ext.w < 4.5) transformed += proud(position, box, ext) * .012;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nif (abs(normal.y) < .3) gl_Position.z += min(5e-4 * max(gl_Position.w, .5), .06 / max(gl_Position.w, .5));');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
@@ -234,6 +235,8 @@ export function surface(tint = 0, back = 0) {
           glow += vec3(.45, .12, .42) * wet * pow(1. - abs(e.y), 4.) * .3;
         }
         float sink = top ? smoothstep(-26., -60., vW.y) * .95 : smoothstep(-5., -26., vW.y); base = mix(base, uHaze, sink * .9); glow *= 1. - sink * .75;
+        // The street lights whatever stands on it, a little, from below.
+        if (!top) { float foot = exp(-max(0., vW.y + 28.) * .3) * step(-28.5, vW.y); glow += (base * .55 + vec3(.05, .016, .05)) * foot * .55; }
         diffuseColor.rgb = base;`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += glow;');
   };
@@ -556,9 +559,9 @@ export class City implements Stage {
       for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t, ox = Math.sin(yaw), oz = Math.cos(yaw); if (top - LOW > 6 && open(x + ox * 1.5, z + oz * 1.5) && open(x + ox * 4, z + oz * 4) && !(z > 104 && Math.abs(x - 1) < 14) && !(x > 26 && Math.abs(z - 44) < 9)) shop(x + ox * 0.02, z + oz * 0.02, yaw, top); }
     }
     // Lamps with a pool of light each, bins, bollards, and cars nobody has moved in weeks.
-    const pool = new THREE.MeshBasicMaterial({ color: 0xffb050, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending });
-    for (const [x, z] of POSTS) { add(g, new THREE.CylinderGeometry(0.12, 0.22, 6.4, 6), iron, x, LOW + 3.2, z); add(g, B(1.5, 0.14, 0.14), iron, x + 0.6, LOW + 6.3, z); add(g, new THREE.SphereGeometry(0.4, 8, 6), warm, x + 1.3, LOW + 6, z); add(lit, new THREE.CircleGeometry(4.2, 24).rotateX(-Math.PI / 2), pool, x + 1.3, LOW + 0.05, z); }
-    for (const [x, z, a, c] of CARS) if (open(x, z)) { const f = new THREE.Group(), body = [stripeA, stripeB, cream][c]; f.position.set(x, LOW, z); f.rotation.y = a; add(f, B(2.2, 0.75, 5.2), body, 0, 0.75, 0); add(f, new THREE.SphereGeometry(1.05, 9, 5, 0, 7, 0, 1.6).scale(1, 0.8, 1.4), cel(0x3f8f9a, { emissive: 0x124048 }), 0, 1.1, -0.3); for (const s of [-1, 1]) { add(f, B(0.16, 0.9, 1.5), body, s * 1, 1.4, -2); for (const w of [-1.6, 1.6]) add(f, new THREE.CylinderGeometry(0.45, 0.45, 0.3, 10).rotateZ(Math.PI / 2), dark, s * 1, 0.42, w); add(f, B(0.4, 0.2, 0.1), warm, s * 0.7, 0.85, 2.62); add(f, B(0.4, 0.2, 0.1), tubes[1], s * 0.7, 0.85, -2.62); } g.add(f); }
+    const pool = new THREE.MeshBasicMaterial({ color: 0xffb050, transparent: true, opacity: 0.07, depthWrite: false, blending: THREE.AdditiveBlending });
+    for (const [x, z] of POSTS) { add(g, new THREE.CylinderGeometry(0.12, 0.22, 6.4, 6), iron, x, LOW + 3.2, z); add(g, B(1.5, 0.14, 0.14), iron, x + 0.6, LOW + 6.3, z); add(g, new THREE.SphereGeometry(0.4, 8, 6), warm, x + 1.3, LOW + 6, z); for (const q of [4.6, 3.7, 2.6, 1.4]) add(lit, new THREE.CircleGeometry(q, 24).rotateX(-Math.PI / 2), pool, x + 1.3, LOW + 0.05, z); }
+    for (const [i, [x, z, a, c]] of CARS.entries()) if (i !== WRECK && open(x, z)) { const f = new THREE.Group(), body = [stripeA, stripeB, cream][c]; f.position.set(x, LOW, z); f.rotation.y = a; f.add(parked(body, c === 2 ? stripeA : cream, warm, tubes[1])); g.add(f); }
     BINS.forEach(([x, z], i) => { add(g, new THREE.CylinderGeometry(0.5, 0.42, 1.2, 9), i % 2 ? iron : stripeB, x, LOW + 0.6, z); add(g, new THREE.CylinderGeometry(0.56, 0.56, 0.14, 9), dark, x, LOW + 1.25, z); });
     // Under the plaza: brackets, a ring of lamps, pipes. Somebody built this.
     for (let i = 0; i < 28; i++) { const a = (i / 28) * Math.PI * 2, x = Math.sin(a), y = Math.cos(a); add(g, B(0.7, 1.5, 10), iron, x * 20.6, -5.7, 14 + y * 20.6, a); add(g, B(0.7, 0.8, 5), iron, x * 19, -7.4, 14 + y * 19, a, 0.7); if (i % 2) add(g, new THREE.SphereGeometry(0.42, 8, 6), warm, x * 24, -5.5, 14 + y * 24); }

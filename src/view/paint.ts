@@ -265,6 +265,35 @@ export function taper(pts: [number, number, number][], radii: number[], sides = 
 
 /** Colour as the shader wants it. */
 export const glsl = (hex: number) => { const c = new THREE.Color(hex); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
+/**
+ * Two touches every toon surface gets, paid for once per pixel: the haze takes the sun's colour when you look towards
+ * it, and small models catch a thin edge of light on the side the sun is on. Floors and walls have their own paint.
+ */
+THREE.ShaderLib.toon.fragmentShader = THREE.ShaderLib.toon.fragmentShader
+  .replace('#include <opaque_fragment>', `#if NUM_DIR_LIGHTS > 0 && !defined( PAINTED )
+    { vec3 eye = normalize(vViewPosition); float up = dot(normal, viewMatrix[1].xyz), edge = 1. - abs(dot(normal, eye)); outgoingLight += diffuseColor.rgb * directionalLights[0].color * step(.72, edge) * smoothstep(-.1, .35, dot(normal, directionalLights[0].direction)) * (1. - smoothstep(.6, .9, up)) * .16; }
+  #endif
+  #include <opaque_fragment>`)
+  .replace('#include <fog_fragment>', `#if defined( USE_FOG ) && NUM_DIR_LIGHTS > 0
+    { float haze = smoothstep(fogNear, fogFar, vFogDepth), sun = max(0., dot(normalize(-vViewPosition), directionalLights[0].direction)); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor + directionalLights[0].color * vec3(.09, .055, .025) * sun * sun, haze); }
+  #else
+    #include <fog_fragment>
+  #endif`);
+
+let blots: THREE.Material | null = null;
+/** The dark under something that stands on the ground: solid beneath it, fading out a little way past its edges. */
+export function blot(w: number, d: number, y = 0.025) {
+  if (!blots) {
+    const N = 64, px = new Uint8Array(N * N * 4); for (let i = 0; i < N * N; i++) { const x = Math.abs((i % N) + 0.5 - N / 2) / (N / 2), z = Math.abs(Math.floor(i / N) + 0.5 - N / 2) / (N / 2), k = Math.min(1, Math.hypot(Math.max(0, x - 0.62), Math.max(0, z - 0.62)) / 0.37); px.set([255, 255, 255, 255 * (1 - k) ** 1.6], i * 4); }
+    const map = new THREE.DataTexture(px, N, N); map.magFilter = map.minFilter = THREE.LinearFilter; map.needsUpdate = true;
+    blots = new THREE.MeshBasicMaterial({ color: 0x2a1430, map, transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  }
+  const o = new THREE.Mesh(new THREE.PlaneGeometry(w / 0.72, d / 0.72).rotateX(-Math.PI / 2), blots); o.position.y = y; o.renderOrder = -2; return o;
+}
+
+/** Marks a material that does its own edges. */
+export const flag = (m: THREE.Material) => { (m as THREE.ShaderMaterial).defines = { ...(m as THREE.ShaderMaterial).defines, PAINTED: '' }; };
+
 /** Noise and line helpers every painted surface shares. */
 export const BRUSHES = `
   float h1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
@@ -281,6 +310,8 @@ export const BRUSHES = `
     for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) { vec2 g = vec2(float(x), float(y)), o = g + vec2(h2(i + g), h2(i + g + 37.)) * .8 + .1 - f; float d = dot(o, o); if (d < a) { b = a; a = d; } else if (d < b) b = d; }
     return sqrt(b) - sqrt(a);
   }`;
+/** Which way is out from the middle of a block. It only depends on where a corner is, so faces that share one stay joined. */
+export const PROUD = 'vec3 proud(vec3 p, vec4 b, vec4 e) { return clamp((p - vec3(b.x, b.y - e.y * .5, b.z)) * 100., -1., 1.); }';
 /** A cel material whose colour is worked out from the paint on each block. `body` sets `base`, and may add to `glow`. */
 /** Where the player is, so that nothing painted can stand between them and the lens. */
 export const who = { value: new THREE.Vector3(0, -999, 0) };
@@ -299,12 +330,12 @@ export function parting(root: THREE.Object3D) {
   });
 }
 export function painted(key: string, uniforms: Record<string, THREE.IUniform>, common: string, body: string, lift = '0.') {
-  const m = cel(0xffffff);
+  const m = cel(0xffffff); flag(m);
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms, { uWho: who });
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 box, ext; varying vec3 vP, vN, vW; varying vec4 vBox, vExt; varying mat3 vTurn;')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvP = position; vN = normal; vBox = box; vExt = ext; vW = (modelMatrix * vec4(position, 1.)).xyz; vTurn = mat3(modelMatrix);\ntransformed += normal * (${lift});`)
+      .replace('#include <common>', '#include <common>\nattribute vec4 box, ext; varying vec3 vP, vN, vW; varying vec4 vBox, vExt; varying mat3 vTurn;\n' + PROUD)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvP = position; vN = normal; vBox = box; vExt = ext; vW = (modelMatrix * vec4(position, 1.)).xyz; vTurn = mat3(modelMatrix);\n{ float up = ${lift}; if (up > 0.) transformed += proud(position, box, ext) * up; }`)
       // Sides sit a hair behind the tops they meet, or joins between floors show as dotted lines.
       .replace('#include <project_vertex>', '#include <project_vertex>\nif (abs(normal.y) < .3) gl_Position.z += min(5e-4 * max(gl_Position.w, .5), .06 / max(gl_Position.w, .5));');
     s.fragmentShader = s.fragmentShader

@@ -39,7 +39,7 @@ export function herd(k: HubKit) {
       q.b = 0;
       if (close && small) m.puff += TICK; else m.puff = Math.max(0, m.puff - TICK * 0.4);
       if (m.puff > 3.9) m.puff = 0;
-      const tired = small && m.puff > 2.5, v = tired ? 2.4 : small ? (close ? 11.2 : 6) : close ? 8 : 5;
+      const tired = small && m.puff > 2.5, v = tired ? 2.4 : small ? (close ? 11.2 : 6) : close ? 6.2 : 3.8;
       if ((m.turn -= TICK) < 0) { m.turn = 0.6 + rnd() * 1.6; m.way += (rnd() - 0.5) * 3; }
       // Away from you, away from the edge, away from each other, and otherwise wherever they feel like.
       const ex = (q.pos.x - c.x) / FIELD.x, ez = (q.pos.z - c.z) / FIELD.z, rim = Math.max(0, Math.hypot(ex, ez) - 0.7) * 5;

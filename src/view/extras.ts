@@ -1,8 +1,10 @@
 import * as THREE from 'three';
+import { cruiser } from './car';
 import type { Prop } from '../sim/adventure';
 import { facet, join } from '../sim/hubs/crag';
 import { SEA } from '../sim/hubs/hub2b';
-import { canvas, cel, fuse, taper } from './paint';
+import { PITCH } from '../sim/hubs/well';
+import { canvas, cel, fuse, taper, blot } from './paint';
 
 type V3 = [number, number, number];
 interface Drawn { root: THREE.Object3D; sync?: (p: Prop, t: number, dt: number, cam: THREE.Camera) => void }
@@ -61,18 +63,32 @@ export const EXTRA: Record<string, (q: Prop) => Drawn> = {
     const g = [0, 1].map((i) => { const o = put(root, new THREE.ShapeGeometry(v).rotateX(Math.PI / 2), m, [0, 0.03, i * 0.95 - 0.5]); o.castShadow = false; return o; });
     return { root, sync: (_, t) => { g.forEach((o, i) => { o.position.z = i * 0.95 - 0.5 + Math.sin(t * 3) * 0.12; }); } };
   },
+  /** A brick chimney with a pot on it, smoking away. Stand on it and come down hard, and the lid shuts. */
+  chimney() {
+    const root = new THREE.Group(), bricks = [cel(0xb5583a), cel(0xa04a32), cel(0xc66a48)], cap = cel(0x6a4038), soot = cel(0x2a1c22), gold = cel(0xf5b83c, { emissive: 0xc07010, emissiveIntensity: 0.35 }), still = new THREE.Group(); root.add(still);
+    for (let r = 0; r < 5; r++) for (let side = 0; side < 4; side++) for (let i = 0; i < 3; i++) { const u = (i - 1) * 0.6 + (r % 2 ? 0.15 : -0.15), a = side * Math.PI / 2; put(still, B(0.56, 0.25, 0.2), bricks[(i * 5 + r * 3 + side) % 3], [Math.sin(a) * 0.84 + Math.cos(a) * u, -1.36 + r * 0.29, Math.cos(a) * 0.84 - Math.sin(a) * u], [0, a, 0]); }
+    put(still, B(1.62, 1.5, 1.62), cap, [0, -0.78, 0]); put(still, B(2.05, 0.18, 2.05), cap, [0, -0.09, 0]); put(still, new THREE.CylinderGeometry(0.62, 0.62, 0.02, 20), soot, [0, 0.012, 0]); fuse(still);
+    // The target: the same rings as on the cattle.
+    const lid = new THREE.Group(); root.add(lid); put(lid, new THREE.CylinderGeometry(0.5, 0.62, 0.34, 18, 1, true), gold, [0, 0.17, 0]); put(lid, new THREE.TorusGeometry(0.52, 0.07, 6, 22).rotateX(Math.PI / 2), gold, [0, 0.34, 0]);
+    const ring = put(root, new THREE.RingGeometry(1.1, 1.3, 36).rotateX(-Math.PI / 2), ringMat(0xffd060, 0.85), [0, 0.03, 0]); ring.castShadow = false;
+    const puffs = Array.from({ length: 14 }, (_, i) => { const m = new THREE.MeshBasicMaterial({ color: i % 3 ? 0xfff0dc : 0xe8c8b0, transparent: true, depthWrite: false }), o = put(root, new THREE.IcosahedronGeometry(0.55, 1), m); o.castShadow = false; return { o, m }; });
+    return { root, sync: (p, t) => {
+      const lit = 1 - p.a; lid.scale.y = 1 - p.a * 0.86; ring.visible = p.a < 0.5; ring.scale.setScalar(1 + Math.sin(t * 5) * 0.06);
+      puffs.forEach(({ o, m }, i) => { const k = (t * 0.17 + i / puffs.length) % 1; o.visible = lit > 0.4; o.position.set(Math.sin(k * 5 + i * 2) * 0.35 * k + k * k * 2.6, 0.5 + k * 9, Math.cos(k * 4 + i) * 0.3 * k); o.scale.setScalar(0.5 + k * 2.1); o.rotation.set(i, k * 3 + i, 0); m.opacity = Math.min(1, k * 8) * (1 - k) ** 1.3 * 0.85 * lit; });
+    } };
+  },
   /** Stones, posts, a shingled roof, and a bucket that hasn't been wet in years. */
   well() {
     const root = new THREE.Group(), stones = [cel(0xc49a78), cel(0xa87c62), cel(0xd8b48c)], wood = cel(0x8a5c38), dark = cel(0x54341f), rope = cel(0xd8b070), iron = cel(0x5c5058), roof = cel(0xb5472f), roof2 = cel(0x9a3a2a);
     for (let row = 0; row < 3; row++) for (let i = 0; i < 14; i++) { const a = ((i + (row % 2) * 0.5) / 14) * Math.PI * 2, o = put(root, facet(new THREE.BoxGeometry(0.9 - (i % 3) * 0.05, 0.33, 0.66)), stones[(i * 5 + row * 2) % 3], [Math.sin(a) * 1.86, 0.16 + row * 0.31, Math.cos(a) * 1.86], [0, a, 0]); o.scale.z = 1 + ((i * 7 + row) % 4) * 0.05; }
     for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; put(root, facet(new THREE.BoxGeometry(1.02, 0.16, 0.86)), stones[(i + 1) % 3], [Math.sin(a) * 1.88, 1.0, Math.cos(a) * 1.88], [0, a, 0]); }
     put(root, new THREE.CylinderGeometry(1.52, 1.52, 1, 24, 1, true), cel(0x4a2c26, { side: THREE.BackSide }), [0, 0.5, 0]);
-    for (const s of [-1, 1]) { put(root, B(0.24, 4.4, 0.24), wood, [s * 1.95, 2.2, 0]); put(root, B(0.16, 1, 0.16), wood, [s * 1.6, 4.1, 0], [0, 0, s * -0.8]); }
-    put(root, B(4.6, 0.2, 0.2), wood, [0, 4.4, 0]); put(root, C(0.13, 0.13, 4.1, 8).rotateZ(Math.PI / 2), dark, [0, 3.3, 0]); put(root, C(0.24, 0.24, 1.3, 10).rotateZ(Math.PI / 2), rope, [0, 3.3, 0]);
-    put(root, B(0.08, 0.6, 0.08), iron, [2.2, 3.05, 0]); put(root, B(0.4, 0.08, 0.08), iron, [2.38, 2.78, 0]);
-    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) put(root, B(5.1, 0.1, 0.62), i % 2 ? roof : roof2, [0, 5.42 - i * 0.34, s * (0.24 + i * 0.42)], [s * 0.68, 0, 0]);
-    put(root, B(5.2, 0.16, 0.3), dark, [0, 5.62, 0]); fuse(root);
-    const bucket = new THREE.Group(); bucket.position.set(0, 3.3, 0); root.add(bucket); put(bucket, C(0.025, 0.025, 1, 5), rope, [0, -0.5, 0]); put(bucket, C(0.3, 0.23, 0.46, 10), wood, [0, -1.36, 0]); for (const y of [-1.2, -1.5]) put(bucket, new THREE.TorusGeometry(0.28, 0.03, 5, 14).rotateX(Math.PI / 2), iron, [0, y, 0]); put(bucket, new THREE.TorusGeometry(0.28, 0.02, 5, 12, Math.PI), iron, [0, -1.14, 0]);
+    for (const s of [-1, 1]) { put(root, B(0.24, 3.9, 0.24), wood, [s * 1.95, 1.95, 0]); put(root, B(0.16, 1, 0.16), wood, [s * 1.6, 3.5, 0], [0, 0, s * -0.8]); }
+    put(root, B(4.6, 0.2, 0.2), wood, [0, 3.84, 0]); put(root, C(0.13, 0.13, 4.1, 8).rotateZ(Math.PI / 2), dark, [0, 2.9, 0]); put(root, C(0.24, 0.24, 1.3, 10).rotateZ(Math.PI / 2), rope, [0, 2.9, 0]);
+    put(root, B(0.08, 0.6, 0.08), iron, [2.2, 2.65, 0]); put(root, B(0.4, 0.08, 0.08), iron, [2.38, 2.38, 0]);
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) put(root, B(5.1, 0.1, 0.62), i % 2 ? roof : roof2, [0, 4.47 - i * 0.24, s * (0.23 + i * 0.44)], [s * PITCH, 0, 0]);
+    put(root, B(5.2, 0.16, 0.3), dark, [0, 4.62, 0]); fuse(root);
+    const bucket = new THREE.Group(); bucket.position.set(0, 2.9, 0); root.add(bucket); put(bucket, C(0.025, 0.025, 1, 5), rope, [0, -0.5, 0]); put(bucket, C(0.3, 0.23, 0.46, 10), wood, [0, -1.36, 0]); for (const y of [-1.2, -1.5]) put(bucket, new THREE.TorusGeometry(0.28, 0.03, 5, 14).rotateX(Math.PI / 2), iron, [0, y, 0]); put(bucket, new THREE.TorusGeometry(0.28, 0.02, 5, 12, Math.PI), iron, [0, -1.14, 0]);
     return { root, sync: (_, t) => { bucket.rotation.z = Math.sin(t * 1.3) * 0.07; bucket.rotation.x = Math.cos(t * 1.1) * 0.05; } };
   },
   boulder(q) {
@@ -106,12 +122,42 @@ export const EXTRA: Record<string, (q: Prop) => Drawn> = {
     const flags = new THREE.Group(); root.add(flags); for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; put(flags, new THREE.ConeGeometry(0.22, 0.6, 3).rotateX(Math.PI), cel(i % 2 ? 0xfff0d0 : 0xb5472f), [Math.sin(a) * q.size, -0.36, Math.cos(a) * q.size], [0, a, 0]); } fuse(flags, true);
     return { root, sync: (p, t) => { const on = p.a > 0; rim.color.set(on ? 0x58c8bc : 0xffc83c); rim.emissive.set(on ? 0x2a9088 : 0xb06a00); m.scale.setScalar(on ? 1 : 1 + Math.sin(t * 4 + q.pos.y) * 0.03); veil.visible = !on; flags.rotation.y = t * 0.3; } };
   },
+  /** Hop through it, off one rail and onto the next. Its turn when it's gold; the lights on it say which one it is. */
+  halo(q) {
+    const root = new THREE.Group(), spin = new THREE.Group(), rim = cel(0xffffff), lamp = cel(0xffffff); root.add(spin);
+    put(spin, new THREE.TorusGeometry(q.size, 0.2, 8, 40), rim); for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; put(spin, B(0.3, 0.62, 0.5), rim, [Math.sin(a) * q.size, Math.cos(a) * q.size, 0], [0, 0, -a]); } fuse(spin);
+    const veil = put(root, new THREE.CircleGeometry(q.size, 32), ringMat(0xffe0a0, 0.2)); veil.castShadow = false;
+    const dots = [0, 1, 2].map((i) => put(root, new THREE.SphereGeometry(0.26, 10, 8), lamp, [(i - 1) * 0.7, q.size + 0.75, 0]));
+    return { root, sync: (p, t) => {
+      const c = p.a ? 0x58c8bc : p.b ? 0xffc83c : 0x8a6a78, e = p.a ? 0x2a9088 : p.b ? 0xc07000 : 0x20101c; rim.color.setHex(c); rim.emissive.setHex(e); lamp.color.setHex(c); lamp.emissive.setHex(e);
+      spin.rotation.z = p.b ? t * 0.9 : 0; root.scale.setScalar(p.b ? 1 + Math.sin(t * 5) * 0.035 : 1); veil.visible = p.b > 0; dots.forEach((d, i) => { d.visible = i <= p.c; d.position.x = (i - p.c / 2) * 0.7; });
+    } };
+  },
+  /** An old two-seater with the engine cooking. `a` is how far it has got to being a pile of parts. */
+  jalopy() {
+    const root = new THREE.Group(), body = cel(0xc8485a), trim = cel(0xe8d8b8), hot = cel(0xff8a3c, { emissive: 0xff4a10, emissiveIntensity: 0.9 }), kit = cruiser(body, trim, hot, hot, true);
+    const bits: { o: THREE.Object3D; at: THREE.Vector3; v: THREE.Vector3; s: number }[] = [], part = (x: number, y: number, z: number, vx: number, vy: number, vz: number, s: number) => { const o = new THREE.Group(); o.position.set(x, y, z); root.add(o); bits.push({ o, at: o.position.clone(), v: new THREE.Vector3(vx, vy, vz), s }); return o; };
+    const tub = kit.hull; root.add(tub);
+    const hood = part(...kit.HOOD, 2.5, 13, 3, 7); hood.add(kit.hood); const cab = part(...kit.CAB, -3, 9, -2, 3); cab.add(kit.cab);
+    kit.fins.forEach((f, i) => { const e = i ? 1 : -1; part(...kit.fin(e), e * 5, 7, -4, 6 * e).add(f); }); kit.wheels.forEach((w, i) => { const e = i % 2 ? 1 : -1, z = i < 2 ? -1.6 : 1.6; part(...kit.wheel(i), e * 7, 5 + z, z * 2.4, 9 * e).add(w); });
+    fuse(root); root.add(blot(2.5, 5.5));
+    const puffs = Array.from({ length: 22 }, (_, i) => { const m = new THREE.MeshBasicMaterial({ color: [0xb8a8c4, 0xe0d0e4, 0x8a78a0][i % 3], transparent: true, depthWrite: false }), o = put(root, new THREE.IcosahedronGeometry(0.6, 1), m); o.castShadow = false; return { o, m }; });
+    return { root, sync: (p, t) => {
+      // Before, it shakes. After, it's all over the street.
+      const k = p.a * 0.9, gone = p.a > 0; tub.position.y = gone ? -0.28 * Math.min(1, p.a * 6) : Math.abs(Math.sin(t * 23)) * 0.035; tub.rotation.z = gone ? 0.09 * Math.min(1, p.a * 6) : Math.sin(t * 31) * 0.008;
+      for (const { o, at, v, s } of bits) { const y = Math.max(0.2, at.y + v.y * k - 17 * k * k), rest = y <= 0.2 ? 1 : 0; o.position.set(at.x + v.x * k, gone ? y : at.y, at.z + v.z * k); o.rotation.set(rest ? 0.2 * Math.sign(s) : s * k, 0, gone ? s * k * 0.6 : 0); }
+      hood.rotation.x = gone ? hood.rotation.x : -0.18 - Math.abs(Math.sin(t * 9)) * 0.08;
+      puffs.forEach(({ o, m }, i) => { const u = (t * 0.2 + i / puffs.length) % 1; o.position.set(Math.sin(u * 6 + i * 2) * 0.5 * u + u * u * 1.6, 1.2 + u * 13, 1.6 + Math.cos(u * 5 + i) * 0.5 * u); o.scale.setScalar(0.45 + u * 2.4); o.rotation.set(i, u * 3, 0); m.opacity = Math.min(1, u * 7) * (1 - u) ** 1.2 * 0.8 * (1 - p.a); o.visible = m.opacity > 0.02; });
+    } };
+  },
   /** What's left of the river. */
   pond(q) {
     const root = new THREE.Group(), r = q.size, water = put(root, new THREE.CircleGeometry(r, 32).rotateX(-Math.PI / 2), cel(0x3fb0b8, { emissive: 0x145860 }), [0, 0.12, 0]); water.castShadow = false;
     for (const [k, c] of [[0.8, 0x2f939e], [0.55, 0x1f6f80], [0.3, 0x15505f]] as const) put(root, new THREE.CircleGeometry(r * k, 28).rotateX(-Math.PI / 2), cel(c, { emissive: 0x0a3440 }), [0, 0.13 + (1 - k) * 0.02, 0]).castShadow = false;
     put(root, new THREE.RingGeometry(r - 0.1, r + 1.5, 32).rotateX(-Math.PI / 2), cel(0x9a5a3a), [0, 0.08, 0]).castShadow = false;
     const rocks: THREE.BufferGeometry[] = []; for (let i = 0; i < 17; i++) { const a = (i / 17) * Math.PI * 2; rocks.push(new THREE.IcosahedronGeometry(0.5 + (i % 4) * 0.12, 0).scale(1.2, 0.5, 1).rotateY(i).translate(Math.sin(a) * (r + 0.3), 0.05, Math.cos(a) * (r + 0.3))); } put(root, join(rocks), cel(0xb06a4a));
+    const reeds: THREE.BufferGeometry[] = [], heads: THREE.BufferGeometry[] = [], pads: THREE.BufferGeometry[] = []; for (let i = 0; i < 20; i++) { const a = [0.7, 2.9, 4.6][i % 3] + ((i * 7) % 5) * 0.09, d = r - 0.35 - ((i * 3) % 4) * 0.22, h = 1 + ((i * 5) % 7) * 0.13, x = Math.sin(a) * d, z = Math.cos(a) * d, tip = ((i % 5) - 2) * 0.07; reeds.push(new THREE.ConeGeometry(0.045, h, 4).translate(0, h / 2, 0).rotateZ(tip).translate(x, 0.1, z)); if (i % 2) heads.push(new THREE.CylinderGeometry(0.07, 0.07, 0.3, 6).translate(0, h * 0.94, 0).rotateZ(tip).translate(x, 0.1, z)); if (i < 7) pads.push(new THREE.CircleGeometry(0.3 + (i % 3) * 0.1, 9, 0.3, 5.6).rotateX(-Math.PI / 2).rotateY(i).translate(Math.sin(i * 0.8 + 2.6) * r * 0.72, 0.17, Math.cos(i * 0.8 + 2.6) * r * 0.72)); }
+    put(root, join(reeds), cel(0x7d9a4e)); put(root, join(heads), cel(0x7a4a30)); put(root, join(pads), cel(0x5fa05a)).castShadow = false;
     const rings = [0, 1, 2].map(() => { const o = put(root, new THREE.RingGeometry(0.93, 1, 36).rotateX(-Math.PI / 2), ringMat(0xe8fff4)); o.position.y = 0.16; o.castShadow = false; return o; });
     return { root, sync: (_, t) => rings.forEach((o, i) => { const k = (t * 0.35 + i / 3) % 1; o.scale.setScalar(0.3 + k * (r - 0.6)); (o.material as THREE.MeshBasicMaterial).opacity = (1 - k) * 0.7; }) };
   },
@@ -141,9 +187,14 @@ export const EXTRA: Record<string, (q: Prop) => Drawn> = {
   skiff() {
     const root = new THREE.Group(), hull = cel(0xb54435), deck = cel(0xd9b98a), dark = cel(0x4a3340);
     const sh = new THREE.Shape(); sh.moveTo(-1.2, -1.9); sh.lineTo(1.2, -1.9); sh.lineTo(1.65, -0.6); sh.lineTo(1.5, 1.1); sh.lineTo(0, 2.6); sh.lineTo(-1.5, 1.1); sh.lineTo(-1.65, -0.6); sh.closePath();
-    put(root, new THREE.ExtrudeGeometry(sh, { depth: 1.1, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, -1.2, 0), hull); put(root, new THREE.ExtrudeGeometry(sh, { depth: 0.14, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, -0.12, 0), deck); for (const z of [-1, 0, 1]) put(root, B(3, 0.03, 0.08), dark, [0, 0.03, z]);
-    fuse(root); const drips = put(root, new THREE.RingGeometry(1.9, 2.2, 28).rotateX(-Math.PI / 2), ringMat(0xe8fff4, 0.5)); drips.castShadow = false;
-    return { root, sync: (p, t) => { const lvl = SEA + 0.08 - p.pos.y; drips.position.y = lvl; drips.scale.setScalar(1 + (t * 0.6 + p.yaw) % 1 * 0.35); root.rotation.z = Math.sin(t * 1.1 + p.yaw * 3) * 0.03; } };
+    const slab = (y: number, h: number, k: number, m: THREE.Material) => put(root, new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false }).rotateX(-Math.PI / 2).scale(k, 1, k).translate(0, y, 0), m);
+    slab(-2.4, 2.3, 1, hull); slab(-0.34, 0.12, 1.03, cel(0xf0dcc0)); slab(-0.14, 0.14, 1.04, dark); slab(-0.12, 0.14, 0.97, deck); for (let z = -1.5; z < 2; z += 0.5) put(root, B(Math.min(3, (2.5 - z) * 2), 0.03, 0.05), dark, [0, 0.03, z]);
+    for (const s of [-1, 1]) for (const z of [-1, 0.5]) put(root, new THREE.TorusGeometry(0.22, 0.09, 6, 12).rotateY(Math.PI / 2), dark, [s * 1.62, -0.42, z]); put(root, B(0.5, 0.7, 0.4), dark, [0, 0.1, -2.05]);
+    // Wet up to here, and the sea turning over against it.
+    const wet = slab(0, 0.34, 1.015, cel(0x5e2430)); wet.name = 'wet'; const hole = new THREE.Path(sh.getPoints().map((q) => q.clone().multiplyScalar(0.98))), rim = new THREE.Shape(sh.getPoints().map((q) => q.clone().multiplyScalar(1.16))); rim.holes.push(hole);
+    fuse(root, false, [wet]); const foam = put(root, new THREE.ShapeGeometry(rim).rotateX(-Math.PI / 2), ringMat(0xfff4e4, 0.85)); foam.castShadow = false;
+    const drips = put(root, new THREE.RingGeometry(2.5, 2.7, 32).rotateX(-Math.PI / 2), ringMat(0xe8fff4, 0.5)); drips.castShadow = false;
+    return { root, sync: (p, t) => { const lvl = SEA + 0.08 - p.pos.y; drips.position.y = lvl; foam.position.y = lvl + 0.02; wet.position.y = lvl; foam.scale.setScalar(1 + Math.sin(t * 1.4 + p.yaw * 5) * 0.035); drips.scale.setScalar(1 + (t * 0.6 + p.yaw) % 1 * 0.35); root.rotation.z = Math.sin(t * 1.1 + p.yaw * 3) * 0.03; } };
   },
   /** The line you go back to. */
   chalk(q) { const root = new THREE.Group(); for (let i = 0; i < 8; i++) for (const j of [0, 1]) if ((i + j) % 2) put(root, new THREE.PlaneGeometry(0.6, q.size / 4).rotateX(-Math.PI / 2), cel(0xe5dfce), [j * 0.6, 0.03, -q.size + (i + 0.5) * (q.size / 4)]).castShadow = false; return { root }; },

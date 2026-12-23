@@ -23,6 +23,8 @@ export class Frame {
     const F = Math.sin(this.h), G = Math.cos(this.h);
     return V(this.o.x + F * f - G * s, this.o.y + u, this.o.z + G * f + F * s);
   }
+  /** The other way: how far along and how far to the side a point is. */
+  at(p: Vector3): [f: number, s: number] { const F = Math.sin(this.h), G = Math.cos(this.h), x = p.x - this.o.x, z = p.z - this.o.z; return [F * x + G * z, F * z - G * x]; }
   /** Same heading, new origin. */
   to(f: number, s = 0, u = 0, turn = 0) { return new Frame(this.k, this.P(f, s, u), this.h + turn); }
   box(f0: number, f1: number, s0: number, s1: number, u0: number, u1: number) {

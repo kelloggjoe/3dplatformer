@@ -17,11 +17,11 @@ import { climbWater } from './water';
 beforeEach(() => { rules.free = false; });
 afterAll(() => { rules.free = true; });
 
-it('free play opens the first two gates and hands over the gear, but the Vulture wants five hats', () => {
+it('free play opens every hub and hands over the gear, but a boss wants five hats', () => {
   rules.free = true;
   for (const i of [0, 1, 2]) {
     const b = new Rider(i); b.wait(0.1);
-    expect([b.p.gear.boots, b.p.gear.poncho, b.a.open]).toEqual([i > 0, i > 1, i < 2]);
+    expect([b.p.gear.boots, b.p.gear.poncho, b.a.open]).toEqual([i > 0, i > 1, false]);
   }
 });
 
@@ -75,6 +75,25 @@ it.each(PATCHES.map((f, i) => [i, f] as const))('hub %i hides a patch that can b
   const b = new Rider(i, { bosses: [i > 0, i > 1, false] });
   f(b);
   expect(b.a.progress.patches[i]).toBe(true);
+});
+
+describe.each([0, 1, 2])('the boss gate in hub %i', (i) => {
+  const ids = () => new Rider(i).hub.hats.map((h) => h.id), before = [i > 0, i > 1, false];
+  const push = (b: Rider) => { const g = b.hub.gate.pos; b.p.spawn(b.p.pos.clone().set(g.x, 0.2, g.z + 6)); for (let k = 0; k < 480; k++) b.tick({ z: -1, jump: k % 90 === 0, jumpHeld: k % 90 < 40 }); return b.p.pos.z - g.z; };
+  it.each([0, 4])('stays shut with %i hats, even if the boss was beaten once', (n) => {
+    for (const won of [false, true]) {
+      const b = new Rider(i, { hats: ids().slice(0, n), bosses: before.map((q, k) => (k === i ? won : q)) });
+      expect(b.a.open).toBe(false); expect(push(b)).toBeGreaterThan(-0.5); expect(b.a.door).toBe(0); expect(b.a.mode).toBe('explore');
+    }
+  }, 30000);
+  it('opens with five', () => {
+    const b = new Rider(i, { hats: ids().slice(0, 5), bosses: before });
+    expect(b.a.open).toBe(true); expect(push(b)).toBeLessThan(-3);
+  }, 30000);
+  it('does not count hats from another level', () => {
+    const b = new Rider(i, { hats: ids().slice(0, 1), bosses: before }); for (const k of [1, 2]) b.a.progress.hats.push(...new Rider((i + k) % 3).hub.hats.map((h) => h.id));
+    for (let k = 0; k < 60; k++) b.tick({}); expect(b.a.found).toBe(1); expect(b.a.open).toBe(false);
+  });
 });
 
 const five = ['tower', 'closing', 'wheel', 'fly', 'pound'];

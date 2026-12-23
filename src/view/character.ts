@@ -28,7 +28,7 @@ function part(name: keyof typeof model) {
 export interface Stance { at: P3; yaw: number; tilt: P3; head: P3; drop: number; H: [P3, P3]; F: [P3, P3]; squash?: number; fall?: number; wind?: number }
 
 /**
- * The Masked Drifter. Loose parts, posed in code: floating hands and feet make every state readable
+ * The Space Cowboy. Loose parts, posed in code: floating hands and feet make every state readable
  * at a glance without a rig, and nothing here feeds back into the simulation.
  */
 export class Character {

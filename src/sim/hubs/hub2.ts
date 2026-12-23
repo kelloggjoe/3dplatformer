@@ -60,8 +60,20 @@ export function buildHub2(): HubLevel {
     // Carts on the line, coming the other way.
     [-1, 0, 1].forEach((l, i) => { for (let n = 0; n < 2; n++) cart(c, l * W, (t) => 92 - mod(t * 10 + i * 32 + n * 48, 96)); });
     c.plat(96, 0, -0.4, 14, 16);
-    k.hat({ id: 'lanes', name: 'Lane Change', hint: 'East of the yard the line splits in three, and not all of it is clear.', solve: 'Take the rail east, jumping the beam. On the triple track push sideways and jump to change lanes before each barrier, then dodge the carts coming at you.' },
+    const hat = k.hat({ id: 'lanes', name: 'Lane Change', hint: 'East of the yard the line splits in three. The glass at the far end lifts for anyone who has been through all three rings, in order.', solve: 'Take the rail east, jumping the beam. On the triple track, hop between lanes through the first ring and the second, dodging the barriers. The third hangs over the last stretch, among the carts.' },
       c.P(98, 0, 0.8), V(35, 0, 20));
+    k.jar(hat, 3);
+    // Each hangs between two lanes, where a hop from one to the other goes.
+    const halos = RINGS.map(([on, f, s]) => { const w = on ? c : b, q = k.prop('halo', w.P(f, s, HALO.up), HALO.r, w.h); return { w, f, s, q }; });
+    let got = 0; const was = V(0, 0, 0);
+    k.scripts.push((a) => {
+      const p = a.p, now = p.pos, done = a.has(hat);
+      if (!done && got < 3 && !p.rail && !p.grounded) {
+        const { w, f, s } = halos[got], u = w.at(now), v = w.at(was);
+        if (v[0] < f && u[0] >= f && u[0] - v[0] < 2 && Math.hypot(u[1] - s, now.y + 0.8 - halos[got].q.pos.y) < HALO.r - 0.15) a.earn(hat, ++got);
+      }
+      was.copy(now); halos.forEach(({ q }, i) => { q.a = done || i < got ? 1 : 0; q.b = !done && i === got ? 1 : 0; q.c = i; });
+    });
     k.turn(a.P(46, 0, -2), 9, b.P(24)); k.turn(b.P(86, 0, -0.4), 9, c.P(24));
     launcher(c.P(99, -5, -0.4), V(-4, 0.2, 34), 14, 3, NORTH);
   }
@@ -288,7 +300,7 @@ export function buildHub2(): HubLevel {
   k.mover(new BoxGeometry(9, 7, 0.8), (_, b) => { b.pos.set(0, 3.5 - gate.a * 7.2, -27); }, 'door');
   const gate = k.prop('gate', V(0, 0, -27), 9);
   const there = launcher(V(0, 0, -34), c.clone().add(V(0, 0.1, 9)), 16, 2.6, NORTH), back = launcher(c.clone().add(V(-9, 0, 6)), V(0, 0.2, -10), 16, 2.6, SOUTH);
-  k.scripts.push((a) => { gate.a = a.door; gate.b = a.found; there.off = a.door < 1; back.off = a.mode !== 'explore'; });
+  k.scripts.push((a) => { gate.a = a.door; gate.b = a.lamps < 0 ? a.found : a.lamps; there.off = a.door < 1; back.off = a.mode !== 'explore'; });
   const wind = k.vent(c.x, c.y, c.z, 2.6, 46, 13);
   wind.on = false;
   const rematch = k.stake(c.clone().add(V(9, 0, 6)), (a) => a.begin(), false, 'gong');
@@ -322,6 +334,10 @@ const TICK = 1 / 120, tmp = new Vector3();
 export const shutter = (t: number, i: number) => { const u = mod(t - i * 0.92, 3.1); return Math.min(1, u / 0.2) * Math.max(0, Math.min(1, (2.05 - u) / 0.2)); };
 
 const loop = (p: [number, number, number][]) => new Rail(p.map((q) => V(...q)), true);
+
+/** On the first triple track or the second, how far along, and how far to the side. */
+export const RINGS: [on: 0 | 1, f: number, s: number][] = [[0, 32.5, 2.25], [0, 49.5, -2.25], [1, 44, 2.25]];
+export const HALO = { up: 3.4, r: 2.2 };
 
 function railBeam(k: HubKit, r: Rail, s: number) {
   const p = V(0, 0, 0), t = V(0, 0, 0);

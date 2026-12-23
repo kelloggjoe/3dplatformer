@@ -4,7 +4,7 @@ export interface Settings {
   timeScale: number; telemetry: boolean; arcs: boolean;
   sensitivity: number; invertY: boolean; follow: number; distance: number; shake: boolean; volume: number; music: number;
 }
-export const SETTINGS: Settings = { timeScale: 1, telemetry: false, arcs: false, sensitivity: 1, invertY: false, follow: 0.6, distance: 8.2, shake: true, volume: 0.5, music: 0.5 };
+export const SETTINGS: Settings = { timeScale: 1, telemetry: false, arcs: false, sensitivity: 1, invertY: false, follow: 0.6, distance: 8.2, shake: typeof matchMedia !== 'function' || !matchMedia('(prefers-reduced-motion: reduce)').matches, volume: 0.5, music: 0.5 };
 
 const KEY = 'platformer-gym-v1';
 export function load<T>(name: string, fallback: T): T {

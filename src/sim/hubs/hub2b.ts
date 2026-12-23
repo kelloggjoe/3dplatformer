@@ -7,9 +7,9 @@ const TICK = 1 / 120, mod = (x: number, n: number) => ((x % n) + n) % n;
 /** The water, and the stone the old harbour is built from. */
 export const SEA = -16, QUAY = -11;
 /** Warehouses and stacks on the quay: x0, z0, x1, z1, top. */
-export const SHEDS: [number, number, number, number, number, 'flats' | 'cargo'][] = [
+export const SHEDS: [number, number, number, number, number, 'flats' | 'cargo', number?][] = [
   [-62, 100, -34, 112, -5, 'flats'], [-26, 101, -2, 110, -6.4, 'flats'], [53, 30, 62, 46, 1.5, 'flats'], [-62, -18, -54, 0, -4, 'flats'], [53, -24, 62, -6, -3, 'flats'], 
-  [34, 58, 40, 60.6, -8.4, 'cargo'], [41, 57.4, 47, 60, -8.4, 'cargo'], [37, 58, 43, 60.6, -5.8, 'cargo'], [-26, 70, -23.4, 76, -8.4, 'cargo'], [-60, 44, -54, 46.6, -8.4, 'cargo'], [50, 0, 56, 2.6, -8.4, 'cargo'], [50, 3, 56, 5.6, -8.4, 'cargo'], [52, 0.8, 58, 3.4, -5.8, 'cargo'], [22, -34, 28, -31.4, -8.4, 'cargo'],
+  [34, 58, 40, 60.6, -8.4, 'cargo'], [41, 57.4, 47, 60, -8.4, 'cargo'], [37, 57.7, 43, 60.3, -5.8, 'cargo', -8.4], [-26, 70, -23.4, 76, -8.4, 'cargo'], [-60, 44, -54, 46.6, -8.4, 'cargo'], [50, 0, 56, 2.6, -8.4, 'cargo'], [50, 3, 56, 5.6, -8.4, 'cargo'], [52, 1.5, 58, 4.1, -5.8, 'cargo', -8.4], [22, -34, 28, -31.4, -8.4, 'cargo'],
 ];
 /** The storm drain: middle, half width, mouth and far end; and its alcoves (z, side). */
 export const DRAIN = { x: -8, half: 2.5, mouth: 52, end: -14, gap: 5.6, speed: 15 }, ALCOVES: [number, number][] = [[42, 1], [30, -1], [18, 1], [6, -1], [-6, 1]];
@@ -48,7 +48,7 @@ export function docks(k: HubKit) {
     box(x0, lo, z, x1, -6, D.mouth);
   }
   box(30, lo, -23, 48, hi, 14.1); k.paint('quay'); box(-44, lo, -27, -36, hi, -17); box(-6.5, lo, -38, 6.5, hi, -28);
-  for (const [x0, z0, x1, z1, top, skin] of SHEDS) { k.paint(skin); box(x0, lo - 0.2, z0, x1, top, z1); }
+  for (const [x0, z0, x1, z1, top, skin, foot = lo - 0.2] of SHEDS) { k.paint(skin); box(x0, foot, z0, x1, top, z1); }
   k.paint('clear');
   for (const [x, z] of POSTS) box(x - 0.2, lo, z - 0.2, x + 0.2, lo + 6.3, z + 0.2);
   for (const [x, z] of BARRELS) box(x - 0.5, lo, z - 0.5, x + 1.6, lo + 1.2, z + 1.6);
@@ -96,7 +96,7 @@ export function docks(k: HubKit) {
   // ───────────── Handle With Care ─────────────
   {
     const hat = k.hat({ id: 'care', name: 'Handle With Care', hint: 'On the north quay somebody has stacked crates by the wall. One of them didn\'t travel well.', solve: 'Jump on top of the cracked crate and ground pound it.' }, V(41.6, lo + 1.3, -33.4), V(41, lo, -40));
-    for (const [x, z, y, r, s] of [[38.6, -33, 0, 0.1, 2.6], [44.6, -32.6, 0, -0.12, 2.6], [47.6, -34, 0, 0.3, 2.2], [38.9, -32.8, 2.6, 0.35, 2], [44.4, -36.6, 0, 0.6, 1.8]]) k.crate(V(x, lo + y, z), s, undefined, r);
+    for (const [x, z, y, r, s] of [[38.6, -33, 0, 0.1, 2.6], [44.6, -32.6, 0, -0.12, 2.6], [47.6, -34, 0, 0.3, 2.2], [38.9, -32.8, 2.6, 0.35, 2], [50.4, -36, 0, 0.6, 1.8]]) k.crate(V(x, lo + y, z), s, undefined, r);
     k.crate(V(41.6, lo, -33.4), 2.4, hat, -0.06);
   }
 

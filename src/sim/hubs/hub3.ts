@@ -332,7 +332,7 @@ export function buildHub3(): HubLevel {
   const gate = k.prop('gate', V(0, 0, -15), 9);
   k.mover(new BoxGeometry(9, 7, 0.8), (_, b) => { b.pos.set(0, 3.5 - gate.a * 7.2, -15); }, 'door');
   const there = launcher(V(0, 0, -22), c.clone().add(V(0, 0.1, 5)), 18, 2.8, NORTH), back = launcher(c.clone().add(V(-5, 0, 4)), V(0, 0.2, -2), 16, 2.8, SOUTH);
-  k.scripts.push((a) => { gate.a = a.door; gate.b = a.found; there.off = a.door < 1; back.off = a.mode !== 'explore'; });
+  k.scripts.push((a) => { gate.a = a.door; gate.b = a.lamps < 0 ? a.found : a.lamps; there.off = a.door < 1; back.off = a.mode !== 'explore'; });
   const rematch = k.stake(c.clone().add(V(5, 0, 4)), (a) => a.begin(), false, 'gong');
   let over = false;
   return k.finish({
