@@ -458,6 +458,7 @@ function update(real: number) {
 
   hero.update(dt, p, drawn);
   camera.watch = a && a.mode === 'fight' ? a.hub.boss.focus : null;
+  camera.peer = a ? a.peer : 0;
   camera.update(playing ? dt : real, p, drawn, game.world);
   if (shots.length && playing) {
     const q = shots[0], k = Math.min(1, q.t / q.hold), e = k * k * (3 - 2 * k);

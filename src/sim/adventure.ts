@@ -93,6 +93,8 @@ export class Adventure extends Game {
   mode: 'explore' | 'fight' | 'won' | 'gone' = 'explore';
   /** Countdown for the challenge in progress, if any. */
   clock: { left: number; total: number; stays?: boolean } | null = null;
+  /** How much the camera should look straight down, for falling into things. */
+  peer = 0;
   /** 0 shut, 1 open. */
   door = 0;
   open = false;

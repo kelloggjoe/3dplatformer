@@ -380,7 +380,7 @@ export class SceneView {
     });
     this.pads.forEach((g, i) => { g.visible = !this.level.launchers[i].off; });
     this.level.rails.forEach((r, i) => { for (const o of this.rails[i]) o.visible = !r.hidden; });
-    this.level.vents.forEach((v, i) => { this.winds[i][1].visible = v.on !== false; });
+    this.level.vents.forEach((v, i) => { this.winds[i][1].visible = v.on !== false; this.winds[i][0].visible = !v.bare; });
     this.props?.update(dt, alpha, game.time + alpha / 120, cam);
     this.pads.forEach((g) => g.children.slice(2).forEach((r, i) => {
       const t = (game.time * 0.9 + i / 3) % 1;

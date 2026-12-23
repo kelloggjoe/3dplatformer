@@ -5,7 +5,7 @@ import { at, type Rider } from './rider';
 import { roll } from './routes1';
 
 /** Local axes: forward and right from a heading. */
-const frame = (x: number, z: number, h: number) => {
+export const frame = (x: number, z: number, h: number) => {
   const F = Math.sin(h), G = Math.cos(h);
   return { P: (f: number, s = 0) => at(x + F * f - G * s, z + G * f + F * s), f: (p: Vector3) => (p.x - x) * F + (p.z - z) * G, s: (p: Vector3) => -(p.x - x) * G + (p.z - z) * F, dir: (f: number, s: number) => { const l = Math.hypot(f, s); return at((F * f - G * s) / l, (G * f + F * s) / l); } };
 };
@@ -13,7 +13,7 @@ type Fr = ReturnType<typeof frame>;
 const EAST = Math.PI / 2, WEST = -EAST;
 
 /** Kick from wall to wall. Walls alternate right, left, starting `f0` ahead, 10.5 m apart. */
-function zigzag(b: Rider, w: Fr, f0: number, n: number, end: number, first = 1) {
+export function zigzag(b: Rider, w: Fr, f0: number, n: number, end: number, first = 1) {
   const p = b.p, dir = (i: number) => w.dir(1, (i % 2 ? -1 : 1) * 0.35 * first);
   const lean = (i: number, done: () => boolean) => { for (let k = 0; !done(); k++) { if (k > 300 || b.g.respawns || p.grounded) b.fail(`wall ${i}`); b.tick({ ...dir(i), jumpHeld: true }); } };
   b.tick({ ...dir(0), jump: true, jumpHeld: true });

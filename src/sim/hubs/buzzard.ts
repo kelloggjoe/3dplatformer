@@ -1,0 +1,289 @@
+import { type BufferGeometry, Vector3 } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { Adventure, Boss, Prop } from '../adventure';
+import { clean } from '../builder';
+import type { Body } from '../collision';
+import { TICK } from '../game';
+import type { Launcher, Vent } from '../player';
+import type { Rail } from '../rail';
+import { EAST, type HubKit, sector, V, WEST } from './kit';
+
+const wrap = (x: number) => Math.atan2(Math.sin(x), Math.cos(x));
+const ease = (t: number) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+const INTRO = 4.4;
+/** What is left of the floor at the end, and how far it reaches at the start. */
+export const CORE = 8, FLOOR = 18;
+/** Height of its back while the beak is stuck. */
+const BACK = 6.6;
+
+type State = 'rest' | 'enter' | 'circle' | 'brace' | 'gust' | 'aim' | 'dive' | 'lift' | 'stuck' | 'daze' | 'down';
+type Attack = 'gust' | 'fake' | 'dive';
+const PLAN: Attack[][] = [['gust', 'dive'], ['gust', 'fake', 'dive'], ['gust', 'fake', 'fake', 'dive']];
+
+/**
+ * It circles, blows you about, then drops on you beak first. Miss, and the last dive of the set jams
+ * the beak in the floor and cracks a vent open. Every hit costs more floor, so the vent gets further away.
+ */
+export class Buzzard implements Boss {
+  name = 'The Buzzard';
+  readonly max = 3;
+  hp = 3;
+  tip = 'Dodge until its beak sticks in the floor, ride the vent that opens, glide over its back and ground pound';
+  start: Vector3; facing = Math.PI;
+  focus = new Vector3();
+  st: State = 'rest';
+  /** Where the next dive lands. */
+  mark = new Vector3();
+  vents: Vent[];
+  rail: Rail;
+  private t = 0;
+  private step = 0;
+  private yaw = 0;
+  private pitch = 0;
+  private orbit = 0;
+  private from = new Vector3();
+  private bird: Prop;
+  private ring: Prop;
+  private wind: Prop;
+  private floor: { body: Body; fall: number; loose: boolean }[] = [];
+  private walls: Body;
+  private rise = 0;
+  private pads: Launcher[];
+  private gone = false;
+
+  constructor(k: HubKit, private c: Vector3) {
+    this.start = c.clone().add(V(0, 0, 5));
+    k.pillar(c.x, c.y, c.z, CORE, 4, 32);
+    for (let i = 0; i < 6; i++) {
+      const g = sector(CORE + 0.02, FLOOR, (i - 0.5) * (Math.PI / 3), (i + 0.5) * (Math.PI / 3), -2.4, 0), q = { body: null as unknown as Body, fall: 0, loose: false };
+      q.body = k.mover(g, (t, b) => { b.pos.set(c.x + (q.loose && !q.fall ? Math.sin(t * 60 + i) * 0.05 : 0), c.y - q.fall, c.z); }, 'shaky');
+      this.floor.push(q);
+    }
+    // First vent in the floor itself, the second along a rail, the third past two walls.
+    const e = k.frame(c.x, c.y, c.z, EAST), w = k.frame(c.x, c.y, c.z, WEST).to(CORE + 4.6);
+    e.round(37, 0, 0, 5, 3); w.round(33.5, 0, 2, 5, 3);
+    this.vents = [k.vent(c.x, c.y, c.z - 13, 2.4, 20, 13), e.vent(38, 0, 0, 2.5, 24, 13), w.vent(34.5, 0, 2, 2.5, 24, 13)];
+    this.rail = e.rail([CORE + 1.4, 0, 0.9], [20, -4, 1.7], [32, 0, 1]);
+    const both = [0, 1].map((i) => {
+      const at = 3 + i * 10.5, side = i % 2 ? -1 : 1;
+      return w.box(at, at + 12, side > 0 ? 2.1 : -3.3, side > 0 ? 3.3 : -2.1, -5 + i * 2, 7 + i * 3.4);
+    });
+    // A plank to get up speed on.
+    both.push(w.box(-5.2, 0, -2.6, 2.6, -1.2, 0));
+    this.walls = k.mover(join(both), (_, b) => { b.pos.set(0, -34 * (1 - ease(this.rise)), 0); });
+    this.walls.grip = true;
+    this.pads = [k.launcher(e.P(34.6, 3), this.start.clone(), 9, 1.7), k.launcher(w.P(31.2, -3, 2), this.start.clone(), 8, 1.7)];
+    this.bird = k.prop('buzzard', c);
+    this.ring = k.prop('mark', c, 2.7, 0, false);
+    this.wind = k.prop('gust', c, 22, 0, false);
+    k.scripts.push((a) => { if (a.mode !== 'fight') this.idle(); });
+  }
+
+  get phase() { return Math.min(2, this.max - this.hp); }
+  get vent() { return this.vents[this.phase]; }
+  /** Seconds the beak stays put. */
+  get hold() { return [11, 17, 21][this.phase]; }
+  get left() { return this.st === 'stuck' ? this.hold - this.t : 0; }
+  safe() { return this.start.clone().sub(this.c).multiplyScalar(this.focus.distanceTo(this.start) < 5 ? -1 : 1).add(this.c); }
+  private go(s: State) { this.st = s; this.t = 0; this.from.copy(this.focus); }
+
+  intro() {
+    const at = (x: number, y: number, z: number) => V(this.c.x + x, this.c.y + y, this.c.z + z);
+    return [
+      { from: at(5, 1.5, 9), to: at(4, 1.2, 8), look: at(0, 5.5, -6), hold: 2.5 },
+      { from: at(-6, 7, 3), to: at(-2.6, 5.4, 1), look: at(0, 5.2, -7), hold: 1.9 },
+    ];
+  }
+
+  rest(a: Adventure) {
+    this.st = 'rest';
+    this.gone = a.beaten && a.mode !== 'fight';
+    this.bird.on = !this.gone;
+    this.bird.c = 0;
+    this.whole();
+    for (const v of this.vents) v.on = false;
+    this.ring.on = this.wind.on = false;
+    this.idle();
+  }
+  reset(a: Adventure) {
+    this.whole();
+    for (const v of this.vents) v.on = false;
+    this.ring.on = this.wind.on = false;
+    this.bird.on = true; this.bird.c = 0;
+    this.gone = false;
+    this.step = 0;
+    this.focus.set(this.c.x, this.c.y + 22, this.c.z - 34);
+    this.go('enter');
+    if (a.losses) { this.focus.set(this.c.x, this.c.y + 9, this.c.z - 22); this.go('circle'); }
+    this.pitch = 0; this.yaw = 0;
+    this.draw();
+  }
+  /** Floor back together, ways across put away. */
+  private whole() {
+    for (const q of this.floor) { q.fall = 0; q.loose = false; q.body.off = false; }
+    this.rise = 0; this.walls.off = true; this.vents[0].bare = false;
+    this.rail.hidden = true;
+    for (const l of this.pads) l.off = true;
+  }
+
+  /** Nobody fighting: a dark shape going round and round, easy to see from anywhere. */
+  private idle() {
+    this.bird.on = !this.gone;
+    if (this.gone) return;
+    this.orbit += 0.45 * TICK;
+    this.focus.set(this.c.x + Math.sin(this.orbit) * 20, this.c.y + 11 + Math.sin(this.orbit * 2.3), this.c.z + Math.cos(this.orbit) * 20);
+    this.yaw = this.orbit + Math.PI / 2;
+    this.pitch = 0;
+    this.draw();
+  }
+
+  update(a: Adventure) {
+    const p = a.p, me = this.focus, { c, phase: ph } = this;
+    this.t += TICK;
+    const face = (x: number, z: number, rate = 4) => { const d = wrap(Math.atan2(x - me.x, z - me.z) - this.yaw); this.yaw = wrap(this.yaw + Math.max(-rate * TICK, Math.min(rate * TICK, d))); };
+    const tip = (to: number, k = 0.06) => { this.pitch += (to - this.pitch) * k; };
+    switch (this.st) {
+      case 'enter': {
+        // Down out of the sun, wings wide, and a scream.
+        const t = ease(this.t / 1.7);
+        me.set(c.x, c.y + 22 - 17 * t, c.z - 34 + 27 * t);
+        this.yaw = 0; tip(this.t < 1.3 ? 0.5 : -0.25);
+        if (this.t >= 2.5 && this.t - TICK < 2.5) { a.say('bossStun', me); a.say('screech', me); }
+        if (this.t > INTRO) this.go('circle');
+        break;
+      }
+      case 'circle': {
+        // Swing out wide and come round.
+        const r = Math.hypot(me.x - c.x, me.z - c.z), at = Math.atan2(me.x - c.x, me.z - c.z) + 1.1 * TICK, R = r + (23 - r) * 0.03;
+        me.x = c.x + Math.sin(at) * R; me.z = c.z + Math.cos(at) * R; me.y += (c.y + 9 - me.y) * 0.03;
+        this.yaw = wrap(this.yaw + wrap(at + Math.PI / 2 - this.yaw) * 0.08); tip(0.05);
+        if (this.t > [1.9, 1.5, 1.2][ph]) this.next(a);
+        break;
+      }
+      case 'brace':
+        face(c.x, c.z, 7); tip(-0.55);
+        this.wind.on = true; this.wind.yaw = this.wind.prevYaw = this.yaw; this.wind.a = Math.min(0.4, this.t);
+        if (this.t > 1.2) { this.go('gust'); a.say('wind', me); }
+        break;
+      case 'gust': {
+        tip(-0.35);
+        this.wind.a = 1;
+        // Strong enough to carry you off if you stand still. Run into it, or crouch and hang on.
+        const k = Math.min(1, this.t * 4) * (p.state === 'crouch' || p.state === 'swing' ? 0.2 : 1) * 7.2 * TICK;
+        if (!a.safe && p.state !== 'grind') { p.pos.x += Math.sin(this.yaw) * k; p.pos.z += Math.cos(this.yaw) * k; }
+        if (this.t > 1.9) { this.wind.on = false; this.next(a); }
+        break;
+      }
+      case 'aim': {
+        // High overhead. The ring follows you, then stops: that's when to move.
+        const T = [1.5, 1.25, 1.1][ph], lock = 0.42;
+        if (this.t < T - lock) this.mark.set(p.pos.x, 0, p.pos.z);
+        const r = Math.hypot(this.mark.x - c.x, this.mark.z - c.z), max = r > 27 ? 60 : ph ? FLOOR - 3 : FLOOR - 2;
+        if (r > max) { this.mark.x = c.x + ((this.mark.x - c.x) * max) / r; this.mark.z = c.z + ((this.mark.z - c.z) * max) / r; }
+        this.mark.y = r > 27 && this.mark.x < c.x ? c.y + 2 : c.y;
+        me.lerp(tmp.set(this.mark.x, c.y + 14, this.mark.z - 3), 0.05);
+        face(p.pos.x, p.pos.z, 5); tip(this.t < T - lock ? 0.35 : -0.5, 0.1);
+        this.ring.on = true; this.ring.pos.copy(this.mark); this.ring.prev.copy(this.mark); this.ring.a = Math.min(1, this.t / T);
+        if (this.t >= T - lock && this.t - TICK < T - lock) a.say('screech', me);
+        if (this.t > T) this.go('dive');
+        break;
+      }
+      case 'dive': {
+        const t = this.t / 0.3;
+        tip(1.15, 0.3);
+        me.lerpVectors(this.from, tmp.copy(this.mark).setY(this.mark.y + 4.2), Math.min(1, t * t));
+        if (t < 1) break;
+        this.ring.on = false;
+        a.say('boom', this.mark);
+        const near = Math.hypot(p.pos.x - this.mark.x, p.pos.z - this.mark.z) < 2.8 && p.pos.y - this.mark.y < 3.2 && p.pos.y > this.mark.y - 1;
+        const hit = near && a.hurt(this.mark, 12, 9);
+        // That was the last heart: already starting over.
+        if (this.st !== 'dive') break;
+        const far = Math.hypot(this.mark.x - c.x, this.mark.z - c.z) > 27;
+        if (hit || a.safe || far || PLAN[ph][this.step] !== 'dive') { if (hit || a.safe) this.step = Math.max(0, this.step - 1); this.go('lift'); break; }
+        this.go('stuck');
+        this.vent.on = true;
+        for (const l of this.pads) l.off = true;
+        a.say('crumble', this.vent.pos);
+        a.say('poof', this.vent.pos);
+        break;
+      }
+      case 'lift':
+        // A yank, and up.
+        tip(this.t < 0.45 ? 1.15 : 0.1, 0.08);
+        if (this.t > 0.45) me.y += (this.mark.y + 11 - me.y) * 0.05;
+        if (this.t > 1) this.next(a);
+        break;
+      case 'stuck':
+        tip(1.15, 0.2);
+        this.touch(a);
+        if (this.st === 'stuck' && this.t > this.hold) { this.vent.on = false; a.say('screech', me); this.step = 0; this.go('lift'); }
+        break;
+      case 'daze':
+        tip(0.1);
+        me.y += (c.y + 16 - me.y) * 0.02; me.z += (c.z - 24 - me.z) * 0.02; me.x += (c.x - me.x) * 0.02;
+        face(c.x, c.z);
+        // The floor gives warning before it goes.
+        if (this.t > 0.5) for (const [i, q] of this.floor.entries()) if (!q.body.off && (ph > 1 || i % 2 === 1)) {
+          if (!q.loose) { q.loose = true; a.say('crumble', sectorAt(c, i)); }
+          if (this.t > 2) { if (i === 3) this.vents[0].bare = true; q.fall += 9 * (this.t - 2) * TICK * 2; if (q.fall > 40) q.body.off = true; }
+        }
+        if (this.t > 1) { if (ph === 1) this.rail.hidden = false; else { this.rail.hidden = true; this.walls.off = false; this.rise = Math.min(1, (this.t - 1) / 1.6); } }
+        if (this.t > 3.8) { this.step = 0; this.next(a, true); }
+        break;
+      case 'down':
+        me.y -= Math.max(0, this.t - 0.5) * 22 * TICK; this.yaw += 5 * TICK; tip(0.8);
+        if (this.t > 0.6 && Math.floor(this.t * 5) !== Math.floor((this.t - TICK) * 5)) a.say('poof', me);
+        if (this.t > 2.6 && a.mode === 'fight') { this.gone = true; this.bird.on = false; this.whole(); a.win(); }
+        break;
+    }
+    // A way back for anyone left out on a rock once the vent has shut.
+    for (const [i, l] of this.pads.entries()) l.off = this.st === 'stuck' || this.st === 'down' || ph !== i + 1;
+    this.draw();
+  }
+
+  private next(a: Adventure, first = false) {
+    if (!first) this.step = (this.step + (this.st === 'circle' ? 0 : 1)) % PLAN[this.phase].length;
+    const what = PLAN[this.phase][this.step];
+    if (what === 'gust' && this.st !== 'circle') { this.go('circle'); return; }
+    this.go(what === 'gust' ? 'brace' : 'aim');
+    a.say('windup', this.focus, this.phase);
+  }
+
+  /** While it's stuck: solid from the side, springy from above, sore if you pound it. */
+  private touch(a: Adventure) {
+    const p = a.p, x = p.pos.x - this.mark.x, z = p.pos.z - this.mark.z, d = Math.hypot(x, z), up = p.pos.y - this.mark.y;
+    if (d > 3.2 || up > BACK + 1.4) return;
+    if (up > BACK - 0.9) {
+      if (p.state === 'pound') return this.hurt(a);
+      if (p.vel.y < 0 && p.state !== 'poundStart' && up < BACK) { p.hopOff(3.2); a.say('bounce', p.pos, 1); }
+      return;
+    }
+    const r = 1.7; if (d > r) return;
+    const k = Math.min(1, 14 * TICK) * (r - d) / (d || 1); p.pos.x += x * k; p.pos.z += z * k;
+  }
+
+  private hurt(a: Adventure) {
+    this.vent.on = false;
+    this.hp--;
+    a.p.hopOff(4.5);
+    a.say('boom', a.p.pos);
+    a.say('bossHit', this.focus, this.hp);
+    a.say('screech', this.focus);
+    this.go(this.hp ? 'daze' : 'down');
+  }
+
+  private draw() {
+    const b = this.bird;
+    b.pos.copy(this.focus);
+    b.yaw = this.yaw;
+    if (Math.abs(b.yaw - b.prevYaw) > Math.PI) b.prevYaw = b.yaw;
+    // a: nose down, b: how hard it's flapping, c: 1 stuck, 2 beaten.
+    b.a = this.pitch;
+    b.b = this.st === 'gust' ? 3 : this.st === 'brace' || this.st === 'enter' || this.st === 'lift' || this.st === 'daze' ? 1.6 : this.st === 'dive' ? 0 : this.st === 'circle' || this.st === 'rest' ? 0.35 : 1;
+    b.c = this.st === 'stuck' ? (this.left < 2 ? 1.5 : 1) : this.st === 'down' ? 2 : 0;
+  }
+}
+const tmp = new Vector3();
+const sectorAt = (c: Vector3, i: number) => V(c.x + Math.sin((i * Math.PI) / 3) * 13, c.y, c.z + Math.cos((i * Math.PI) / 3) * 13);
+const join = (g: BufferGeometry[]) => mergeGeometries(g.map(clean))!;

@@ -25,7 +25,7 @@ export type Move =
   | 'Wall run' | 'Wall kick' | 'Roll' | 'Roll boost' | 'Bounce' | 'Launch' | 'Hurt';
 
 /** Things that only happen in the story hubs. */
-export type StoryEvent = 'hat' | 'patch' | 'reveal' | 'star' | 'bell' | 'hurt' | 'boom' | 'bossHit' | 'bossStun' | 'windup' | 'charge' | 'crumble' | 'gear' | 'open' | 'leave' | 'poof' | 'tick' | 'lose' | 'begin' | 'win' | 'warn';
+export type StoryEvent = 'hat' | 'patch' | 'reveal' | 'star' | 'bell' | 'hurt' | 'boom' | 'bossHit' | 'bossStun' | 'windup' | 'charge' | 'crumble' | 'gear' | 'open' | 'leave' | 'poof' | 'tick' | 'lose' | 'begin' | 'win' | 'warn' | 'screech' | 'wind';
 
 export interface GameEvent {
   type: 'jump' | 'land' | 'dive' | 'pound' | 'poundLand' | 'wallTouch' | 'ledge' | 'mantle' | 'skid' | 'slide' | 'step' | 'respawn' | 'spring' | 'gate' | 'finish' | 'start' | 'lasso' | 'glide' | 'grind' | 'zap'
@@ -42,7 +42,7 @@ export interface Spring { pos: Vector3; radius: number; height: number; squash: 
 export interface Hook { pos: Vector3; prev: Vector3; body?: Body; local?: Vector3; off?: boolean }
 
 /** A column of rising air. It only lifts an open poncho. */
-export interface Vent { pos: Vector3; radius: number; height: number; speed: number; on?: boolean }
+export interface Vent { pos: Vector3; radius: number; height: number; speed: number; on?: boolean; /** No plate at the bottom. */ bare?: boolean }
 
 /** Stomp it to bounce. `down` counts the seconds until it's back. */
 export interface Drone { pos: Vector3; prev: Vector3; home: Vector3; motion?: (t: number, d: Drone) => void; down: number; hit: number }

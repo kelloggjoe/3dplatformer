@@ -23,6 +23,9 @@ export class OrbitCamera {
   /** In a boss fight: keep this in view, and stand further back. */
   watch: Vector3 | null = null;
   zoom = 0;
+  /** 0..1: look straight down, for long drops. */
+  peer = 0;
+  private down = 0;
   private wide = 0;
 
   private focus = new Vector3();
@@ -102,7 +105,8 @@ export class OrbitCamera {
     this.lift = damp(this.lift, p.hook ? 1.7 : p.target && !p.grounded ? 1.3 : 0, 4, dt);
     const pivot = new Vector3(this.focus.x + this.look.x, this.focus.y + 1.35 + this.lift, this.focus.z + this.look.z);
     this.wide = damp(this.wide, this.watch ? 1 : 0, 2, dt);
-    const pitch = clamp(this.pitch + this.fallTilt + this.wide * 0.2, -0.45, 1.35);
+    this.down = damp(this.down, this.peer, 3.5, dt);
+    const level = clamp(this.pitch + this.fallTilt + this.wide * 0.2, -0.45, 1.35), pitch = level + (1.42 - level) * this.down;
     const back = new Vector3(-Math.sin(this.yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(this.yaw) * Math.cos(pitch));
 
     // ── Collision ──

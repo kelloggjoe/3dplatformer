@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { hub1, patch1 } from './routes1';
 import { fightBull } from './boss1';
 import { fightTrain } from './boss2';
+import { fightBuzzard } from './boss3';
 import { hub2, patch2, vent } from './routes2';
+import { hub3, patch3 } from './routes3';
 import type { Bull } from '../src/sim/hubs/bull';
 import { at, Rider } from './rider';
 
-const ROUTES = [hub1, hub2];
+const ROUTES = [hub1, hub2, hub3];
 describe.each(ROUTES.map((r, i) => [i, r] as const))('hub %i', (i, routes) => {
   it.each(Object.keys(routes))('%s can be reached from the front door', (id) => {
     const b = new Rider(i, { bosses: [i > 0 || id === 'spurs', i > 1 || id === 'updraft', false] });
@@ -17,7 +19,7 @@ describe.each(ROUTES.map((r, i) => [i, r] as const))('hub %i', (i, routes) => {
   });
 });
 
-const PATCHES = [patch1, patch2];
+const PATCHES = [patch1, patch2, patch3];
 it.each(PATCHES.map((f, i) => [i, f] as const))('hub %i hides a patch that can be reached', (i, f) => {
   const b = new Rider(i, { bosses: [i > 0, i > 1, false] });
   f(b);
@@ -86,6 +88,38 @@ describe('the Outlaw Train', () => {
     expect([b.a.mode, b.a.hearts]).toEqual(['fight', 3]);
     fightTrain(b);
     expect(b.a.mode).toBe('won');
+  });
+});
+
+const five3 = ['flight', 'faithful', 'drop', 'stars', 'tour'];
+const toBird = () => {
+  const b = new Rider(2, { bosses: [true, true, false], hats: [...five3] });
+  b.path([0, 16], [0, -12]); b.go(0, -22, () => b.p.state === 'fling');
+  b.waitFor(() => b.a.mode === 'fight');
+  return b;
+};
+describe('the Buzzard', () => {
+  it('can be beaten, and taking the star ends the game', () => {
+    const b = toBird();
+    fightBuzzard(b);
+    console.log('buzzard', b.a.fightTime.toFixed(1), 's, hearts', b.a.hearts, 'losses', b.a.losses);
+    expect(b.a.mode).toBe('won');
+    b.waitFor(() => b.p.grounded);
+    b.go(b.hub.arena.pos.x, b.hub.arena.pos.z, () => b.a.mode === 'gone');
+    expect(b.a.progress).toMatchObject({ bosses: [true, true, true], done: true });
+  });
+  it('can beat you, and lets you go again at once', () => {
+    const b = toBird();
+    for (let i = 0; i < 120 * 90 && !b.a.losses; i++) b.tick({});
+    expect(b.a.losses).toBe(1);
+    expect([b.a.mode, b.a.hearts]).toEqual(['fight', 3]);
+    fightBuzzard(b);
+    expect(b.a.mode).toBe('won');
+  });
+  it('does not end the game again just for coming back', () => {
+    const b = new Rider(2, { bosses: [true, true, true], hats: [...five3] });
+    b.wait(1);
+    expect(b.a.mode).toBe('explore');
   });
 });
 

@@ -99,6 +99,8 @@ export class Sound {
       case 'charge': this.tone(90, 210, 0.45, 0.45, 'sawtooth'); this.noise(200, 900, 0.5, 0.5); break;
       case 'hurt': this.tone(420, 110, 0.32, 0.4, 'square'); this.noise(1600, 300, 0.18, 0.5); break;
       case 'lose': [392, 330, 262, 196].forEach((f, i) => this.tone(f, f * 0.97, 0.3, 0.24, 'triangle', i * 0.14)); break;
+      case 'screech': this.tone(1500, 620, 0.55, 0.5, 'sawtooth'); this.tone(1720, 700, 0.5, 0.35, 'square', 0.03); break;
+      case 'wind': this.noise(500, 1600, 1.9, 0.9, 0.7); break;
       case 'boom': this.tone(120, 24, 0.8, 1, 'sine'); this.noise(900, 50, 0.7, 1.4, 0.4); break;
       case 'bossHit': this.tone(260, 60, 0.7, 0.45, 'sawtooth', 0.1); break;
       case 'bossStun': case 'crumble': this.tone(140, 40, 0.3, 0.6, 'sine'); this.noise(500, 80, 0.3, 0.8); break;

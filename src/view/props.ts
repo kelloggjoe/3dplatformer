@@ -234,6 +234,58 @@ const KINDS: Record<string, (q: Prop, hub: HubLevel) => Drawn> = {
     for (let y = 4; y < q.a; y += 6.5) mesh(root, cube, frame, [0, y, 0], [q.size, 0.16, 0.16]).castShadow = false;
     return { root };
   },
+  /** A stone cowboy, one arm out. */
+  statue(q) {
+    const root = new THREE.Group(), stone = mat(0xb9b2a0, { roughness: 0.95 }), dark = mat(0x8f8a7c, { roughness: 0.95 });
+    mesh(root, can, stone, [0, 1.5, 0], [0.42, 1.4, 0.42]); mesh(root, cone, dark, [0, 2.1, 0], [0.75, 1.1, 0.75]); mesh(root, ball, stone, [0, 2.85, 0], [0.33, 0.36, 0.33]);
+    const hat = new THREE.Group(); for (const g of hatGeometry()) mesh(hat, g, dark); hat.position.y = 3.08; root.add(hat);
+    const arm = new THREE.Group(); arm.position.set(0, 2.35, 0); arm.rotation.x = -q.a; root.add(arm);
+    mesh(arm, can, stone, [0, 0, 1.1], [0.15, 1.9, 0.15], [Math.PI / 2, 0, 0]); mesh(arm, cone, mat(GOLD, { emissive: 0xffa000, emissiveIntensity: 0.4 }), [0, 0, 2.35], [0.26, 0.7, 0.26], [Math.PI / 2, 0, 0]);
+    mesh(root, can, stone, [-0.55, 1.75, 0], [0.13, 1.1, 0.13], [0, 0, -0.35]);
+    return { root };
+  },
+  /** Streaks blowing across the floor. */
+  gust(q) {
+    const root = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false });
+    const bits = Array.from({ length: 46 }, (_, i) => { const o = mesh(root, cube, m, [((i * 7.31) % 1.9 - 0.95) * q.size, 0.25 + ((i * 1.7) % 1) * 3.4, 0], [0.09, 0.05, 1]); o.castShadow = false; return o; });
+    return { root, sync: (p, t) => { m.opacity = 0.2 + p.a * 0.5; bits.forEach((o, i) => { const v = p.a < 1 ? 9 : 30; o.position.z = ((t * v + i * 9.7) % (q.size * 2)) - q.size; o.scale.z = 1 + p.a * 3; }); } };
+  },
+  buzzard() {
+    const root = new THREE.Group(), tilt = new THREE.Group(), coat = mat(0x3b2a35, { roughness: 0.9 }), wing = mat(0x4a3340, { roughness: 0.9 }), tip = mat(0x1f1722), skin = mat(0xd8705c), ruff = mat(0xf0e4cc), beak = mat(GOLD, { roughness: 0.35 }), eye = mat(0xffe25a, { emissive: 0xffc000, emissiveIntensity: 1 });
+    root.add(tilt);
+    mesh(tilt, ball, coat, [0, 0, 0], [1.55, 1.35, 2.7]);
+    mesh(tilt, new THREE.TorusGeometry(0.85, 0.42, 10, 22), ruff, [0, 0.1, 2.35], [1, 1, 1.2]);
+    const head = new THREE.Group(); head.position.set(0, 0.25, 3.1); tilt.add(head);
+    mesh(head, ball, skin, [0, 0, 0], [0.72, 0.72, 0.82]);
+    mesh(head, cone, beak, [0, -0.12, 1.25], [0.36, 1.7, 0.42], [Math.PI / 2 + 0.12, 0, 0]);
+    for (const s of [-1, 1]) { mesh(head, ball, eye, [s * 0.42, 0.24, 0.55], [0.17, 0.2, 0.14]); mesh(head, cube, tip, [s * 0.42, 0.47, 0.6], [0.52, 0.14, 0.24], [0, 0, s * 0.45]); }
+    const tail = new THREE.Group(); tail.position.set(0, 0.1, -2.4); tilt.add(tail);
+    for (const s of [-1, 0, 1]) mesh(tail, cube, s ? wing : tip, [s * 0.6, 0, -1], [0.75, 0.14, 2.3], [0, s * 0.25, 0]);
+    // Where to land.
+    const sore = mat(GOLD, { emissive: 0xffa000, emissiveIntensity: 0.6 }), aim = new THREE.Group(); aim.position.set(0, 1.3, -0.9); tilt.add(aim);
+    mesh(aim, new THREE.TorusGeometry(0.95, 0.12, 8, 30).rotateX(Math.PI / 2), sore); mesh(aim, starShape(0.6), sore, [0, 0.02, 0], [1, 1, 1], [-Math.PI / 2, 0, 0]);
+    const ring = mesh(root, new THREE.CylinderGeometry(1.3, 1.3, 9, 24, 1, true), glowMat, [0, 6.6, 0]); ring.castShadow = false;
+    const wings = [-1, 1].map((s) => {
+      const a = new THREE.Group(), b = new THREE.Group(); a.position.set(s * 1.1, 0.5, 0.3); b.position.set(s * 3.3, 0, 0);
+      mesh(a, cube, wing, [s * 1.7, 0, 0], [3.5, 0.24, 2.6]);
+      mesh(b, cube, wing, [s * 1.3, 0, 0.1], [2.8, 0.18, 2.1]);
+      for (let i = 0; i < 4; i++) mesh(b, cube, tip, [s * (2.6 + i * 0.1), 0, 0.9 - i * 0.62], [1.9, 0.12, 0.46], [0, s * (i * 0.16 - 0.1), 0]);
+      a.add(b); tilt.add(a);
+      return { a, b, s };
+    });
+    let beat = 0, a0 = 0;
+    return { root, sync: (p, t, dt) => {
+      a0 += (p.a - a0) * Math.min(1, dt * 30);
+      const stuck = p.c >= 1 && p.c < 2;
+      tilt.rotation.x = a0 + (p.c === 1.5 ? Math.sin(t * 38) * 0.05 : stuck ? Math.sin(t * 9) * 0.02 : 0);
+      tilt.rotation.z = p.c === 2 ? Math.sin(t * 7) * 0.5 : 0;
+      beat += dt * (3 + p.b * 4.5);
+      const flap = Math.sin(beat) * Math.min(1, 0.25 + p.b * 0.4);
+      for (const { a, b, s } of wings) { a.rotation.z = s * (stuck ? 0.25 + Math.sin(t * 14) * 0.12 : p.b === 0 ? 0.9 : 0.12 + flap * 0.7); b.rotation.z = s * (stuck ? -0.5 : p.b === 0 ? 0.5 : -0.1 + Math.sin(beat - 0.9) * Math.min(1, 0.2 + p.b * 0.35) * 0.7); a.rotation.y = p.b === 0 && !stuck ? s * 0.9 : 0; }
+      aim.visible = ring.visible = stuck;
+      sore.emissiveIntensity = 0.6 + Math.sin(t * 9) * 0.4;
+    } };
+  },
   spark() {
     const root = new THREE.Group(), core = mesh(root, new THREE.IcosahedronGeometry(0.45), new THREE.MeshBasicMaterial({ color: 0xfff1b0 })), hot = mesh(root, new THREE.IcosahedronGeometry(0.8), new THREE.MeshBasicMaterial({ color: 0xff7a1c, transparent: true, opacity: 0.6 }));
     const beam = mesh(root, new THREE.CylinderGeometry(0.25, 0.25, 20, 12, 1, true), glowMat, [0, 10, 0]); beam.castShadow = false;
@@ -295,7 +347,7 @@ const KINDS: Record<string, (q: Prop, hub: HubLevel) => Drawn> = {
   star() {
     const root = new THREE.Group();
     mesh(root, starShape(0.7), mat(GOLD, { emissive: 0xffa000, emissiveIntensity: 0.6, metalness: 0.2 }));
-    return { root, sync: (_, t) => { root.position.y += Math.sin(t * 2) * 0.12; } };
+    return { root, sync: (_, t) => { root.position.y += Math.sin(t * 2) * 0.12; root.rotation.y = Math.sin(t * 1.4) * 0.9; root.scale.setScalar(1.35); } };
   },
 };
 export { KINDS, mat, mesh, ball, cube, can, cone, flat, starShape as star, INK, GOLD, CORAL, CREAM };
