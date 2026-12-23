@@ -1,6 +1,6 @@
 # Adventure: design plan
 
-Three hubs, with seventeen, fourteen and thirteen golden hats. Any five hats open that hub's boss arena, which you can see from the moment you arrive. Hats can be taken in any order.
+Three hubs, with seventeen, fourteen and fourteen golden hats. Any five hats open that hub's boss arena, which you can see from the moment you arrive. Hats can be taken in any order.
 
 ## Rules every hat follows
 
@@ -14,7 +14,7 @@ Three hubs, with seventeen, fourteen and thirteen golden hats. Any five hats ope
 - Everything stands on something. Routes over water have piers, routes over streets have buildings under them.
 - Every hub is a place with a floor. The way down is somewhere you can stand, look up from and get back out of; only the deepest holes send you back.
 
-**Free play is on for now:** `rules.free` in `src/sim/adventure.ts` opens every hub and boss from the start and hands you the gear each hub expects. Set it to `false` to bring the five-hat gates back.
+**Free play is on for now:** `rules.free` in `src/sim/adventure.ts` opens every hub from the start and hands you the gear each hub expects. Set it to `false` to have each hub open the next.
 
 Gear: the boots (rails and wall runs) come from the bull, the poncho (gliding and vents) from the train.
 
@@ -37,7 +37,7 @@ A town on a mesa in the bottom of a canyon. Every place is one hop off the main 
 | Closing Time | Momentum against a clock | An untimed slope to get rolling, then the plate starts the clock: bends, posts and a leap before the door shuts |
 | The Big Wheel | Timing a moving hook | One fixed ring over a net, two over the canyon, then ride a windmill blade over the top |
 | Shoo, Fly | Bounces that grow with the chain | Three drones on solid ground, a crossing, then a spiral only a live chain can climb |
-| Pound for Pound | Planning a route through town | One stake starts the clock, four more wait on roofs, ledges and across a gap |
+| Pound for Pound | Planning a route through town | All four houses in town have a smoking chimney. Pound every one before the clock runs out; the first one starts it, and any order works |
 | *The Wishing Well* (secret) | Crawling | Four caves under the town, joined by three crawls. Scorpions in each, and the hat in the last |
 | *Fallen Off a Wagon* (secret) | Ground pound | A shelf under the edge of the south yard, out of sight from above, with one cracked crate |
 | *Spurs Required* (secret, needs boots) | Coming back | A rail runs off the tower to a hat you can see from the start |
@@ -60,7 +60,7 @@ A railway plaza built out over a harbour, with the outlaw train waiting at the e
 
 | Hat | Idea | Teach, test, twist |
 |---|---|---|
-| Lane Change | Reading ahead at speed | One rail and one beam to jump, then three lanes with blocked stretches, then carts coming the other way |
+| Lane Change | Reading ahead at speed | One rail and one beam to jump, then three lanes with blocked stretches, then carts coming the other way. Three rings hang between the lanes; hop through them in order and the case at the end opens |
 | Shutter Canyon | Rhythm on walls | One wall over a ledge, a zigzag of three, then walls whose shutters open and close |
 | The Rustler | Pursuit | A thief rides the loop around the yard: catch up, and hop tracks after them each of the three times they dodge |
 | High Water | Escape upward | Step on the plate in the glass tower and it floods: a zigzag of ledges, wall jumps up the middle, one last hop to the hat. The room plays side on, so left and right are all you need. The water waits for you to reach the first ledge, and if it catches you it puts you back on the last one |
@@ -98,6 +98,7 @@ A casino city at night inside a turning colony wheel, joined by wind. The Vultur
 | High Roller | Tumbleweed race, hard | Narrow, with trip wires to hop and a stretch with no kerbs |
 | Loaded Dice | Balance | A die shivers, then rolls. Hop as it goes and land on the new face, five times |
 | *Bird's Eye* (secret) | Looking down | The Vulture's painted eye has a light in it. Ground pound it |
+| *Overheated* (secret) | Seeing what doesn't belong | One of the cars parked on the back streets has smoke pouring out of it. Ground pound it to bits |
 | Neon Cowboy | Climbing something alive | Hand to belt to hand to hat brim, as he waves |
 
 **Boss, the Vulture.** Sits on his throne over a poker table the size of a plaza until you land on it. Shoves you with gusts full of banknotes, then dives. From the second round he also drags a croupier's rake down a marked lane: jump it or step out. A missed dive leaves him upside down with the seat of his trousers in the air and opens a vent. Ride it, glide over him, ground pound the gold ring. After each hit more of the table falls away, and the rails and walls become the way to the vent.
@@ -124,7 +125,7 @@ Both start talking when you walk up. Jump, dive, lasso or a tap goes to the next
 
 ## Films
 
-A short wordless film plays the first time you reach a hub, and again from the pause menu. `src/view/film.ts` is the projector: a film is a function of time that puts everything where it should be, plus a list of camera cuts and a list of sound cues. `src/view/films.ts` holds the three scripts and their sets. The last scene is shot in the hub itself, and the camera comes round behind the player to start. Jump, dive or the Skip button ends it.
+A short wordless film plays the first time you reach a hub, and again from the pause menu. `src/view/film.ts` is the projector: a film is a function of time that puts everything where it should be, plus a list of camera cuts and a list of sound cues. `src/view/films.ts` holds the three scripts and their sets. Each set has a `Mood`: one hard light, very little fill, an edge light that always stands on the far side of the subject, haze, and shafts of light with dust in them. The last scene is shot in the hub itself, and the camera comes round behind the player to start. Jump, dive or the Skip button ends it.
 
 | Film | What happens |
 |---|---|
@@ -152,11 +153,19 @@ Two themes a hub, one for walking about and one for the boss (`src/music.ts`). E
 
 ## The menu
 
-`src/view/title.ts` draws the Drifter against a lamp post in silhouette. His smoke is a few hundred soft puffs drawn into a small texture; the city behind is a painting that a shader only shows where that texture is thick.
+`src/view/title.ts` draws the Cowboy against a lamp post in silhouette. His smoke is a few hundred soft puffs drawn into a small texture; the city behind is a painting that a shader only shows where that texture is thick.
 
 ## Gates
 
-The Vulture's gate always needs five hats. In free play (`rules.free`) the first two stand open.
+Every boss gate needs five hats, in free play too. With the fifth, `openGate` in `src/main.ts` runs the same short film in every hub: the hats light up over the gate one at a time, two bolts let go, and it opens. `Adventure.held` keeps the gate shut until the camera is there, and skipping the film opens it at once.
+
+The bosses' sounds, and what they do to you, are recordings in `src/sfx/`, unpacked once when the sound comes on. Everything else is made on the spot in `src/audio.ts`.
+
+## Lettering
+
+`Ringrider` is our own typeface: a saloon slab, thin up the middle, where every O in the title weight is a ringed planet, the A has a star in it and an orbit is cut through the rest. `tools/font/make.py` draws it; the two `ringrider-*.woff2` files next to the stylesheet are what it makes. Lower case is small capitals. Anything it doesn't cover falls back to Barlow Condensed.
+
+Each hub announces itself in its own way (`src/ui/arrive.ts`): branded letters over a rising sun, a clattering departures board, a neon sign with one bad tube.
 
 ## Words on screen
 

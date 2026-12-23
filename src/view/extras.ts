@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Prop } from '../sim/adventure';
 import { facet, join } from '../sim/hubs/crag';
 import { SEA } from '../sim/hubs/hub2b';
+import { PITCH } from '../sim/hubs/well';
 import { canvas, cel, fuse, taper } from './paint';
 
 type V3 = [number, number, number];
@@ -61,18 +62,32 @@ export const EXTRA: Record<string, (q: Prop) => Drawn> = {
     const g = [0, 1].map((i) => { const o = put(root, new THREE.ShapeGeometry(v).rotateX(Math.PI / 2), m, [0, 0.03, i * 0.95 - 0.5]); o.castShadow = false; return o; });
     return { root, sync: (_, t) => { g.forEach((o, i) => { o.position.z = i * 0.95 - 0.5 + Math.sin(t * 3) * 0.12; }); } };
   },
+  /** A brick chimney with a pot on it, smoking away. Stand on it and come down hard, and the lid shuts. */
+  chimney() {
+    const root = new THREE.Group(), bricks = [cel(0xb5583a), cel(0xa04a32), cel(0xc66a48)], cap = cel(0x6a4038), soot = cel(0x2a1c22), gold = cel(0xf5b83c, { emissive: 0xc07010, emissiveIntensity: 0.35 }), still = new THREE.Group(); root.add(still);
+    for (let r = 0; r < 5; r++) for (let side = 0; side < 4; side++) for (let i = 0; i < 3; i++) { const u = (i - 1) * 0.6 + (r % 2 ? 0.15 : -0.15), a = side * Math.PI / 2; put(still, B(0.56, 0.25, 0.2), bricks[(i * 5 + r * 3 + side) % 3], [Math.sin(a) * 0.84 + Math.cos(a) * u, -1.36 + r * 0.29, Math.cos(a) * 0.84 - Math.sin(a) * u], [0, a, 0]); }
+    put(still, B(1.62, 1.5, 1.62), cap, [0, -0.78, 0]); put(still, B(2.05, 0.18, 2.05), cap, [0, -0.09, 0]); put(still, new THREE.CylinderGeometry(0.62, 0.62, 0.02, 20), soot, [0, 0.012, 0]); fuse(still);
+    // The target: the same rings as on the cattle.
+    const lid = new THREE.Group(); root.add(lid); put(lid, new THREE.CylinderGeometry(0.5, 0.62, 0.34, 18, 1, true), gold, [0, 0.17, 0]); put(lid, new THREE.TorusGeometry(0.52, 0.07, 6, 22).rotateX(Math.PI / 2), gold, [0, 0.34, 0]);
+    const ring = put(root, new THREE.RingGeometry(1.1, 1.3, 36).rotateX(-Math.PI / 2), ringMat(0xffd060, 0.85), [0, 0.03, 0]); ring.castShadow = false;
+    const puffs = Array.from({ length: 14 }, (_, i) => { const m = new THREE.MeshBasicMaterial({ color: i % 3 ? 0xfff0dc : 0xe8c8b0, transparent: true, depthWrite: false }), o = put(root, new THREE.IcosahedronGeometry(0.55, 1), m); o.castShadow = false; return { o, m }; });
+    return { root, sync: (p, t) => {
+      const lit = 1 - p.a; lid.scale.y = 1 - p.a * 0.86; ring.visible = p.a < 0.5; ring.scale.setScalar(1 + Math.sin(t * 5) * 0.06);
+      puffs.forEach(({ o, m }, i) => { const k = (t * 0.17 + i / puffs.length) % 1; o.visible = lit > 0.4; o.position.set(Math.sin(k * 5 + i * 2) * 0.35 * k + k * k * 2.6, 0.5 + k * 9, Math.cos(k * 4 + i) * 0.3 * k); o.scale.setScalar(0.5 + k * 2.1); o.rotation.set(i, k * 3 + i, 0); m.opacity = Math.min(1, k * 8) * (1 - k) ** 1.3 * 0.85 * lit; });
+    } };
+  },
   /** Stones, posts, a shingled roof, and a bucket that hasn't been wet in years. */
   well() {
     const root = new THREE.Group(), stones = [cel(0xc49a78), cel(0xa87c62), cel(0xd8b48c)], wood = cel(0x8a5c38), dark = cel(0x54341f), rope = cel(0xd8b070), iron = cel(0x5c5058), roof = cel(0xb5472f), roof2 = cel(0x9a3a2a);
     for (let row = 0; row < 3; row++) for (let i = 0; i < 14; i++) { const a = ((i + (row % 2) * 0.5) / 14) * Math.PI * 2, o = put(root, facet(new THREE.BoxGeometry(0.9 - (i % 3) * 0.05, 0.33, 0.66)), stones[(i * 5 + row * 2) % 3], [Math.sin(a) * 1.86, 0.16 + row * 0.31, Math.cos(a) * 1.86], [0, a, 0]); o.scale.z = 1 + ((i * 7 + row) % 4) * 0.05; }
     for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; put(root, facet(new THREE.BoxGeometry(1.02, 0.16, 0.86)), stones[(i + 1) % 3], [Math.sin(a) * 1.88, 1.0, Math.cos(a) * 1.88], [0, a, 0]); }
     put(root, new THREE.CylinderGeometry(1.52, 1.52, 1, 24, 1, true), cel(0x4a2c26, { side: THREE.BackSide }), [0, 0.5, 0]);
-    for (const s of [-1, 1]) { put(root, B(0.24, 4.4, 0.24), wood, [s * 1.95, 2.2, 0]); put(root, B(0.16, 1, 0.16), wood, [s * 1.6, 4.1, 0], [0, 0, s * -0.8]); }
-    put(root, B(4.6, 0.2, 0.2), wood, [0, 4.4, 0]); put(root, C(0.13, 0.13, 4.1, 8).rotateZ(Math.PI / 2), dark, [0, 3.3, 0]); put(root, C(0.24, 0.24, 1.3, 10).rotateZ(Math.PI / 2), rope, [0, 3.3, 0]);
-    put(root, B(0.08, 0.6, 0.08), iron, [2.2, 3.05, 0]); put(root, B(0.4, 0.08, 0.08), iron, [2.38, 2.78, 0]);
-    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) put(root, B(5.1, 0.1, 0.62), i % 2 ? roof : roof2, [0, 5.42 - i * 0.34, s * (0.24 + i * 0.42)], [s * 0.68, 0, 0]);
-    put(root, B(5.2, 0.16, 0.3), dark, [0, 5.62, 0]); fuse(root);
-    const bucket = new THREE.Group(); bucket.position.set(0, 3.3, 0); root.add(bucket); put(bucket, C(0.025, 0.025, 1, 5), rope, [0, -0.5, 0]); put(bucket, C(0.3, 0.23, 0.46, 10), wood, [0, -1.36, 0]); for (const y of [-1.2, -1.5]) put(bucket, new THREE.TorusGeometry(0.28, 0.03, 5, 14).rotateX(Math.PI / 2), iron, [0, y, 0]); put(bucket, new THREE.TorusGeometry(0.28, 0.02, 5, 12, Math.PI), iron, [0, -1.14, 0]);
+    for (const s of [-1, 1]) { put(root, B(0.24, 3.9, 0.24), wood, [s * 1.95, 1.95, 0]); put(root, B(0.16, 1, 0.16), wood, [s * 1.6, 3.5, 0], [0, 0, s * -0.8]); }
+    put(root, B(4.6, 0.2, 0.2), wood, [0, 3.84, 0]); put(root, C(0.13, 0.13, 4.1, 8).rotateZ(Math.PI / 2), dark, [0, 2.9, 0]); put(root, C(0.24, 0.24, 1.3, 10).rotateZ(Math.PI / 2), rope, [0, 2.9, 0]);
+    put(root, B(0.08, 0.6, 0.08), iron, [2.2, 2.65, 0]); put(root, B(0.4, 0.08, 0.08), iron, [2.38, 2.38, 0]);
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) put(root, B(5.1, 0.1, 0.62), i % 2 ? roof : roof2, [0, 4.47 - i * 0.24, s * (0.23 + i * 0.44)], [s * PITCH, 0, 0]);
+    put(root, B(5.2, 0.16, 0.3), dark, [0, 4.62, 0]); fuse(root);
+    const bucket = new THREE.Group(); bucket.position.set(0, 2.9, 0); root.add(bucket); put(bucket, C(0.025, 0.025, 1, 5), rope, [0, -0.5, 0]); put(bucket, C(0.3, 0.23, 0.46, 10), wood, [0, -1.36, 0]); for (const y of [-1.2, -1.5]) put(bucket, new THREE.TorusGeometry(0.28, 0.03, 5, 14).rotateX(Math.PI / 2), iron, [0, y, 0]); put(bucket, new THREE.TorusGeometry(0.28, 0.02, 5, 12, Math.PI), iron, [0, -1.14, 0]);
     return { root, sync: (_, t) => { bucket.rotation.z = Math.sin(t * 1.3) * 0.07; bucket.rotation.x = Math.cos(t * 1.1) * 0.05; } };
   },
   boulder(q) {
@@ -105,6 +120,34 @@ export const EXTRA: Record<string, (q: Prop) => Drawn> = {
     const root = new THREE.Group(), rim = cel(0xffffff), m = put(root, new THREE.TorusGeometry(q.size, 0.17, 7, 36).rotateX(Math.PI / 2), rim), veil = put(root, new THREE.CircleGeometry(q.size, 30).rotateX(-Math.PI / 2), ringMat(0xffe0a0, 0.16)); veil.castShadow = false;
     const flags = new THREE.Group(); root.add(flags); for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; put(flags, new THREE.ConeGeometry(0.22, 0.6, 3).rotateX(Math.PI), cel(i % 2 ? 0xfff0d0 : 0xb5472f), [Math.sin(a) * q.size, -0.36, Math.cos(a) * q.size], [0, a, 0]); } fuse(flags, true);
     return { root, sync: (p, t) => { const on = p.a > 0; rim.color.set(on ? 0x58c8bc : 0xffc83c); rim.emissive.set(on ? 0x2a9088 : 0xb06a00); m.scale.setScalar(on ? 1 : 1 + Math.sin(t * 4 + q.pos.y) * 0.03); veil.visible = !on; flags.rotation.y = t * 0.3; } };
+  },
+  /** Hop through it, off one rail and onto the next. Its turn when it's gold; the lights on it say which one it is. */
+  halo(q) {
+    const root = new THREE.Group(), spin = new THREE.Group(), rim = cel(0xffffff), lamp = cel(0xffffff); root.add(spin);
+    put(spin, new THREE.TorusGeometry(q.size, 0.2, 8, 40), rim); for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; put(spin, B(0.3, 0.62, 0.5), rim, [Math.sin(a) * q.size, Math.cos(a) * q.size, 0], [0, 0, -a]); } fuse(spin);
+    const veil = put(root, new THREE.CircleGeometry(q.size, 32), ringMat(0xffe0a0, 0.2)); veil.castShadow = false;
+    const dots = [0, 1, 2].map((i) => put(root, new THREE.SphereGeometry(0.26, 10, 8), lamp, [(i - 1) * 0.7, q.size + 0.75, 0]));
+    return { root, sync: (p, t) => {
+      const c = p.a ? 0x58c8bc : p.b ? 0xffc83c : 0x8a6a78, e = p.a ? 0x2a9088 : p.b ? 0xc07000 : 0x20101c; rim.color.setHex(c); rim.emissive.setHex(e); lamp.color.setHex(c); lamp.emissive.setHex(e);
+      spin.rotation.z = p.b ? t * 0.9 : 0; root.scale.setScalar(p.b ? 1 + Math.sin(t * 5) * 0.035 : 1); veil.visible = p.b > 0; dots.forEach((d, i) => { d.visible = i <= p.c; d.position.x = (i - p.c / 2) * 0.7; });
+    } };
+  },
+  /** An old two-seater with the engine cooking. `a` is how far it has got to being a pile of parts. */
+  jalopy() {
+    const root = new THREE.Group(), body = cel(0xc8485a), trim = cel(0xe8d8b8), dark = cel(0x241a34), glass = cel(0x3f8f9a, { emissive: 0x124048 }), hot = cel(0xff8a3c, { emissive: 0xff4a10, emissiveIntensity: 0.9 });
+    const bits: { o: THREE.Object3D; at: THREE.Vector3; v: THREE.Vector3; s: number }[] = [], part = (x: number, y: number, z: number, vx: number, vy: number, vz: number, s: number) => { const o = new THREE.Group(); o.position.set(x, y, z); root.add(o); bits.push({ o, at: o.position.clone(), v: new THREE.Vector3(vx, vy, vz), s }); return o; };
+    const tub = new THREE.Group(); root.add(tub); put(tub, B(2.2, 0.62, 5.2), body, [0, 0.7, 0]); put(tub, B(2.26, 0.12, 5.26), trim, [0, 0.62, 0]); put(tub, B(1.5, 0.3, 1.5), dark, [0, 0.95, 1.6]); put(tub, B(1.1, 0.24, 1.1), hot, [0, 1.02, 1.6]);
+    const hood = part(0, 1.08, 1.6, 2.5, 13, 3, 7); put(hood, B(2, 0.14, 1.9), body); put(hood, B(0.3, 0.1, 1.9), trim, [0, 0.08, 0]);
+    const cab = part(0, 1.1, -0.4, -3, 9, -2, 3); put(cab, new THREE.SphereGeometry(1.05, 10, 6, 0, 7, 0, 1.6).scale(1, 0.8, 1.3), glass);
+    for (const s of [-1, 1]) { const fin = part(s, 1.4, -2, s * 5, 7, -4, 6 * s); put(fin, B(0.16, 0.9, 1.5), body); for (const w of [-1.6, 1.6]) { const o = part(s, 0.42, w, s * 7, 5 + w, w * 2.4, 9 * s); put(o, C(0.45, 0.45, 0.3, 12).rotateZ(Math.PI / 2), dark); put(o, C(0.2, 0.2, 0.34, 8).rotateZ(Math.PI / 2), trim); } put(tub, B(0.4, 0.2, 0.1), hot, [s * 0.7, 0.85, 2.62]); }
+    const puffs = Array.from({ length: 22 }, (_, i) => { const m = new THREE.MeshBasicMaterial({ color: [0xb8a8c4, 0xe0d0e4, 0x8a78a0][i % 3], transparent: true, depthWrite: false }), o = put(root, new THREE.IcosahedronGeometry(0.6, 1), m); o.castShadow = false; return { o, m }; });
+    return { root, sync: (p, t) => {
+      // Before, it shakes. After, it's all over the street.
+      const k = p.a * 0.9, gone = p.a > 0; tub.position.y = gone ? -0.28 * Math.min(1, p.a * 6) : Math.abs(Math.sin(t * 23)) * 0.035; tub.rotation.z = gone ? 0.09 * Math.min(1, p.a * 6) : Math.sin(t * 31) * 0.008;
+      for (const { o, at, v, s } of bits) { const y = Math.max(0.2, at.y + v.y * k - 17 * k * k), rest = y <= 0.2 ? 1 : 0; o.position.set(at.x + v.x * k, gone ? y : at.y, at.z + v.z * k); o.rotation.set(rest ? 0.2 * Math.sign(s) : s * k, 0, gone ? s * k * 0.6 : 0); }
+      hood.rotation.x = gone ? hood.rotation.x : -0.18 - Math.abs(Math.sin(t * 9)) * 0.08;
+      puffs.forEach(({ o, m }, i) => { const u = (t * 0.2 + i / puffs.length) % 1; o.position.set(Math.sin(u * 6 + i * 2) * 0.5 * u + u * u * 1.6, 1.2 + u * 13, 1.6 + Math.cos(u * 5 + i) * 0.5 * u); o.scale.setScalar(0.45 + u * 2.4); o.rotation.set(i, u * 3, 0); m.opacity = Math.min(1, u * 7) * (1 - u) ** 1.2 * 0.8 * (1 - p.a); o.visible = m.opacity > 0.02; });
+    } };
   },
   /** What's left of the river. */
   pond(q) {

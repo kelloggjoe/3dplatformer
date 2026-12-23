@@ -112,7 +112,7 @@ export class StoryUI {
 export const IDS = [
   ['tower', 'closing', 'wheel', 'fly', 'pound', 'well', 'spurs', 'herd', 'boulder', 'hare', 'dive', 'bones', 'quick', 'swing', 'window', 'derby', 'stash'],
   ['lanes', 'shutters', 'rustler', 'water', 'spark', 'tank', 'updraft', 'skiffs', 'express', 'care', 'bells', 'crane', 'drain', 'pane'],
-  ['flight', 'faithful', 'drop', 'stars', 'tour', 'under', 'point', 'sevens', 'felt', 'roller', 'die', 'neon', 'eye'],
+  ['flight', 'faithful', 'drop', 'stars', 'tour', 'under', 'point', 'sevens', 'felt', 'roller', 'die', 'neon', 'eye', 'jalopy'],
 ];
 const TOTAL = IDS.flat().length;
 export const count = (p: Progress, i: number) => p.hats.filter((h) => IDS[i].includes(h)).length;

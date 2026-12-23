@@ -28,5 +28,5 @@ function singleFile(): Plugin {
 export default defineConfig({
   base: './',
   plugins: [singleFile()],
-  build: { modulePreload: false, chunkSizeWarningLimit: 2000 },
+  build: { assetsInlineLimit: 1e8, modulePreload: false, chunkSizeWarningLimit: 2000 },
 });

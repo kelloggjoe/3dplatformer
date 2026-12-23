@@ -1,7 +1,7 @@
 import { BoxGeometry, Quaternion, SphereGeometry, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clean } from '../builder';
-import type { HubLevel } from '../adventure';
+import type { HubLevel, Stake } from '../adventure';
 import { Bull } from './bull';
 import { canyon } from './hub1b';
 import { EAST, HubKit, NORTH, tube, V, WEST } from './kit';
@@ -18,6 +18,9 @@ export const LITTER: [number, number, number, number, number][] = [
 
 /** Where the yard bulges out over the canyon: x, z, radius. */
 export const YARD: [number, number, number][] = [[-14, 53, 8], [6, 54, 9], [39, 49, 9.5]];
+
+/** One on every roof in town, all of them smoking. */
+export const CHIMNEYS = [V(17.4, 9.1, 21.5), V(19, 10.6, -1), V(-19, 9.9, 24), V(-23, 7.7, -9)];
 
 const UP = V(0, 1, 0), X = V(1, 0, 0), spin = new Quaternion();
 
@@ -39,19 +42,20 @@ export function buildHub1(): HubLevel {
   for (const [x, z, r] of [[-34, 34, 15], [33, 33, 17], [34, -26, 13], [-32, -26, 14]]) pillar(x, 0, z, r, 4, 12);
 
   // Saloon with a porch, bank, general store, stable. Every roof can be stood on.
-  k.paint('shack'); box(9, 0, 14, 22, 5, 27); k.paint('timber'); box(6, 2.15, 14, 9, 2.5, 27);
+  k.paint('shack'); box(9, 0, 14, 22, 7.6, 27); k.paint('timber'); box(6, 2.15, 14, 9, 2.5, 27); box(6.6, 4.75, 14, 9, 5.05, 20);
   for (const z of [14.4, 26.6]) box(6.2, 0, z - 0.2, 6.6, 2.15, z + 0.2);
-  k.paint('adobe'); box(10, 0, -5, 24, 6.5, 5);
-  k.paint('hull'); box(-26, 0, 18, -10, 6.4, 31); k.paint('crate'); box(-10, 0, 27.5, -6.8, 3.2, 31); box(-10, 0, 24.5, -8, 1.4, 27.5);
-  k.paint('shack'); box(-30, 0, -16, -15, 3.6, -2); k.paint('crate'); box(-15, 0, -7, -12.6, 1.8, -3);
+  k.paint('adobe'); box(10, 0, -5, 24, 9.1, 5);
+  k.paint('hull'); box(-26, 0, 18, -10, 8.4, 31); k.paint('crate'); box(-10, 0, 27.5, -6.8, 3.6, 31); box(-10, 0, 24.5, -8, 1.4, 27.5); box(-10, 0, 31.2, -7, 6, 34.2);
+  k.paint('shack'); box(-30, 0, -16, -15, 6.2, -2); k.paint('crate'); box(-15, 0, -7, -12.6, 1.8, -3); box(-17.8, 0, -2, -15, 4.1, 0.8);
+  k.paint('clear'); for (const { x, y, z } of CHIMNEYS) box(x - 0.95, y - 1.5, z - 0.95, x + 0.95, y, z + 0.95);
   // Things that stand about the edges of town, drawn by the view.
   k.paint('clear');
   for (const [x0, z0, x1, z1, h] of LITTER) box(x0, 0, z0, x1, h, z1);
-  spring(5, 0, -8, 8.5);
+  spring(5, 0, -8, 10.6);
   k.prop('way', V(1.6, 0, 48.4), 1, 0);
   k.guide(V(-6, 0, 47.6), 0.75);
   // A ring between the big roofs, for the fun of it as much as the shortcut.
-  k.hook(15.5, 12.4, 9.6);
+  k.hook(15.5, 12.4, 12.2);
 
   // ───────────── Top of the Tower ─────────────
   {
@@ -178,16 +182,17 @@ export function buildHub1(): HubLevel {
 
   // ───────────── Pound for Pound ─────────────
   {
-    const T = 34, spots = [V(17, 5, 21), V(17, 6.5, 0), V(-22, 3.6, -9), V(-53, 1, 24)];
-    pillar(-53, 1, 24, 4.4, 5, 10);
-    const hat = k.hat({ id: 'pound', name: 'Pound for Pound', hint: 'Pound the post in the main street, then the four others around town before time runs out.', solve: 'Pound the street post, then the saloon roof, the bank roof, the stable roof and the rock off the west edge, in any order.', shown: false },
-      V(0, 1.4, 13), V(0, 0, 13));
-    let left = 0;
-    const posts = spots.map((q) => k.stake(q, (a) => { if (--left === 0) { a.clock = null; a.reveal(hat); } else a.say('tick', q); }, false));
-    const first = k.stake(V(0, 0, 13), (a) => { left = 4; for (const s of posts) { s.down = false; s.prop.on = true; } a.clock = { left: T, total: T }; a.say('tick', first.pos, 2); });
+    const T = 45;
+    const hat = k.hat({ id: 'pound', name: 'Pound for Pound', hint: 'Every house in town has the stove on. Put all four chimneys out before the first one gets going again.', solve: 'Ground pound the chimney on each of the four roofs in town, in any order. The clock starts with the first.', shown: false },
+      V(0, 1.4, 13), V(0, 0, 20));
+    let live = false;
+    const flues: Stake[] = CHIMNEYS.map((q) => k.stake(q, (a) => {
+      const n = flues.filter((s) => s.down).length; a.say('poof', q); a.say('star', q, n);
+      if (n === flues.length) { live = false; a.clock = null; a.reveal(hat); } else if (!live) { live = true; a.clock = { left: T, total: T, stays: true }; a.say('tick', q, 2); }
+    }, true, 'chimney'));
     k.scripts.push((a) => {
-      if (hat.shown || a.has(hat)) { hat.shown = true; if (left <= 0) for (const s of posts) s.prop.on = false; first.down = true; return; }
-      if (left > 0 && !a.clock) { left = 0; first.down = false; for (const s of posts) s.prop.on = false; a.say('warn'); }
+      if (hat.shown || a.has(hat)) { hat.shown = true; for (const s of flues) s.down = true; return; }
+      if (live && !a.clock) { live = false; for (const s of flues) s.down = false; a.say('warn'); }
     });
   }
 
@@ -230,7 +235,7 @@ export function buildHub1(): HubLevel {
   }
   const boss = new Bull(k, c, R, bombs);
   // The gate, and a door that rises behind you.
-  k.mover(new BoxGeometry(9, 7, 0.8), (_, b) => { b.pos.set(0, 3.5 - gate.a * 7.2, -39.5); }, 'gate');
+  k.mover(new BoxGeometry(9, 7, 0.8), (_, b) => { b.pos.set(0, 3.5 - gate.a * 7.2, -39.5); }, 'door');
   const gate = k.prop('gate', V(0, 0, -39.5), 9);
   k.mover(new BoxGeometry(12.4, 1.5, 1), (_, b) => { b.pos.set(0, c.y - 0.8 + closed * 1.55, c.z + R + 0.1); }, 'gate');
   let closed = 0;
@@ -238,7 +243,7 @@ export function buildHub1(): HubLevel {
   const out = launcher(V(c.x + 5, c.y, c.z + 17), V(0, 0.2, -28), 8, 1.8, 0);
   k.paint('timber');
   for (const x of [-1, 1]) box(x > 0 ? 4.5 : -6.5, -4, -40.5, x > 0 ? 6.5 : -4.5, 9, -38.5);
-  k.scripts.push((a) => { out.off = a.open; gate.a = a.door; gate.b = a.found; closed += ((a.mode === 'fight' ? 1 : 0) - closed) * 0.06; });
+  k.scripts.push((a) => { out.off = a.open; gate.a = a.door; gate.b = a.lamps < 0 ? a.found : a.lamps; closed += ((a.mode === 'fight' ? 1 : 0) - closed) * 0.06; });
 
   lessons(k);
   canyon(k, c);

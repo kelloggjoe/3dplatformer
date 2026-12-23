@@ -17,11 +17,11 @@ import { climbWater } from './water';
 beforeEach(() => { rules.free = false; });
 afterAll(() => { rules.free = true; });
 
-it('free play opens the first two gates and hands over the gear, but the Vulture wants five hats', () => {
+it('free play opens every hub and hands over the gear, but a boss wants five hats', () => {
   rules.free = true;
   for (const i of [0, 1, 2]) {
     const b = new Rider(i); b.wait(0.1);
-    expect([b.p.gear.boots, b.p.gear.poncho, b.a.open]).toEqual([i > 0, i > 1, i < 2]);
+    expect([b.p.gear.boots, b.p.gear.poncho, b.a.open]).toEqual([i > 0, i > 1, false]);
   }
 });
 

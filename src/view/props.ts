@@ -130,7 +130,7 @@ const KINDS: Record<string, (q: Prop, hub: HubLevel) => Drawn> = {
     const root = new THREE.Group(), w = q.size, wood = mat(0x8a5a34), off = mat(0x4a6670), on = mat(GOLD, { emissive: 0xffa000, emissiveIntensity: 0.7 });
     mesh(root, cube, wood, [0, 9.3, 0], [w + 6, 1.5, 0.9]);
     const [crown, brim] = hatGeometry();
-    const lamps = [0, 1, 2, 3, 4].map((i) => { const h = new THREE.Group(); h.position.set((2 - i) * 2.1, 9.05, 0); h.scale.setScalar(1.25); mesh(h, crown, off, [0, 0, 0.42]); mesh(h, brim, off, [0, 0, 0.42]); root.add(h); return h; });
+    const lamps = [0, 1, 2, 3, 4].map((i) => { const h = new THREE.Group(); h.position.set((i - 2) * 2.1, 9.05, 0); h.scale.setScalar(1.25); mesh(h, crown, off, [0, 0, 0.42]); mesh(h, brim, off, [0, 0, 0.42]); root.add(h); return h; });
     return { root, sync: (p) => lamps.forEach((h, i) => h.children.forEach((c) => { (c as THREE.Mesh).material = i < p.b ? on : off; })) };
   },
   bomb() {

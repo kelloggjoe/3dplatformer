@@ -12,12 +12,12 @@ const BOOK: Record<string, Entry[]> = {
     ['rush', 'Wind in the train race', pw(['Slow', 0.4], ['Fast', 1.4])], ['spring', 'Bounce pad'], ['fling', 'Launched along a path'], ['bounce', 'Bounce chain', pw(['1', 1], ['3', 3], ['5', 5], ['8', 8])], ['bonk', 'Hitting a wall, a wrong move', pw(['Soft', 0.2], ['Hard', 1])],
   ],
   'Hats, puzzles, progress': [
-    ['hat', 'Golden hat'], ['thunk', 'New hat lands on his head'], ['patch', 'Secret patch'], ['pinned', 'Patch from Antlers'], ['gear', 'New gear, boss beaten (gear, win)'], ['open', 'Hat appears, gate opens (open, reveal)'], ['star', 'One step of a set', pw(['1', 1], ['2', 2], ['3', 3], ['4', 4], ['5', 5])],
+    ['hat', 'Golden hat'], ['thunk', 'New hat lands on his head'], ['patch', 'Secret patch'], ['pinned', 'Patch from Antlers'], ['gear', 'New gear, boss beaten (gear, win)'], ['open', 'Hat appears, gate is open (open, reveal)'], ['clunk', 'Bolts on the boss gate'], ['grindOpen', 'Boss gate opening'], ['star', 'One step of a set', pw(['1', 1], ['2', 2], ['3', 3], ['4', 4], ['5', 5])],
     ['bell', 'Pounding a post, winning a race'], ['note', 'Harbor bells', pw(['1', 0], ['2', 1], ['3', 2], ['4', 3])], ['tick', 'Switches, countdowns'], ['clock', 'Timer', pw(['Normal', 1], ['Last 5 s', 0])], ['pop', 'Red button'], ['warn', 'Danger, time running out'],
     ['strain', 'Boulder, tearing at the train'], ['splash', 'Water', pw(['Small', 0.4], ['Big', 1])], ['smash', 'Windows, crates'], ['crumble', 'Floor gives way, boss stunned (crumble, bossStun)'], ['poof', 'Smoke'], ['boom', 'Explosion'], ['zap', 'Beam'], ['respawn', 'Back after a fall'],
     ['leave', 'Leaving a hub'], ['start', 'Race starts'], ['gate', 'Time trial ring', pw(['First', 0.1], ['Last', 1])], ['finish', 'Time trial done'],
   ],
-  Bosses: [['begin', 'Fight starts'], ['windup', 'Attack coming', pw(['Round 1', 0], ['Round 3', 2])], ['charge', 'Bull charges'], ['screech', 'Vulture'], ['wind', 'Gusts, the twister'], ['horn', 'Train horn'], ['boost', 'Speed arrows'], ['bossHit', 'Boss loses a heart'], ['hurt', 'You lose a heart'], ['lose', 'Fight lost']],
+  Bosses: [['begin', 'Fight starts'], ['windup', 'Attack coming'], ['charge', 'Bull charges'], ['screech', 'Vulture'], ['wind', 'Gusts, the twister'], ['horn', 'Train horn'], ['boost', 'Speed arrows'], ['bossHit', 'Boss loses a heart'], ['hurt', 'You lose a heart'], ['lose', 'Fight lost']],
   'Characters and menu': [['talk', 'Conversation starts'], ['mumble', 'Antlers talking', pw(['Low', 1], ['High', 2])], ['moo', 'Alex Heffer, the cows'], ['jingle', 'Antlers\' bells'], ['menu', 'Menu']],
   Films: [
     ['bass', 'Band', pw(['Play', 82])], ['chord', 'Band', pw(['Play', 262])], ['key', 'Band', pw(['Play', 523])], ['reed', 'Band', pw(['Play', 440])], ['clink', 'Glasses'], ['glug', 'Drinking'], ['slurp', 'Noodles'], ['hic', 'Hiccup'], ['whip', 'Fast movement'], ['squeak', 'Small comic movement'],

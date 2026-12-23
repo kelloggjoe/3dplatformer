@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import type { Rail } from '../src/sim/rail';
-import { shutter, WIRE } from '../src/sim/hubs/hub2';
+import { RINGS, shutter, WIRE } from '../src/sim/hubs/hub2';
 import { ALCOVES, BELLS, DRAIN, EXPRESS, KEEPER, PILE, SKIFFS, surge } from '../src/sim/hubs/hub2b';
 import { at, type Rider } from './rider';
 import { roll } from './routes1';
@@ -41,9 +41,9 @@ export const hub2: Record<string, (b: Rider) => void> = {
     b.rideOff(r[0]); b.land(82, 20);
     b.settle(84, 24);
     const A = frame(84, 27, 0), B = frame(77, 113, WEST);
-    lanes(b, A, r.slice(1, 4), 78);
+    lanes(b, A, r.slice(1, 4), 78, 0);
     const e = A.P(86); b.land(e.x, e.z); b.settle(82, 113);
-    lanes(b, B, r.slice(4, 7), 88);
+    lanes(b, B, r.slice(4, 7), 88, 1);
     const q = B.P(96); b.land(q.x, q.z); b.take('lanes');
     void p;
   },
@@ -158,9 +158,9 @@ export function vent(b: Rider, x: number, z: number, top: number) {
   for (let n = 0; p.pos.y < top; n++) { if (n > 900 || b.g.respawns) b.fail('no lift'); b.tick({ ...(Math.hypot(p.pos.x - x, p.pos.z - z) > 0.4 ? b.toward(x, z) : {}), jumpHeld: true }); }
 }
 /** Three tracks side by side: change to a clear one whenever something is coming. */
-function lanes(b: Rider, w: Fr, r: Rail[], len: number) {
-  const p = b.p, W = 4.5;
-  b.runTo(w.P(-0.4)); const q = w.P(8); b.jump(q.x, q.z); b.board(r[1]);
+function lanes(b: Rider, w: Fr, r: Rail[], len: number, on: number) {
+  const p = b.p, W = 4.5, rings = RINGS.filter((q) => q[0] === on);
+  b.runTo(w.P(-0.4)); /* The carts keep a timetable. */ if (on) { b.stop(); b.waitFor(() => Math.abs((b.g.time % 4.8) - 3.9) < 0.006); } const q = w.P(8); b.jump(q.x, q.z); b.board(r[1]);
   const clear = (l: number, reach: number) => {
     const f = w.f(p.pos), sp = p.speed;
     for (let u = 0; u < reach / sp; u += 0.02) for (const z of b.g.level.lasers) {
@@ -175,7 +175,11 @@ function lanes(b: Rider, w: Fr, r: Rail[], len: number) {
   let lane = 0;
   while (w.f(p.pos) < len - 12) {
     if (p.rail && p.stateTime > 0.1) {
-      if (!clear(lane, 21)) {
+      // A ring between this lane and the next: hop through it.
+      const ring = rings.find(([, f, s]) => { const d = f - w.f(p.pos); return d > p.speed * 0.2 && d < p.speed * 0.28 && Math.abs(Math.abs(lane * W - s) - W / 2) < 0.1; });
+      if (ring) { const n = lane + Math.sign(ring[2] - lane * W); b.hop(w.dir(0.3, n - lane), r[n + 1]); lane = n; continue; }
+      // Close to one, hold the lane and hope.
+      if (!clear(lane, rings.some(([, f]) => f > w.f(p.pos) && f - w.f(p.pos) < 24) ? 5 : 21) && w.f(p.pos) < len - 20) {
         const n = [lane - 1, lane + 1].filter((l) => Math.abs(l) < 2).find((l) => clear(l, 26));
         if (n !== undefined) { const d = w.dir(0.3, n - lane); b.hop(d, r[n + 1]); lane = n; continue; }
       }

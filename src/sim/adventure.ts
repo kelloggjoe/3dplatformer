@@ -110,7 +110,7 @@ export interface Progress { hats: string[]; bosses: boolean[]; patches: boolean[
   seen: boolean[] }
 export const fresh = (): Progress => ({ hats: [], bosses: [false, false, false], patches: [false, false, false], hub: 0, time: 0, falls: 0, done: false, met: [0, 0, 0], greeted: [false, false, false], seen: [false, false, false] });
 export const NEEDED = 5;
-/** While `free` is on, every hub and boss is open from the start, with whatever gear the hub expects you to have. */
+/** While `free` is on, every hub is open from the start, with whatever gear it expects you to have. A boss still wants to see five hats. */
 export const rules = { free: true };
 export const HEARTS = 3;
 
@@ -133,6 +133,10 @@ export class Adventure extends Game {
   /** 0 shut, 1 open. */
   door = 0;
   open = false;
+  /** The gate is unlocked, but waiting for the camera to get there. */
+  held = false;
+  /** How many hats are lit over the gate, while they are being lit one at a time. */
+  lamps = -1;
   /** Seconds since the fight, or this attempt at it, began. */
   fightTime = 0;
   losses = 0;
@@ -153,7 +157,7 @@ export class Adventure extends Game {
   constructor(public hub: HubLevel, tuning: Tuning, public progress: Progress) {
     super(hub, tuning);
     this.player.gear = { boots: progress.bosses[0] || (rules.free && hub.index > 0), poncho: progress.bosses[1] || (rules.free && hub.index > 1) };
-    this.open = this.beaten || (rules.free && hub.index < 2) || this.found >= NEEDED;
+    this.open = this.beaten || this.found >= NEEDED;
     this.door = this.open ? 1 : 0;
     hub.fence.off = true;
     hub.gear.prop.on = false;
@@ -180,7 +184,7 @@ export class Adventure extends Game {
     this.mark = this.events.length;
     this.hurtT = Math.max(0, this.hurtT - TICK);
     for (const q of this.hub.props) { q.prev.copy(q.pos); q.prevYaw = q.yaw; }
-    if (this.open && this.door < 1) this.door = Math.min(1, this.door + TICK / 1.6);
+    if (this.open && !this.held && this.door < 1) this.door = Math.min(1, this.door + TICK / 2.4);
     this.progress.time += TICK;
   }
 

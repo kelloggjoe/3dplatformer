@@ -1,9 +1,25 @@
-/** Small synthesised sounds. Feedback only: every one confirms something the player just did. */
+import begin from './sfx/begin.mp3?inline';
+import boost from './sfx/boost.mp3?inline';
+import bossHit from './sfx/boss-hit.mp3?inline';
+import bossStun from './sfx/boss-stun.mp3?inline';
+import charge from './sfx/charge.mp3?inline';
+import horn from './sfx/horn.mp3?inline';
+import hurt from './sfx/hurt.mp3?inline';
+import lose from './sfx/lose.mp3?inline';
+import screech from './sfx/screech.mp3?inline';
+import wind from './sfx/wind.mp3?inline';
+import windup from './sfx/windup.mp3?inline';
+
+const TAPES: Record<string, string> = { begin, boost, bossHit, bossStun, charge, horn, hurt, lose, screech, wind, windup };
+
+/** Small synthesised sounds, and a shelf of recorded ones for the bosses. Feedback only: every one confirms something the player just did. */
 export class Sound {
   volume = 0.5;
   ctx: AudioContext | null = null;
   private out!: GainNode;
   private noiseBuf!: AudioBuffer;
+  /** Unpacked once, and where in each the sound starts: compression leaves a little silence in front. */
+  private tapes = new Map<string, { buf: AudioBuffer; from: number }>();
 
   unlock() {
     try {
@@ -15,6 +31,7 @@ export class Sound {
         this.noiseBuf = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate);
         const d = this.noiseBuf.getChannelData(0);
         for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        for (const n in TAPES) void this.load(n, this.ctx);
       }
       void this.ctx.resume();
     } catch { this.ctx = null; }
@@ -22,6 +39,15 @@ export class Sound {
 
   /** Nobody's looking, so nobody's listening. */
   rest(on: boolean) { if (this.ctx) void (on ? this.ctx.suspend() : this.ctx.resume()); }
+
+  private async load(name: string, c: AudioContext) {
+    const raw = atob(TAPES[name].split(',')[1]), data = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) data[i] = raw.charCodeAt(i);
+    try { const buf = await c.decodeAudioData(data.buffer), d = buf.getChannelData(0); let i = 0; while (i < d.length && Math.abs(d[i]) < 0.004) i++; this.tapes.set(name, { buf, from: Math.min(0.08, i / buf.sampleRate) }); } catch { /* Then it's a quiet boss. */ }
+  }
+  private sample(name: string, gain = 0.62) {
+    const c = this.ctx, tape = this.tapes.get(name); if (!c || !tape || this.volume === 0) return;
+    this.out.gain.value = this.volume; const s = c.createBufferSource(), g = c.createGain(); s.buffer = tape.buf; g.gain.value = gain; s.connect(g).connect(this.out); s.start(0, tape.from);
+  }
 
   private tone(f0: number, f1: number, dur: number, gain: number, type: OscillatorType = 'triangle', delay = 0) {
     const c = this.ctx;
@@ -102,30 +128,24 @@ export class Sound {
       case 'rush': this.noise(700 + power * 900, 420, 0.3, 0.16 + power * 0.22, 0.6); break;
       case 'patch': [440, 554, 659, 880, 1109, 1319].forEach((f, i) => this.tone(f, f, 0.4, 0.17, 'triangle', i * 0.09)); break;
       case 'gear': case 'win': [392, 523, 659, 784, 1047].forEach((f, i) => { this.tone(f, f, 0.5, 0.2, 'triangle', i * 0.11); this.tone(f / 2, f / 2, 0.5, 0.12, 'sine', i * 0.11); }); break;
+      // A bolt the size of a horse, then half a hillside being dragged over gravel.
+      case 'clunk': this.tone(95, 38, 0.3, 0.8, 'sine'); this.tone(420, 180, 0.07, 0.2, 'square'); this.noise(900, 120, 0.16, 0.8); this.noise(3200, 1500, 0.05, 0.3, 3); break;
+      case 'grindOpen': this.tone(46, 62, 2.4, 0.5, 'sawtooth'); this.tone(69, 58, 2.4, 0.3, 'triangle'); this.noise(260, 420, 2.4, 0.7, 0.8); for (let i = 0; i < 12; i++) { this.noise(700 + (i % 3) * 260, 300, 0.09, 0.32, 1.6, i * 0.2); this.tone(120 + (i % 2) * 22, 70, 0.1, 0.24, 'triangle', i * 0.2); } break;
       case 'reveal': case 'open': [523, 784, 1047].forEach((f, i) => this.tone(f, f * 1.01, 0.4, 0.18, 'triangle', i * 0.12)); break;
       case 'star': { const f = 660 * 2 ** (power / 7); this.tone(f, f, 0.2, 0.2); this.tone(f * 2, f * 2, 0.24, 0.1, 'sine', 0.05); break; }
       case 'bell': this.tone(1175, 1165, 0.9, 0.24, 'sine'); this.tone(2790, 2760, 0.5, 0.08, 'sine'); this.noise(900, 200, 0.12, 0.5); break;
       case 'tick': this.tone(990, 990, 0.09, 0.2, 'square'); break;
       case 'clock': this.tone(power > 0.5 ? 880 : 1245, 860, 0.05, 0.1, 'square'); break;
       case 'warn': this.tone(300, 200, 0.3, 0.22, 'square'); break;
-      case 'begin': this.tone(98, 92, 1.1, 0.5, 'sawtooth'); this.tone(147, 138, 1.1, 0.3, 'sawtooth', 0.12); break;
-      case 'windup': for (let i = 0; i < 3; i++) this.tone(110 + power * 20, 70, 0.14, 0.4, 'sawtooth', i * 0.26); break;
-      case 'horn': for (const [f, at] of [[233, 0], [233, 0.42]] as const) for (const k of [1, 1.19, 1.5]) this.tone(f * k, f * k * 0.97, at ? 0.9 : 0.3, 0.13, 'sawtooth', at); break;
       case 'pop': this.tone(180, 420, 0.09, 0.2, 'square'); this.noise(1400, 500, 0.1, 0.3); break;
-      case 'boost': this.tone(440, 1320, 0.28, 0.22, 'triangle'); this.noise(600, 3200, 0.3, 0.25); break;
       case 'strain': this.noise(2600, 1500, 0.07, 0.28); this.tone(90, 120, 0.08, 0.2, 'sawtooth'); break;
       case 'splash': this.noise(900, 260, 0.45, 0.8 * power, 0.5); this.noise(3200, 1200, 0.3, 0.35 * power, 0.7); this.tone(190, 70, 0.2, 0.3 * power, 'sine'); break;
       // Four bells you could hum: each a clear note with a brassy partial over it.
       case 'note': { const f = [294, 370, 440, 587][power] ?? 294; this.tone(f, f, 0.9, 0.4, 'triangle'); this.tone(f * 2.76, f * 2.74, 0.35, 0.12, 'sine'); break; }
       case 'smash': this.tone(160, 50, 0.25, 0.4, 'square'); this.noise(1200, 160, 0.35, 0.8); break;
-      case 'charge': this.tone(90, 210, 0.45, 0.45, 'sawtooth'); this.noise(200, 900, 0.5, 0.5); break;
-      case 'hurt': this.tone(420, 110, 0.32, 0.4, 'square'); this.noise(1600, 300, 0.18, 0.5); break;
-      case 'lose': [392, 330, 262, 196].forEach((f, i) => this.tone(f, f * 0.97, 0.3, 0.24, 'triangle', i * 0.14)); break;
-      case 'screech': this.tone(1500, 620, 0.55, 0.5, 'sawtooth'); this.tone(1720, 700, 0.5, 0.35, 'square', 0.03); break;
-      case 'wind': this.noise(500, 1600, 1.9, 0.9, 0.7); break;
       case 'boom': this.tone(120, 24, 0.8, 1, 'sine'); this.noise(900, 50, 0.7, 1.4, 0.4); break;
-      case 'bossHit': this.tone(260, 60, 0.7, 0.45, 'sawtooth', 0.1); break;
-      case 'bossStun': case 'crumble': this.tone(140, 40, 0.3, 0.6, 'sine'); this.noise(500, 80, 0.3, 0.8); break;
+      // Recorded: the bosses, and what they do to you.
+      case 'begin': case 'windup': case 'horn': case 'boost': case 'charge': case 'hurt': case 'lose': case 'screech': case 'wind': case 'bossHit': case 'bossStun': case 'crumble': this.sample(type === 'crumble' ? 'bossStun' : type); break;
       case 'poof': this.noise(1400, 200, 0.5, 0.7); break;
       case 'leave': this.tone(262, 784, 1.4, 0.25, 'triangle'); break;
       // ── People ──
