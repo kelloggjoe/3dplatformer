@@ -4,6 +4,7 @@ import { BLOCKS, STALLS } from '../sim/hubs/hub2';
 import { dress, type Skin } from '../sim/hubs/kit';
 import { facet, join } from '../sim/hubs/crag';
 import { BRUSHES, canvas, cel, dice, fuse, glsl, painted } from './paint';
+import { QUAY, SEA } from '../sim/hubs/hub2b';
 import type { Stage } from './stage';
 
 /** Harbour town at midday, under an orange sky. */
@@ -11,7 +12,7 @@ export const H = {
   sky: 0xc65b32, sea: 0x347fa3, pale: 0xe5dfce, steel: 0x75859a, crimson: 0xb54435, turq: 0x538b85, shade: 0x302d46, yellow: 0xd5a44c,
   haze: 0xe9b184, tobacco: 0x6a4632, brass: 0xc98f3c, rust: 0x8a4a30,
 };
-export const SEA = -38;
+export { SEA };
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 type X = CanvasRenderingContext2D;
 
@@ -106,15 +107,15 @@ export function surface() {
         bool shaft = vP.x > 30.9 && vP.x < 47.1 && vP.z < -15. && vP.z > -22.5 && vP.y > 1.; base = mix(base, shaft ? YELLOW * 1.2 : CRIMSON, step(abs(rel.y + .75), shaft ? .8 : .28)); float drip = soft(vec2(along * 1.1, 3.)); base = mix(base, base * vec3(.7, .56, .5), smoothstep(.55, .8, drip) * smoothstep(-5., -.6, rel.y) * .7); base = mix(base, PALE * 1.06, step(-.42, rel.y));
       }
     } else if (skin == 41.) {
-      float n = floor(vBox.x + .5) + floor(vBox.z + .5) * 3., k = h1(n + 2.); vec3 paint = k < .2 ? ${glsl(0xd9b48c)} : k < .4 ? ${glsl(0xa9c0b0)} : k < .6 ? ${glsl(0xdc9a84)} : k < .8 ? ${glsl(0xe2cf9f)} : ${glsl(0xb7bccb)};
+      float n = floor(vBox.x + .53) + floor(vBox.z + .53) * 3., k = h1(n + 2.); vec3 paint = k < .2 ? ${glsl(0xd9b48c)} : k < .4 ? ${glsl(0xa9c0b0)} : k < .6 ? ${glsl(0xdc9a84)} : k < .8 ? ${glsl(0xe2cf9f)} : ${glsl(0xb7bccb)};
       if (top) { base = mix(${glsl(0x6fa39a)}, concrete(vP.xz, 9.), smoothstep(.5, .62, soft(vP.xz * .5))); base *= 1. - max(stripe(vP.x / 2., .02), stripe(vP.z / 2., .02)) * .2; base = mix(base, PALE * 1.02, step(rim, .4)); }
       else {
-        vec2 p = vec2(q.x + hw, q.y - (vExt.y > 10. ? 4. : 0.)); base = paint * mix(.84, 1.04, soft(p * .24 + n)) * (1. + brush(p) * .1); base = mix(base, base * vec3(.72, .6, .56), smoothstep(.58, .76, soft(vec2(p.x * .9, p.y * .16) + n)) * .7);
+        float foot = vBox.y - vExt.y; vec2 p = vec2(q.x + hw, q.y - (vExt.y > 10. ? (foot > -14. ? -foot : 4.) : 0.)); if (vExt.y > 10. && foot > -14. && p.y < 0.) p.y += 11.; base = paint * mix(.84, 1.04, soft(p * .24 + n)) * (1. + brush(p) * .1); base = mix(base, base * vec3(.72, .6, .56), smoothstep(.58, .76, soft(vec2(p.x * .9, p.y * .16) + n)) * .7);
         if (vExt.y > 10.) {
           // Flats: a window each, and whatever has been hung out of it.
           vec2 c = vec2(p.x / 2.6, (p.y - 3.6) / 3.), i = floor(c), f = fract(c); float h = h2(i + n), w = step(.2, f.x) * step(f.x, .8) * step(.3, f.y) * step(f.y, .8), edge = step(.14, f.x) * step(f.x, .86) * step(.22, f.y) * step(f.y, .86);
           if (p.y > 3.6) { base = mix(base, PALE * .96, edge); vec3 pane = mix(GLASS * .8, h > .7 ? ${glsl(0xf0c070)} : ${glsl(0x8fb0b8)}, step(f.x + f.y * .6, .75) * .6); pane = mix(pane, PALE * .5, step(abs(f.x - .5), .03)); base = mix(base, pane, w); base = mix(base, hue(h2(i + 7.)) * (.9 + .1 * step(.5, fract(f.x * 9.))), step(.52, h) * step(h, .7) * step(.16, f.x) * step(f.x, .84) * step(.1, f.y) * step(f.y, .46)); base *= 1. - step(f.y, .05) * .25; }
-          else if (vBox.y - vExt.y < -20.) { base = mix(concrete(p, 2.) * .82, ${glsl(0x5a6a62)}, smoothstep(2.2, .2, p.y + soft(vec2(p.x * .6, 1.)) * 1.4) * .8); vec2 ty = vec2(fract(p.x / 4.4) - .5, 0.) * 4.4; ty.y = p.y - 1.9; base = mix(base, SHADE * 1.2, ring(length(ty), .42, .16)); }
+          else if (foot < -14.) { base = mix(concrete(p, 2.) * .82, ${glsl(0x5a6a62)}, smoothstep(2.2, .2, p.y + soft(vec2(p.x * .6, 1.)) * 1.4) * .8); vec2 ty = vec2(fract(p.x / 4.4) - .5, 0.) * 4.4; ty.y = p.y - 1.9; base = mix(base, SHADE * 1.2, ring(length(ty), .42, .16)); }
           else if (p.y > 0.) {
             // Four kinds of shop, big shapes: shutter half down, a lit window with things hung in it, a way in, a counter.
             float bay = floor(p.x / 4.2), k = floor(h1(bay * 1.7 + n) * 3.99), fx = (fract(p.x / 4.2) - .5) * 4.2, y = p.y; vec3 lamp = ${glsl(0xf2bc6a)}, in1 = ${glsl(0x7a4a3c)}, tone = hue(h1(bay + n));
@@ -158,6 +159,19 @@ export function surface() {
         if (d > 28.7) base = PALE; base = mix(base, mix(SHADE, YELLOW, hazard(vec2(a * 29., d))), step(abs(d - 28.4), .3));
         if (skin == 48.) { base = mix(${glsl(0x4a2a2c)}, ${glsl(0x2e2030)}, step(.3, sl)); float rl = max(ring(d, 23.2, .2), ring(d, 26.6, .2)), pulse = .7 + .3 * sin(a * 9. - uT * 6.); base = mix(base, ${glsl(0xff6a2c)}, rl); glow += ${glsl(0xff4a1c)} * (rl * pulse + (1. - smoothstep(0., 1.5, min(abs(d - 23.2), abs(d - 26.6)))) * .5); base = mix(base, mix(SHADE, YELLOW, hazard(vec2(a * 22., d * 1.4))), step(d, 22.2) + step(27.5, d)); }
       } else { vec2 w = vec2(a * d, vP.y); base = concrete(w, 6.) * .94; base *= 1. - stripe(a * 28. / 6.2832, .016) * .4; base = mix(base, CRIMSON, step(abs(rel.y + 1.), .35)); if (skin == 48.) base = ${glsl(0xff6a2c)}; }
+    } else if (skin == 53.) {
+      if (top) {
+        // Setts, laid in fans of colour, worn pale where the carts go, with the dock railway let into them.
+        vec2 p = vP.xz, c = vec2(p.x / .62 + floor(p.y / .4) * .5, p.y / .4); float t = h2(floor(c)), n = soft(p * .09) * .65 + soft(p * .5) * .35, fw = fwidth(c.x) + fwidth(c.y);
+        base = mix(${glsl(0x9a8a86)}, ${glsl(0xc4b3a0)}, smoothstep(.38, .62, n)) * (.93 + t * .13); base *= 1. - max(stripe(c.x, .07), stripe(c.y, .1)) * .22 * (1. - smoothstep(.3, 1.2, fw));
+        // Puddles, holding on to some sky.
+        float wet = smoothstep(.69, .71, soft(p * .16 + 40.) * .7 + soft(p * .7) * .3); base = mix(base, mix(${glsl(0x347fa3)}, ${glsl(0xd98a62)}, .42), wet * .75);
+        float x = abs(abs(p.x) - 47.), z = p.y > 40. ? abs(p.y - 64.) : abs(p.y + 38.), e = min(x, abs(p.x) < 47. ? z : 99.); bool inRow = abs(p.x) < 48.4;
+        if (inRow && e < 1.4) { float l = x < z ? p.y : p.x; base = mix(base, mix(WOOD * 1.15, PALE * .7, .3) * (1. - stripe(l / .8, .16) * .3), .85); base = mix(base, STEEL * .85, step(abs(e - .8), .09)); }
+      } else {
+        // Big stone, green where the tide reaches.
+        vec2 w = vec2(along / 2.2 + floor(vP.y / 1.1) * .5, vP.y / 1.1); base = concrete(vec2(along, vP.y), 3.) * (.9 + h2(floor(w)) * .1); base *= 1. - max(stripe(w.x, .015), stripe(w.y, .03)) * .35; float tide = -14.4 + (soft(vec2(along * .4, 2.)) - .5) * 1.4; base = mix(base, mix(TURQ, SHADE, .35), smoothstep(tide + .1, tide - .1, vP.y) * .8);
+      }
     } else if (skin == 49.) {
       // Cream over crimson over iron. Each carriage is five steps along the ring.
       float a = atan(vP.x, vP.z), d = length(vP.xz), car = floor(a / .7 + .5), u = (a - car * .7) * d, half0 = .3 * d, y = vP.y, face = abs(dot(gn.xz, vP.xz) / max(d, .01)); bool engine = car > 3.5; vec2 p = vec2(a * 24., y);
@@ -242,7 +256,7 @@ export class Sunport implements Stage {
     this.steam = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xf0b890, fog: false }), 16); this.steam.frustumCulled = false; this.root.add(this.steam);
   }
   surface() { return surface(); }
-  look(l: string | undefined): Skin { return l === 'train' ? 'car' : l === 'hot' ? 'hot' : l === 'crack' ? 'lid' : 'shutter'; }
+  look(l: string | undefined): Skin { return l === 'train' ? 'car' : l === 'box' ? 'cargo' : l === 'none' ? 'clear' : l === 'hot' ? 'hot' : l === 'crack' ? 'lid' : 'shutter'; }
 
   private harbour() {
     const m = cel(0xffffff); m.onBeforeCompile = (s) => {
@@ -381,7 +395,20 @@ export class Sunport implements Stage {
     { const g = at(0, 11.2, -26.6); put(B(8.4, 4.3, 0.3), dark, 0, 0.9, 0, 0, 0, 0, g); put(new THREE.PlaneGeometry(8, 4), plate, 0, 0.9, 0.17, 0, 0, 0, g); put(new THREE.PlaneGeometry(8, 4), plate, 0, 0.9, -0.17, Math.PI, 0, 0, g); }
 
     // ── Wrecks and boats on the water; a scrapyard of old engines ──
-    for (const [x, z, a] of [[-34, -58, 0.7], [30, -66, -0.5], [64, -30, 1.2], [-62, 34, 0.3], [40, 76, 2]]) { const g = at(x, SEA, z, a); put(C(2.4, 2.4, 14, 10).rotateX(E), a > 1 ? turq : red, 0, 1.4, 0, 0, 0, 0.1, g); put(C(1, 1, 3, 9), dark, 0, 4, 4, 0, 0, 0.1, g); put(B(5, 4.4, 5), steel, 0, 2.4, -7, 0, 0, 0.12, g); for (let i = 0; i < 3; i++) put(C(1.6, 1.6, 0.4, 12).rotateZ(E), dark, 2.4, 0.8, i * 4 - 3, 0, 0, 0, g); }
+    for (const [x, z, a] of [[-34, -76, 0.7], [30, -72, -0.5], [71, -30, 1.2], [-72, 60, 0.3], [18, 93, 2]]) { const g = at(x, SEA, z, a); put(C(2.4, 2.4, 14, 10).rotateX(E), a > 1 ? turq : red, 0, 1.4, 0, 0, 0, 0.1, g); put(C(1, 1, 3, 9), dark, 0, 4, 4, 0, 0, 0.1, g); put(B(5, 4.4, 5), steel, 0, 2.4, -7, 0, 0, 0.12, g); for (let i = 0; i < 3; i++) put(C(1.6, 1.6, 0.4, 12).rotateZ(E), dark, 2.4, 0.8, i * 4 - 3, 0, 0, 0, g); }
+    // ── The dockside: bollards, lamps, nets, barrels, and two ships tied up ──
+    const Q = QUAY, bollard = (x: number, z: number) => { put(C(0.3, 0.42, 0.8, 8), dark, x, Q + 0.4, z); put(C(0.5, 0.5, 0.22, 8), dark, x, Q + 0.85, z); };
+    for (let z = -12; z < 98; z += 11) bollard(-61, z); for (let z = -55; z < 98; z += 11) bollard(61, z); for (let x = -18; x < 60; x += 11) bollard(x, -59); for (let x = 14; x < 56; x += 10) { bollard(x, 69.2); bollard(x, 101); } for (const z of [73, 83, 93]) bollard(9.2, z);
+    const lampAt = (x: number, z: number, a = 0) => { const g = at(x, Q, z, a); put(C(0.13, 0.2, 6.4, 7), steel, 0, 3.2, 0, 0, 0, 0, g); put(B(1.8, 0.16, 0.16), steel, 0.8, 6.3, 0, 0, 0, 0, g); put(new THREE.SphereGeometry(0.42, 9, 7), glow, 1.6, 6, 0, 0, 0, 0, g); put(C(0.2, 0.6, 0.3, 8), dark, 1.6, 6.4, 0, 0, 0, 0, g); };
+    for (const [x, z, a] of [[-60, 12, 0], [-60, 38, 0], [-60, 70, 0], [-44, -6, 3.14], [-6, 66, 0], [6, 88, 3.14], [30, 56, 1.57], [58, 66, 3.14], [60, 20, 3.14], [60, -32, 3.14], [36, -30, 1.57], [0, -30, -1.57], [-20, -44, 0], [-34, 58, 0], [-13, 55, 0]]) lampAt(x, z, a);
+    const barrels = (x: number, z: number) => { for (const [a, b, c, h] of [[0, 0, 0, 0], [1.1, 0.3, 1, 0], [0.4, 1.1, 2, 0]] as const) { put(C(0.48, 0.48, 1.2, 10), [red, turq, yellow][c], x + a, Q + 0.6 + h, z + b); put(C(0.52, 0.52, 0.12, 10), dark, x + a, Q + 0.9 + h, z + b); } };
+    for (const [x, z] of [[-59, 57], [-37, 56], [-1.6, 98], [24, 54], [58.6, 52], [59, -20], [38, -57], [-22, -30], [-41, 14], [-34.6, -12], [34, 28]]) barrels(x, z);
+    // Nets drying on frames.
+    for (const [x, z, a] of [[-58.6, 16, 1.57], [-14, 96.5, 0], [57, 80, 1.57]]) { const g = at(x, Q, z, a); for (const s of [-3, 3]) put(C(0.1, 0.12, 3.4, 6), wood, s, 1.7, 0, 0, 0, 0, g); put(C(0.07, 0.07, 6.4, 5).rotateZ(E), wood, 0, 3.3, 0, 0, 0, 0, g); for (let i = 0; i < 13; i++) put(B(0.05, 2.5, 0.05), cream, -2.8 + i * 0.46, 2, Math.sin(i) * 0.1, 0, 0, 0.3, g); for (let i = 0; i < 6; i++) { put(B(5.8, 0.05, 0.05), cream, 0, 0.9 + i * 0.44, 0.05, 0, 0, 0, g); put(new THREE.SphereGeometry(0.17, 6, 5), red, -2.6 + i, 0.75, 0.1, 0, 0, 0, g); } }
+    for (const [x, z, a, l] of [[-72, 20, 0, 46], [73, 74, Math.PI, 40]]) { const g = at(x, SEA, z, a), w = 13, sh = new THREE.Shape(); sh.moveTo(-w / 2, -l / 2); sh.lineTo(w / 2, -l / 2); sh.lineTo(w / 2, l * 0.28); sh.quadraticCurveTo(w * 0.42, l * 0.44, 0, l * 0.58); sh.quadraticCurveTo(-w * 0.42, l * 0.44, -w / 2, l * 0.28); sh.closePath();
+      const hull = (h: number, y: number, m: THREE.Material, k: number) => put(new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false }).rotateX(-E).scale(k, 1, -k), m, 0, y, 0, 0, 0, 0, g); hull(2.2, -1, red, 0.97); hull(5.4, 1.2, dark, 1); hull(0.7, 6.4, cream, 1.02);
+      put(B(10, 5, 8), cream, 0, 9.6, -l * 0.36, 0, 0, 0, g); put(B(8, 3.4, 6), cream, 0, 13.8, -l * 0.36, 0, 0, 0, g); put(B(8.2, 1.2, 6.2), dark, 0, 14.2, -l * 0.36, 0, 0, 0, g); put(C(1.5, 1.8, 7, 12), red, 0, 18, -l * 0.38, 0, 0.12, 0, g); put(C(1.6, 1.6, 1.2, 12), cream, 0, 19, -l * 0.385, 0, 0.12, 0, g);
+      for (let i = 0; i < 6; i++) put(B(5, 2.8, 5.6), [turq, yellow, red, steel][i % 4], (i % 2) * 5.4 - 2.7, 8.6 + (i > 3 ? 2.8 : 0), -l * 0.1 + Math.floor((i % 4) / 2) * 6.2, 0, 0, 0, g); put(C(0.2, 0.3, 11, 6), steel, 0, 12, l * 0.3, 0, 0, 0, g); }
     fuse(still, true); still.traverse((o) => { o.receiveShadow = true; });
     for (let i = 0; i < 7; i++) { const g = new THREE.Group(), big = i < 2, l = big ? 34 : 9; put(B(l * 0.26, l * 0.12, l), big ? red : [turq, cream, wood][i % 3], 0, l * 0.05, 0, 0, 0, 0, g); put(new THREE.ConeGeometry(l * 0.13, l * 0.22, 4).rotateX(E).rotateZ(Math.PI / 4), big ? red : [turq, cream, wood][i % 3], 0, l * 0.05, l * 0.58, 0, 0, 0, g); put(B(l * 0.2, l * 0.18, l * 0.18), cream, 0, l * 0.2, -l * 0.32, 0, 0, 0, g); if (big) for (let k = 0; k < 8; k++) put(B(3.6, 3, 5.4), [red, turq, yellow, steel][(k + i) % 4], (k % 2) * 4 - 2, 5 + Math.floor(k / 6) * 3, (k % 3) * 6 - 4, 0, 0, 0, g); else put(C(0.1, 0.14, 5, 5), dark, 0, 3, 1, 0, 0, 0, g); fuse(g, true); this.boats.push(g); root.add(g); }
   }
@@ -394,7 +421,7 @@ export class Sunport implements Stage {
     for (const { o, at, len, pace, off } of this.trains) { const cars = o.userData.cars as THREE.Object3D[], l = o.userData.len as number, gap = len + cars.length * l + 160, s = ((t * pace + off) % gap); cars.forEach((c, i) => { const d = s - i * l; c.visible = d > l && d < len - l; if (!c.visible) return; p.copy(at(d - l / 2)); q.copy(at(d + l / 2)); c.position.copy(p).lerp(q, 0.5); c.lookAt(q); }); }
     // Every minute or so, behind the towers.
     { const s = ((t * 13 + 250) % 900) - 330; this.colossus.visible = s < 330; this.colossus.position.set(s, SEA + 14, -262); }
-    this.boats.forEach((o, i) => { const big = i < 2, s = ((t * (big ? 3 : 2 + i * 0.4) + i * 97) % 440) - 220; if (big) o.position.set(i ? s : -s, SEA, i ? -84 : 158); else o.position.set(-110 + i * 46 + Math.sin(t * 0.05 + i) * 9, SEA, s * 0.5); o.rotation.set(Math.sin(t * 0.8 + i) * 0.02, big ? (i ? E2 : -E2) : 0, Math.sin(t + i) * 0.04); });
+    this.boats.forEach((o, i) => { const big = i < 2, s = ((t * (big ? 3 : 2 + i * 0.4) + i * 97) % 440) - 220; if (big) o.position.set(i ? s : -s, SEA, i ? -84 : 158); else o.position.set([-88, 102, -112, 124, -132][i - 2] + Math.sin(t * 0.05 + i) * 5, SEA, s * 0.5); o.rotation.set(Math.sin(t * 0.8 + i) * 0.02, big ? (i ? E2 : -E2) : 0, Math.sin(t + i) * 0.04); });
     this.hands.forEach((h) => { (h.userData.o as THREE.Object3D).rotation.z = (-t * 0.4) / (h.userData.k as number) - 1.2; });
     this.lamps.forEach((m) => { const k = m.userData.k as number, go = Math.floor(t / 4 + k * 0.3) % 2 === k % 2; m.color.setHex(k % 2 ? (go ? 0x5ae0a8 : 0x24453c) : go ? 0xff5a3c : 0x5a2420); });
     for (let i = 0; i < 26; i++) { const g = i % 3, a = t * (0.16 + g * 0.03) + i * 0.13 + g * 2, w = 40 + g * 34 + (i % 5) * 1.8; D.position.set(Math.sin(a) * w + (g - 1) * 30, 24 + g * 7 + Math.sin(i * 3 + t) * 1.5, Math.cos(a) * w - 30); D.rotation.set(0, a + E2, Math.sin(t * 7 + i) * 0.4); D.scale.setScalar(1.1); D.updateMatrix(); this.birds.setMatrixAt(i, D.matrix); } this.birds.instanceMatrix.needsUpdate = true;

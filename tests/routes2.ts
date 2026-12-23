@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import type { Rail } from '../src/sim/rail';
 import { shutter } from '../src/sim/hubs/hub2';
+import { ALCOVES, BELLS, DRAIN, KEEPER, PILE, SKIFFS, surge, YARD } from '../src/sim/hubs/hub2b';
 import { at, type Rider } from './rider';
 import { roll } from './routes1';
 import { climbWater } from './water';
@@ -100,6 +101,43 @@ export const hub2: Record<string, (b: Rider) => void> = {
     b.jumpTo(at(8.4, -5.6)); b.settle(8.8, -6.4); b.jumpTo(at(11.6, -11)); b.settle(12.1, -11.9); b.pound(); b.waitFor(() => b.p.grounded || b.has('tank')); b.take('tank');
     b.go(13.1, -10.9, () => b.p.move === 'Spring'); b.go(8, 2, () => b.p.grounded && b.p.pos.y < 8);
   },
+  skiffs(b) {
+    b.path([4, 44], [0.4, 48], [0.4, 78]); b.settle(8.4, 76.6);
+    for (const [x, z] of [...SKIFFS, [PILE.x, PILE.z]]) b.jumpTo(at(x, z));
+    b.take('skiffs');
+  },
+  signal(b) {
+    const p = b.p, eye = b.hub.props.find((q) => q.kind === 'signal')!, z = YARD.z;
+    b.path([20, 30], [28, 20], [36, 12]); b.go(48, 10, () => p.pos.y < -10 && p.grounded); b.path([46, 2], [50.5, -4], [50.5, -30], [58, -40], [58, z]); b.settle(50, z);
+    for (const [x, q] of [[43, 1.6], [37, 1.2], [31, -1.9], [21, 2], [13, -1.8], [6, 0]] as const) for (let n = 0; p.pos.x > x + 0.2; n++) { if (n > 6000) b.fail('never got a green'); b.tick(eye.a === 0 ? b.toward(x, z + q) : {}); }
+    b.go(5, z, () => b.has('signal') || p.pos.x < 5.2);
+    if (!b.has('signal')) b.fail('no hat');
+  },
+  bells(b) {
+    const p = b.p;
+    b.path([-24, 30], [-30, 24]); b.go(-40, 24, () => p.pos.y < -10 && p.grounded); b.settle(KEEPER.x + 1, KEEPER.z); b.settle(KEEPER.x, KEEPER.z);
+    b.pound();
+    const lens = [3, 4, 6], tune = [0, 2, 1, 3, 2, 0], bells = b.hub.props.filter((q) => q.kind === 'bellbuoy');
+    for (const n of lens) { b.waitFor(() => bells[0].b === 1); for (let i = 0; i < n; i++) { const q = BELLS[tune[i]]; b.settle(q.x, q.z, 0.5); b.pound(); } }
+    b.go(KEEPER.x, KEEPER.z, () => b.has('bells'));
+  },
+  crane(b) {
+    const p = b.p, loads = b.hub.props.filter((q) => q.kind === 'load').map((q) => q.pos);
+    b.path([4, 44], [0.4, 48], [0.4, 78], [-14, 88]); b.settle(-24.6, 88, 0.5);
+    const on = (i: number) => { for (let n = 0; n < 200; n++) { b.tick({ x: Math.max(-1, Math.min(1, (loads[i].x - p.pos.x) * 0.6)), z: Math.max(-1, Math.min(1, (loads[i].z - p.pos.z) * 0.6)) }); } };
+    b.waitFor(() => loads[0].y < -9.38); b.jumpTo(at(loads[0].x, loads[0].z)); on(0);
+    b.waitFor(() => loads[0].y > -2.2 && loads[1].y < -1.8); b.jumpTo(at(loads[1].x, loads[1].z)); on(1);
+    b.waitFor(() => loads[1].y > 5.2 && loads[2].y < 5.6); b.jumpTo(at(loads[2].x, loads[2].z)); on(2);
+    b.waitFor(() => loads[2].y > 12.4); b.jumpTo(at(-48, 78.6)); b.take('crane');
+  },
+  drain(b) {
+    const p = b.p, x = DRAIN.x;
+    b.path([-1.5, 47]); b.path([0.4, 51], [0.4, 74], [x, 74]); b.settle(x, 55);
+    const due = (z: number) => Math.min(...[0, 1].map((i) => { const w = surge(b.g.time, i); return w > z + 2 ? (z - (w - DRAIN.speed * DRAIN.gap * 2)) / DRAIN.speed : (z - w) / DRAIN.speed; }));
+    let side = 0;
+    for (const [z, s] of ALCOVES) { b.waitFor(() => due(z) > 3.3 && due(z) < DRAIN.gap - (p.pos.z - z + 3) / DRAIN.speed); if (side) b.path([x + side * 1.4, p.pos.z - 0.1]); b.runTo(at(x, z + 1)); b.settle(x + s * 4.4, z, 0.5); side = s; }
+    b.waitFor(() => due(-12) > 3 && due(-12) < DRAIN.gap - 0.7); b.go(x, -12, () => p.pos.x < x + 1.2); b.go(x, -19, () => b.has('drain'));
+  },
   updraft(b) {
     const p = b.p; b.path([-8, 35], [-40, 35]); b.runTo(at(-41.4, 35));
     b.jump(-44, 35); vent(b, -44, 35, 13.4);
@@ -159,6 +197,8 @@ export function patch2(b: Rider) {
   b.tick({ x: 0.8, z: -0.6, jump: true, jumpHeld: true });
   b.go(60, -40, () => p.state === 'wallrun', { x: 0.35, z: -0.9, jumpHeld: true }, 200);
   b.go(60, -40, () => p.state !== 'wallrun', { x: 0.1, z: -1 }, 200);
-  b.go(35, -25.4, () => b.a.progress.patches[1] || p.grounded, {}, 300);
-  b.go(34.6, -25.4, () => b.a.progress.patches[1], {}, 300);
+  b.go(35, -25.4, () => p.grounded, {}, 300);
+  b.settle(34.3, -24.8);
+  b.shaft(at(34.3, -20), at(34.3, -30), at(39, -24.7), 21.2);
+  b.go(41.4, -24.7, () => b.a.progress.patches[1], {}, 300);
 }

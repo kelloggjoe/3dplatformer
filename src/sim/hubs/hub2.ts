@@ -5,6 +5,7 @@ import { clean } from '../builder';
 import { Body, Collider } from '../collision';
 import { EAST, type Frame, HubKit, NORTH, sector, SOUTH, V, WEST } from './kit';
 import { Train } from './train';
+import { docks, QUAY } from './hub2b';
 
 const mod = (x: number, n: number) => ((x % n) + n) % n;
 
@@ -34,7 +35,7 @@ export function buildHub2(): HubLevel {
   // Steps up to the loop line.
   box(-15, 0, 20, -10, 2.4, 26); box(-19.6, 0, 20, -15, 4.6, 26);
   box(8, 0, 19, 13, 2.4, 25); box(13, 0, 19, 18.4, 4.8, 25);
-  k.paint('flats'); for (const [x, z, w, d, h] of BLOCKS) box(x - w / 2, -4, z - d / 2, x + w / 2, h, z + d / 2);
+  k.paint('flats'); for (const [x, z, w, d, h] of BLOCKS) box(x - w / 2, QUAY, z - d / 2, x + w / 2, h, z + d / 2);
   k.paint('clear'); for (const [x0, z0, x1, z1, h] of STALLS) box(x0, 0, z0, x1, h, z1);
   k.paint('deck');
 
@@ -179,7 +180,9 @@ export function buildHub2(): HubLevel {
     const down = launcher(V(44.9, 18.6, -20.4), V(0, 0.2, 20), 18, 2.6, NORTH);
     // The patch: round the back of the tower, where only a run off the loop line goes.
     box(31.6, 7.4, -28, 37, 8.2, -23);
-    k.patch('Wagon wheel', V(34.6, 9.4, -25.4), 'Ride the loop line north along the east side, hop off right at the tall shaft, run its outside wall to the corner and turn in behind it.');
+    // It only starts there. Up between the tower and the billboard behind it, to a hatch nobody can see from the ground.
+    k.paint('ad'); box(31.6, 10.6, -27.4, 37, 27, -26.4); k.paint('deck'); box(37, 20.6, -26.4, 43, 21.4, -23); k.paint('ad'); box(37, 21.4, -27.4, 43.6, 27, -26.4); box(43, 21.4, -26.4, 43.6, 27, -23); k.paint('deck');
+    k.patch('Wagon wheel', V(41.4, 22.6, -24.7), 'Ride the loop line north along the east side, hop off right at the tall shaft and run its outside wall round to the shelf behind it. Then wall jump up between the shaft and the back of the billboard, and look for the ledge near the top.');
   }
 
   // ───────────── Beat the Spark ─────────────
@@ -261,6 +264,8 @@ export function buildHub2(): HubLevel {
       V(-73, 15.6, 114), V(-41, 0, 35));
   }
 
+  docks(k);
+
   // ───────────── The Outlaw Train ─────────────
   const c = V(0, 8, -116), boss = new Train(k, c);
   k.paint('cargo');
@@ -274,7 +279,7 @@ export function buildHub2(): HubLevel {
   wind.on = false;
   const rematch = k.stake(c.clone().add(V(9, 0, 6)), (a) => a.begin(), false, 'gong');
   return k.finish({
-    index: 1, name: 'Sunport', spawn: V(0, 0, 36), spawnFacing: NORTH, killY: -27, boss,
+    index: 1, name: 'Sunport', spawn: V(0, 0, 36), spawnFacing: NORTH, killY: -15.4, boss,
     arena: { pos: c, radius: 14, name: 'Turntable', zoom: 14 },
     fence: k.ring(c, 28.6, 30), rematch,
     gate: { pos: V(0, 3, -27), look: V(6, 6, -4) },
