@@ -3,6 +3,7 @@ import type { Rail } from '../src/sim/rail';
 import { shutter } from '../src/sim/hubs/hub2';
 import { at, type Rider } from './rider';
 import { roll } from './routes1';
+import { climbWater } from './water';
 
 /** Local axes: forward and right from a heading. */
 export const frame = (x: number, z: number, h: number) => {
@@ -76,15 +77,8 @@ export const hub2: Record<string, (b: Rider) => void> = {
     }
   },
   water(b) {
-    b.path([8, 32], [24, 20], [39, 2], [39, -13.5]); b.settle(36, -13);
-    b.jumpTo(at(33.6, -18.6)); b.settle(32.6, -19.4);
-    const E = at(45, -19.6), W = at(33, -19.6);
-    corner(b, at(34.8, -20.4), [1, -0.3], E); b.settle(45.8, -19.4);
-    corner(b, at(44, -20.4), [-1, -0.3], W); b.settle(32.2, -19.4);
-    corner(b, at(34, -20.4), [1, -0.3], E); b.settle(45.4, -19);
-    b.runTo(at(44, -17.8)); b.jumpTo(at(39, -17)); b.settle(39, -19);
-    b.shaft(at(44, -19), at(34, -19), at(44.4, -19), 15.6); b.settle(45.6, -19.4);
-    corner(b, at(43, -20.4), [-1, -0.3], W); b.take('water');
+    b.path([8, 32], [24, 20], [39, 2], [39, -13.5]); b.settle(39, -13);
+    climbWater(b, 7);
   },
   spark(b) {
     const r = b.hub.rails.find((q) => Math.abs(q.pts[0].x + 46.6) < 0.1)!, h = b.hub.hooks;
@@ -123,15 +117,6 @@ export function vent(b: Rider, x: number, z: number, top: number) {
   const p = b.p;
   if (p.state !== 'glide') { b.go(x, z, () => p.vel.y < 0.5); (b as unknown as { held: boolean }).held = false; b.tick({}); b.tick({}); b.jump(x, z); }
   for (let n = 0; p.pos.y < top; n++) { if (n > 900 || b.g.respawns) b.fail('no lift'); b.tick({ ...(Math.hypot(p.pos.x - x, p.pos.z - z) > 0.4 ? b.toward(x, z) : {}), jumpHeld: true }); }
-}
-/** Run at a wall along `d`, follow it, and kick off onto the next ledge. */
-function corner(b: Rider, from: { x: number; z: number }, d: [number, number], to: { x: number; z: number }) {
-  const p = b.p, l = Math.hypot(...d), x = d[0] / l, z = d[1] / l;
-  b.go(from.x + x * 9, from.z + z * 9, () => (from.x - p.pos.x) * x + (from.z - p.pos.z) * z < 0.3);
-  b.tick({ x, z, jump: true, jumpHeld: true });
-  for (let n = 0; p.state !== 'wallrun'; n++) { if (n > 160 || p.grounded) b.fail('no wall'); b.tick({ x, z, jumpHeld: true }); }
-  for (let n = 0; n < 55 && p.state === 'wallrun'; n++) b.tick({ x, z, jumpHeld: true });
-  b.jump(to.x, to.z); b.land(to.x, to.z);
 }
 /** Three tracks side by side: change to a clear one whenever something is coming. */
 function lanes(b: Rider, w: Fr, r: Rail[], len: number) {

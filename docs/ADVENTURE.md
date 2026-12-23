@@ -10,6 +10,8 @@ Three hubs, seven golden hats each. Any five hats open that hub's boss arena, wh
 - A fall costs a few seconds, not the whole climb.
 - A hat that needs gear from a later boss is always one of the two secrets.
 
+**Free play is on for now:** `rules.free` in `src/sim/adventure.ts` opens every hub and boss from the start and hands you the gear each hub expects. Set it to `false` to bring the five-hat gates back.
+
 Gear: the boots (rails and wall runs) come from the bull, the poncho (gliding and vents) from the train.
 
 ## Hub 1: The Golden Frontier
@@ -40,19 +42,21 @@ Exit: a long rail out of the ring.
 
 ## Hub 2: Sunport
 
-A railway plaza built out over a harbour, with the outlaw train circling its own loop the whole time.
+A railway plaza built out over a harbour, with the outlaw train waiting at the end of the line.
 
 | Hat | Idea | Teach, test, twist |
 |---|---|---|
 | Lane Change | Reading ahead at speed | One rail and one beam to jump, then three lanes with blocked stretches, then carts coming the other way |
 | Shutter Canyon | Rhythm on walls | One wall over a ledge, a zigzag of three, then walls whose shutters open and close |
 | The Rustler | Pursuit | A thief rides the loop around the yard: catch up, and hop tracks after them each of the three times they dodge |
-| High Water | Escape upward | Step on the plate in the glass tower and it floods: wall runs between ledges, wall jumps up the middle, one last run. Seen side on, water and route together |
+| High Water | Escape upward | Step on the plate in the glass tower and it floods: a zigzag of ledges, wall jumps up the middle, one last hop to the hat. The room plays side on, so left and right are all you need. The water waits for you to reach the first ledge, and if it catches you it puts you back on the last one |
 | Beat the Spark | Everything in a row against a visible rival | A fuse burns across your path: rail, rings, drones, walls, roll, and a ground pound to stamp it out |
 | *Tapped Out* (secret) | Breaking in | One water tank has a cracked lid. Ground pound it |
 | *Updraft* (secret, needs poncho) | Rail into glide | Up a column of wind, onto a rail that hangs in the air, off its end and across to a second column |
 
-**Boss, the Outlaw Train.** Ride the inner loop to catch the train, hop to its side, and run along the lit panels past the guns to spring the locks. A gold ring swings out: lasso it and tear the part off. Three parts. Round one is one lock and no guns. Round two adds guns that fire in step, one burst and one pause, round three breaks the rail loop and splits the locks between two cars. Standing about on the island draws shells, and the roof blows steam.
+**Boss, the Outlaw Train.** A race along three rails that never ends. The train pulls out, you're on the line behind it, and the track throws things up: barriers (change rail), low bars (jump), mint arrows (speed), and barrels lobbed onto whichever rail lights up red. Get within ten metres and the brass ring on the last cart lights up: lasso it and tear the cart off. Three carts, each with its own back end, then the engine is too light for the next bend. Crashing costs a heart and lets the train pull away; every cart gives one back.
+
+The line has no end: rail positions come from a formula rather than a list of points (`src/sim/hubs/line.ts`), and only the track and eight blocks of town around you exist, moved ahead as you pass them (`src/view/race.ts`).
 Exit: a vent opens, the poncho opens, and you drift away.
 
 ## Hub 3: The Lonesome Strip

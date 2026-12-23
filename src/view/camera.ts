@@ -34,7 +34,8 @@ export class OrbitCamera {
   /** Something worth turning toward, without changing the framing. */
   gaze: Vector3 | null = null;
   /** A fixed angle, seen straight through whatever is in the way. */
-  stage: { yaw: number; pitch: number; dist: number } | null = null;
+  /** `x` keeps the frame on the middle of a room instead of on the player. */
+  stage: { yaw: number; pitch: number; dist: number; x?: number } | null = null;
   private fixed = 0;
   private down = 0;
   private wide = 0;
@@ -108,7 +109,7 @@ export class OrbitCamera {
     }
 
     // ── Focus: tight sideways, lazy vertically ──
-    this.focus.x = damp(this.focus.x, pos.x, 22, dt);
+    const mid = this.stage?.x; this.focus.x = damp(this.focus.x, mid === undefined ? pos.x : pos.x + (mid + (pos.x - mid) * 0.2 - pos.x) * this.fixed, 22, dt);
     this.focus.z = damp(this.focus.z, pos.z, 22, dt);
     const settled = p.grounded || p.state === 'wall' || p.state === 'ledge' || p.state === 'mantle' || p.state === 'steep' || p.state === 'glide' || p.state === 'grind' || p.state === 'wallrun' || p.state === 'fling';
     const rise = pos.y - this.focus.y;

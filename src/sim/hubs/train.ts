@@ -1,296 +1,384 @@
-import { Vector3 } from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { BoxGeometry, Vector3 } from 'three';
 import type { Adventure, Boss, Prop } from '../adventure';
-import type { Body } from '../collision';
 import { TICK } from '../game';
-
 import type { Hook } from '../player';
-import { Rail } from '../rail';
-import { type HubKit, NORTH, sector } from './kit';
+import { type HubKit, NORTH } from './kit';
+import { along, Endless, facing, heading, LANE, whereabouts } from './line';
 
-const UP = new Vector3(0, 1, 0), wrap = (x: number) => Math.atan2(Math.sin(x), Math.cos(x));
-/** Radii: the island, the loop rail, and the near and far sides of the train. */
-const ISLAND = 14.5, LOOP = 19, NEAR = 22.4, FAR = 27.4;
-/** Cars sit this far apart, in radians, and are this long. */
-const PITCH = 0.7, CAR = 0.6;
-const INTRO = 4.2, HOLD = 1.35;
-type State = 'rest' | 'enter' | 'run' | 'tear' | 'daze' | 'down';
+const UP = new Vector3(0, 1, 0);
+/** From the middle of one cart to the middle of the next, and where the rings hang. */
+export const PITCH = 12.4, TAIL = 5.8;
+const RING = 4.9;
+/** Metres along the line: where you start, and where the back of the train is. */
+const FROM = 30, HEAD = 74;
+/** Seconds of warning before a barrel lands on a rail. */
+export const AIM = 1.25;
+const INTRO = 4.6, DEPART = 2.4;
+type State = 'rest' | 'depart' | 'enter' | 'run' | 'tear' | 'daze' | 'down';
 
-interface Lock { car: number; at: number; prop: Prop; lit: boolean }
-interface Gun { car: number; at: number; phase: number; prop: Prop }
+/** Something in the way: a barrier over some of the rails, a bar low over all of them, or arrows worth riding over. */
+export interface Block { kind: 'gate' | 'bar' | 'boost'; u: number; lanes: number[]; up: number; prop: Prop; live: boolean; done: boolean }
+interface Shot { lane: number; t: number }
 
 /**
- * It never stops circling. Ride the loop to catch it, run along its side to spring the locks between
- * bursts from the guns, then rope the hook that swings out and tear a piece of it off.
+ * A race that never runs out of track. The rails, the obstacles and the scenery are all worked out from how far
+ * along you are, so there is no lap and no seam. Stay on, get close, rope the ring, and pull the train apart from the back.
  */
 export class Train implements Boss {
   name = 'The Outlaw Train';
   readonly max = 3;
   hp = 3;
-  tip = 'Ride the loop, run along the lit side of the train, then lasso the ring that swings out';
-  start: Vector3; facing = NORTH;
+  tip = 'Hop between the rails to dodge, ride the arrows to catch up, then lasso the ring on the last cart';
+  start: Vector3; facing = facing(FROM);
   focus = new Vector3();
   st: State = 'rest';
-  /** How far round it has gone. */
-  turn = 2;
-  loop: Rail;
-  arcs: Rail[];
+  rails: Endless[];
   hook: Hook;
-  locks: Lock[] = [];
-  guns: Gun[] = [];
-  body: Body;
-  readonly roams = true;
-  private look: Prop;
-  private parts: { car: number; prop: Prop; v: Vector3; loose: boolean }[];
-  private shells: { prop: Prop; t: number }[];
-  private bar: { car: number; on: boolean } = { car: 0, on: false };
+  /** How far along the back of the last cart is, and how fast it's going. */
+  tail = HEAD;
+  speed = 0;
+  blocks: Block[] = [];
+  shots: Shot[] = [];
+  /** 0 is the engine, then its three carts. */
+  readonly cars: Prop[];
+  private loose: { q: Prop; v: Vector3 } | null = null;
   private t = 0;
+  private next = 0;
+  private open = 0;
+  private n = 0;
+  private seed = 1;
   private aim = 0;
-  /** Seconds spent loitering on the roof. */
-  private perch = 0;
-  private sink = 0;
+  private flee = 0;
+  /** Out on the line, rather than standing in the station. */
+  private out = false;
   private gone = false;
+  private roll = 0;
+  /** On a rail, and how fast. */
+  private on = false;
+  private pace = 0;
 
-  constructor(private k: HubKit, private c: Vector3) {
-    this.start = c.clone().add(new Vector3(0, 0, 9));
+  constructor(k: HubKit, private c: Vector3) {
     k.paint('pier', c);
     k.pillar(c.x, c.y - 2.2, c.z, 29.6, 5, 56);
     k.paint('turntable', c);
-    k.pillar(c.x, c.y, c.z, ISLAND, 3, 48);
-    k.paint('pier', c);
-    // Track bed under the cars.
-    k.parts.push(sector(NEAR + 0.6, FAR - 0.6, 0, Math.PI * 2, -2.3, -1.95).translate(c.x, c.y, c.z));
-    // Hot, so nobody takes it for a floor.
-    k.mover(sector(NEAR - 0.6, FAR + 0.4, 0, Math.PI * 2, -2.15, -1.9), (_, b) => { b.pos.copy(c); }, 'hot');
-    this.loop = this.ring(0, Math.PI * 2, true);
-    this.arcs = [0, 1, 2].map((i) => this.ring((i * Math.PI * 2) / 3 + 0.2, ((i + 1) * Math.PI * 2) / 3 - 0.2, false));
-    this.arcs.forEach((r, i) => { r.hidden = true; r.next = this.arcs[(i + 1) % 3]; });
-
-    const cars = [0, 1, 2, 3, 4].map((i) => sector(NEAR, FAR, i * PITCH - CAR / 2, i * PITCH + CAR / 2, -1.7, i === 4 ? 6 : 7.5));
-    for (let i = 0; i < 4; i++) cars.push(sector(NEAR, FAR - 0.35, i * PITCH + CAR / 2, (i + 1) * PITCH - CAR / 2, -1.5, i === 3 ? 5.7 : 7.2));
-    this.body = k.mover(mergeGeometries(cars)!, (_, b) => { b.pos.set(c.x, c.y - this.sink, c.z); b.quat.setFromAxisAngle(UP, this.turn); }, 'train');
-    this.body.grip = true;
-    this.look = k.prop('train', c);
-    this.hook = k.hook(c.x, c.y, c.z);
-    this.hook.off = true;
-    const place = (car: number) => {
-      // The first car has a single lock, right in the middle: one jump, one run, one ring.
-      for (const at of car === 2 ? [0] : [-0.17, 0, 0.17]) this.locks.push({ car, at, prop: k.prop('lamp', c, 1, 0, false), lit: false });
-    };
-    for (const car of [2, 1, 3, 4]) place(car);
-    const gun = (car: number, at: number, phase: number) => {
-      const g: Gun = { car, at, phase, prop: k.prop('gun', c, 1, 0, false) };
-      this.guns.push(g);
-      for (const y of [0.6, 1.8, 3, 4.2, 5.4]) k.laser(new Vector3(), new Vector3(), () => this.firing(g), (_, l) => { const up = this.st === 'run' && this.targets.includes(car) ? y : -900; this.spot(car, at, NEAR, up, l.a); this.spot(car, at, NEAR - 2.1, up, l.b); });
-    };
-    gun(2, 0.085, 0); // Pairs fire one after the other, so you can follow the burst along.
-    gun(1, -0.085, 0); gun(1, 0.085, 2.25); gun(3, 0, 0); gun(4, -0.085, 0.6); gun(4, 0.085, 0.45);
-    // An arm across the loop, trailing the car you want.
-    k.laser(new Vector3(), new Vector3(), () => this.bar.on && this.st === 'run', (_, l) => { const up = this.bar.on && this.st === 'run' ? 1.3 : -900; this.spot(this.bar.car, -0.62, LOOP - 1.5, up, l.a); this.spot(this.bar.car, -0.62, NEAR, up, l.b); });
-    this.parts = [2, 1, 4].map((car) => ({ car, prop: k.prop('part', c), v: new Vector3(), loose: false }));
-    this.parts.forEach((q, i) => { q.prop.a = i; });
-    this.shells = [0, 1].map(() => ({ prop: k.prop('mark', c, 2.3, 0, false), t: -1 }));
-    k.scripts.push((a) => this.roll(a));
+    k.pillar(c.x, c.y, c.z, 14.5, 3, 48);
+    k.paint('flyover');
+    // The way out of town.
+    k.box(c.x - 5, c.y - 5, c.z - 92, c.x + 5, c.y - 2.2, c.z - 28);
+    this.start = along(FROM, 0, 0.1);
+    this.rails = [-1, 0, 1].map((l) => new Endless(l * LANE));
+    k.rails.push(...this.rails);
+    this.cars = [0, 1, 2, 3].map((i) => { const q = k.prop('car', c); q.a = i; return q; });
+    const line = k.prop('line', new Vector3(), 1, 0, false);
+    k.scripts.push(() => { line.on = this.out; line.a = this.here; });
+    for (let i = 0; i < 14; i++) this.blocks.push({ kind: 'gate', u: -99, lanes: [], up: 0, prop: k.prop('block', c, 1, 0, false), live: false, done: true });
+    for (let i = 0; i < 3; i++) this.shots.push({ lane: i - 1, t: -1 });
+    // Too small to touch: it's here so the ring has something moving to hang from.
+    const arm = k.mover(new BoxGeometry(0.1, 0.1, 0.1), (_, b) => {
+      const u = this.tail - 1.6;
+      along(u, Math.sin(this.roll * 1.6) * [0, 1.6, 2.6][this.phase], RING, b.pos);
+      b.quat.setFromAxisAngle(UP, -heading(u));
+    }, 'none');
+    this.hook = k.hook(c.x, c.y - 40, c.z);
+    this.hook.body = arm; this.hook.local = new Vector3(0, 0, 0); this.hook.off = true;
   }
 
-  private ring(a0: number, a1: number, closed: boolean) {
-    const n = 24, pts = Array.from({ length: closed ? n : n + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / n; return new Vector3(this.c.x + Math.sin(a) * LOOP, this.c.y + 0.6, this.c.z + Math.cos(a) * LOOP); });
-    const r = new Rail(pts, closed);
-    r.oneWay = true;
-    this.k.rails.push(r);
-    return r;
-  }
-  /** A point on the train: which car, how far along it, how far out, how high. */
-  spot(car: number, at: number, r: number, y: number, out = new Vector3()) {
-    const a = this.turn + car * PITCH + at;
-    return out.set(this.c.x + Math.sin(a) * r, this.c.y + y - this.sink, this.c.z + Math.cos(a) * r);
-  }
   get phase() { return Math.min(2, this.max - this.hp); }
-  /** Cars whose locks matter this round. */
-  get targets() { return [[2], [1], [4]][this.phase]; }
-  /** The one to go for next. */
-  get target() { return this.targets.find((q) => this.locks.some((l) => l.car === q && !l.lit)) ?? this.targets[this.targets.length - 1]; }
-  /** 0..1 as a gun heats up, above 1 while it fires. */
-  heat(g: Gun, t = this.t) {
-    if (this.st !== 'run' || this.phase === 0 || !this.targets.includes(g.car)) return 0;
-    const u = (t + g.phase) % 2.6;
-    return u < 1.2 ? 0 : u < 1.8 ? (u - 1.2) / 0.6 : 2;
-  }
-  firing(g: Gun) { return this.heat(g) > 1; }
-  safe() { return this.start; }
+  /** Metres between you and the back of it. */
+  gap = 99;
+  /** How far along the player is. */
+  here = FROM;
+  safe() { return along(this.here, 0, 0.3, new Vector3()); }
+  depth() { return along(this.here, 0, -7, tmp).y; }
 
   intro() {
-    const at = (a: number, r: number, y: number) => { const q = this.turn + 4 * PITCH + a; return new Vector3(this.c.x + Math.sin(q) * r, this.c.y + y, this.c.z + Math.cos(q) * r); };
+    const c = this.c, front = FROM + 118;
     return [
-      { from: at(1.5, 28.6, 1.4), to: at(1.62, 27, 1.8), look: at(0.95, 25, 3.4), hold: 2.2 },
-      { from: at(1.5, 2, 9), to: at(1.9, 5, 6.5), look: at(1.4, 24, 3), hold: 2 },
+      { from: new Vector3(c.x + 13, c.y + 3, c.z - 8), to: new Vector3(c.x + 11, c.y + 5, c.z - 16), look: new Vector3(c.x, c.y + 2, c.z - 44), hold: DEPART },
+      { from: along(front, 11, 1.6), to: along(front + 8, 9, 2.4), look: along(front - 26, -1, 3.4), hold: INTRO - DEPART },
     ];
+  }
+
+  /** Stand by the line and watch the engine go. */
+  outro() {
+    const u = this.tail + TAIL;
+    return [{ from: along(u + 34, 15, 2.5), to: along(u + 40, 17, 5), look: this.cars[0].pos, hold: 3.3 }];
   }
 
   rest(a: Adventure) {
     this.st = 'rest';
+    this.out = false;
     this.gone = a.beaten && a.mode !== 'fight';
-    this.sink = 0;
-    this.body.off = this.gone;
-    this.whole(true);
-    this.unlock();
-    for (const q of this.parts) { q.loose = false; q.prop.on = !this.gone; }
-    for (const s of this.shells) { s.t = -1; s.prop.on = false; }
-    this.focus.copy(this.c).y += 4;
+    a.stage = null;
+    this.clear();
+    this.loose = null;
+    this.speed = 0; this.depart = 0;
+    this.focus.set(this.c.x, this.c.y + 3, this.c.z - 24);
     this.draw();
+  }
+  private depart = 0;
+  private clear() {
+    for (const b of this.blocks) { b.done = true; b.live = false; b.prop.on = false; }
+    for (const s of this.shots) s.t = -1;
+    for (const r of this.rails) r.hidden = !this.out;
+    this.hook.off = true;
   }
   reset(a: Adventure) {
     this.rest(a);
-    this.gone = this.body.off = false;
-    for (const q of this.parts) q.prop.on = true;
-    this.st = 'enter'; this.t = a.quick ? INTRO - 0.8 : 0;
-    this.aim = 0;
+    this.gone = false;
+    this.t = 0; this.aim = 0; this.flee = 0;
+    this.seed = 11 + a.losses * 7;
+    if (a.quick) this.board(a); else this.st = 'depart';
   }
-  private whole(on: boolean) { this.loop.hidden = !on; for (const r of this.arcs) r.hidden = on; }
-  private unlock() { this.hook.off = true; for (const l of this.locks) l.lit = false; this.bar.on = this.phase === 1; this.bar.car = this.target; }
 
-  /** Runs whether or not anybody is fighting it. */
-  private roll(_a: Adventure) {
-    if (this.gone) return;
-    const want = this.st === 'down' ? 0.1 : this.st === 'daze' || this.st === 'tear' ? 0.3 : [0.4, 0.43, 0.43][this.phase];
-    this.speed += (want - this.speed) * 0.02;
-    this.turn = wrap(this.turn + this.speed * TICK);
-    if (this.st !== 'enter' && this.st !== 'rest') return;
-    this.draw();
+  /** Out of the station and onto the line, already moving. */
+  private board(a: Adventure) {
+    this.st = a.quick ? 'run' : 'enter';
+    this.t = 0;
+    this.out = true;
+    this.clear();
+    this.here = FROM; this.tail = HEAD; this.speed = 17;
+    this.next = FROM + 74; this.open = 0; this.n = 0;
+    this.mount(a, this.start);
+    this.draw(true);
   }
-  private speed = 0.4;
+  /** Set the player down on a rail with speed. */
+  private mount(a: Adventure, at: Vector3) {
+    const p = a.p, u = whereabouts(at).u;
+    p.spawn(at, facing(u));
+    p.vel.copy(along(u + 1, 0, 0, new Vector3()).sub(along(u, 0, 0, tmp))).normalize().multiplyScalar(17);
+    p.vel.y = Math.min(0, p.vel.y);
+  }
+  private dice() { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; }
 
   update(a: Adventure) {
     const p = a.p;
     this.t += TICK;
+    if (this.st === 'depart') {
+      this.speed = Math.min(9, this.speed + 4.5 * TICK); this.depart += this.speed * TICK;
+      if (this.t > 0.2 && this.t - TICK <= 0.2) a.say('horn', this.focus);
+      if (this.t > DEPART) { this.board(a); a.say('cut', p.pos); }
+      this.draw();
+      return;
+    }
+    const w = whereabouts(p.pos);
+    // Fallen and put back: standing still in mid-air is no way to start.
+    if (p.state !== 'grind' && Math.hypot(p.vel.x, p.vel.z) < 3 && a.safe && this.st !== 'tear') this.mount(a, along(this.here, 0, 0.3, new Vector3()));
+    this.here = Math.max(this.here, w.u);
+    this.guide(a, w);
+    this.drive(a);
+    a.stage = { yaw: facing(this.here + 9), pitch: 0.24, dist: 10.5 };
+    this.lay();
+    this.meet(a, w);
+    if (this.st === 'run' || this.st === 'tear') this.strike(a, w);
     switch (this.st) {
       case 'enter':
-        if (this.t >= 1 && this.t - TICK < 1) a.say('charge', this.spot(4, 0, 24, 2), 1);
-        if (this.t >= 2.6 && this.t - TICK < 2.6) a.say('windup', this.focus);
-        if (this.t > INTRO) { this.st = 'run'; this.t = 0; }
+        if (this.t > INTRO - DEPART - 0.9 && this.t - TICK <= INTRO - DEPART - 0.9) a.say('horn', this.focus);
+        if (this.t > INTRO - DEPART) { this.st = 'run'; this.t = 0; }
         break;
-      case 'run':
-        this.spring(a);
-        this.shell(a);
-        this.crush(a);
-        this.steam(a);
+      case 'run': {
+        const near = this.gap < 12.5;
+        if (near && this.hook.off) a.say('open', this.hook.pos, 0);
+        this.hook.off = !near && (this.hook.off || this.gap > 16);
         if (p.hook === this.hook) { this.st = 'tear'; this.t = 0; a.say('warn', this.hook.pos); }
         break;
+      }
       case 'tear':
-        // A tug, then it comes away in your hands.
-        if (p.hook !== this.hook && this.t < 0.45) { this.st = 'run'; break; }
-        if (this.t > 0.55) this.rip(a);
+        if (p.hook !== this.hook && this.t < 0.35) { this.st = 'run'; break; }
+        if (this.t > 0.6) this.rip(a);
         break;
       case 'daze':
-        if (this.t > 1.8) { this.st = 'run'; this.t = 0; this.aim = 0; this.unlock(); }
+        if (this.t > 1.6) { this.st = 'run'; this.t = 0; }
         break;
       case 'down':
-        this.sink += (this.t > 0.6 ? 5 * (this.t - 0.6) : 0) * TICK;
-        if (Math.floor(this.t * 5) !== Math.floor((this.t - TICK) * 5) && this.t < 2) a.say('poof', this.spot(Math.floor(this.t * 5) % 5, 0, 24, 5));
-        if (this.t > 2.3 && a.mode === 'fight') { this.gone = this.body.off = true; for (const q of this.parts) q.prop.on = false; a.win(); }
+        if (this.t > 0.5 && this.t < 2.6 && Math.floor(this.t * 4) !== Math.floor((this.t - TICK) * 4)) a.say('poof', this.cars[0].pos);
+        if (this.t > 3.4) this.home(a);
         break;
     }
-    this.fly();
+    this.fly(a);
     this.draw();
   }
 
-  /** Locks open as you run past them. */
-  private spring(a: Adventure) {
-    const p = a.p, on = this.targets;
-    if (p.state === 'wallrun' && p.attached === this.body) for (const l of this.locks) {
-      if (l.lit || !on.includes(l.car) || l.prop.pos.clone().setY(p.pos.y).distanceTo(p.pos) > HOLD) continue;
-      l.lit = true;
-      a.say('bell', l.prop.pos);
-    }
-    if (this.hook.off && this.locks.every((l) => l.lit || !on.includes(l.car))) { this.hook.off = false; a.say('open', this.hook.pos, 0); }
+  /** The engine's gone and the race is run: back to the platform it left from. */
+  private home(a: Adventure) {
+    this.out = false; this.gone = true;
+    this.clear();
+    a.stage = null;
+    this.st = 'rest';
+    a.p.spawn(this.c.clone().add(new Vector3(0, 0, 9)), NORTH);
+    this.focus.copy(this.c);
+    a.say('cut', a.p.pos);
+    a.win();
   }
 
+  /** Nobody should fall off a race: drifting off the side only ever leads to the nearest rail. */
+  private guide(a: Adventure, w: { u: number; side: number; up: number }) {
+    const p = a.p;
+    if (p.rail) {
+      // Hopping about is for dodging. It shouldn't be the fastest way to travel.
+      if (!this.on) p.vel.setLength(this.st === 'daze' || this.st === 'down' ? 19 : Math.min(p.vel.length(), Math.max(this.pace, 13)));
+      this.on = true; this.pace = p.vel.length();
+      return;
+    }
+    this.on = false;
+    if (p.state !== 'air' && p.state !== 'dive') return;
+    const off = Math.max(-1, Math.min(1, Math.round(w.side / LANE))) * LANE - w.side, h = heading(w.u);
+    const pull = Math.abs(w.side) > LANE + 0.4 ? 14 : p.vel.y < 0 ? 5 : 0, by = Math.sign(off) * Math.min(Math.abs(off), pull * TICK);
+    p.pos.x += Math.cos(h) * by; p.pos.z += Math.sin(h) * by;
+    // And jumping costs no ground.
+    const v = Math.hypot(p.vel.x, p.vel.z);
+    if (v > 3 && v < 16 && p.move !== 'Hurt') { p.vel.x *= 1 + 0.6 * TICK; p.vel.z *= 1 + 0.6 * TICK; }
+  }
+
+  /** It runs a touch slower than you can. Lose ground and it eases off; get close and it won't let you touch it. */
+  private drive(a: Adventure) {
+    this.roll += TICK;
+    this.flee = Math.max(0, this.flee - TICK);
+    const v = a.p.hook ? this.speed : Math.hypot(a.p.vel.x, a.p.vel.z);
+    this.gap = this.tail - this.here;
+    let want = [17.1, 17.3, 17.5][this.phase] + (this.flee > 0 ? 11 : 0);
+    if (this.gap > 46 && this.flee <= 0) want -= Math.min(5, (this.gap - 46) * 0.3);
+    if (this.gap < 9) want = Math.max(want, v + (8 - this.gap) * 1.5);
+    if (this.st === 'tear') want = 15.5;
+    if (this.st === 'down') want = 24;
+    this.speed += (want - this.speed) * (this.gap < 9 ? 0.09 : 0.025);
+    if (this.st === 'down' && this.t < 0.1) this.speed = 22;
+    this.tail += this.speed * TICK;
+    if (this.st !== 'tear' && this.tail < this.here + 5.5) this.tail = this.here + 5.5;
+  }
+
+  /** Lay out what's coming, always further off than anyone can see it. */
+  private lay() {
+    while (this.next < this.here + 95) {
+      const u = this.next, ph = this.phase, r = this.dice(), i = this.n++;
+      this.next += [33, 28, 25][ph] + this.dice() * 4;
+      if (i % 3 === 2) { this.put('bar', u, [-1, 0, 1]); if (r < 0.5) this.put('boost', u + 13, [Math.floor(this.dice() * 3) - 1]); continue; }
+      // The way through is never more than one hop from the last one.
+      const was = this.open, to = was === 0 ? (r < 0.5 ? -1 : 1) : r < 0.7 ? 0 : was;
+      this.open = to;
+      const shut = [-1, 0, 1].filter((l) => l !== to), two = ph > 0 || i > 3;
+      this.put('gate', u, two ? shut : [was === to ? shut[0] : was]);
+      if (this.dice() < 0.45) this.put('boost', u + 9, [to]);
+    }
+  }
+  private put(kind: Block['kind'], u: number, lanes: number[]) {
+    const b = this.blocks.find((q) => q.done);
+    if (!b) return;
+    Object.assign(b, { kind, u, lanes, up: 0, live: false, done: false });
+    const q = b.prop;
+    along(u, 0, 0, q.pos); q.prev.copy(q.pos); q.yaw = q.prevYaw = facing(u);
+    q.a = 0; q.b = kind === 'gate' ? 0 : kind === 'bar' ? 1 : 2;
+    q.c = lanes.reduce((s, l) => s | (1 << (l + 1)), 0);
+    q.on = false;
+  }
+
+  /** Barriers spring up behind the train as it passes. Whatever can't be seen in time stays down. */
+  private meet(a: Adventure, w: { u: number; side: number; up: number }) {
+    const p = a.p;
+    for (const b of this.blocks) {
+      if (b.done) continue;
+      const far = b.u - w.u;
+      b.prop.on = b.live || b.kind === 'boost' ? b.u < this.tail - 2 : false;
+      if (far < -14) { b.done = true; b.prop.on = false; continue; }
+      if (b.kind !== 'boost' && !b.live && b.u < this.tail - 3 && far < 44) {
+        if (far < 25 || this.st !== 'run') { b.done = true; continue; }
+        b.live = true; b.prop.on = true;
+        a.say('pop', b.prop.pos);
+      }
+      if (b.live) b.up = Math.min(1, b.up + TICK / 0.22);
+      b.prop.a = b.up;
+      if (Math.abs(far) > 0.55) continue;
+      const on = b.lanes.some((l) => Math.abs(l * LANE - w.side) < 1.25);
+      if (!on) continue;
+      if (b.kind === 'boost') {
+        if (w.up > 1.2 || !p.rail || b.prop.c === 0) continue;
+        p.vel.setLength(p.T.railMax); b.prop.c = 0; b.done = true; b.prop.on = false;
+        a.say('boost', p.pos);
+      } else if (b.live && w.up < (b.kind === 'bar' ? 0.75 : 4) && this.st === 'run') {
+        b.done = true; b.prop.on = false;
+        a.say('smash', p.pos);
+        this.knock(a);
+      }
+    }
+  }
+
+  /** Knocked back down the line, but still over the rails. */
+  private knock(a: Adventure) {
+    const u = this.here, back = along(u, 0, 0, new Vector3()).sub(along(u + 1, 0, 0, tmp));
+    if (a.hurt(a.p.pos.clone().add(back), 13, 7)) this.flee = Math.max(this.flee, 0.8);
+  }
+
+  /** Barrels lobbed off the back. The rail lights up first and stays lit until they land. */
+  private strike(a: Adventure, w: { u: number; side: number; up: number }) {
+    const every = [3.4, 2.6, 2.1][this.phase], busy = this.shots.some((s) => s.t >= 0);
+    // Never on top of a barrier: one thing to think about at a time.
+    const clear = !this.blocks.some((b) => b.live && !b.done && b.u - w.u > -2 && b.u - w.u < 36);
+    if (this.st === 'run' && !busy) this.aim += TICK;
+    if (this.st === 'run' && !busy && this.aim > every && clear && this.gap < 40) {
+      this.aim = 0;
+      const lane = Math.max(-1, Math.min(1, Math.round(w.side / LANE))), n = this.phase === 0 ? 1 : 2;
+      const also = lane === 0 ? (this.dice() < 0.5 ? -1 : 1) : -lane;
+      for (const l of n === 1 ? [lane] : [lane, also]) { const s = this.shots[l + 1]; s.t = 0; }
+      a.say('windup', this.cars[this.hp].pos, 2);
+    }
+    for (const s of this.shots) {
+      if (s.t < 0) continue;
+      s.t += TICK;
+      if (s.t < AIM) continue;
+      s.t = -1;
+      along(w.u, s.lane * LANE, 0, tmp);
+      a.say('poof', tmp); a.say('bossStun', tmp);
+      if (Math.abs(w.side - s.lane * LANE) < 1.3 && this.st === 'run') this.knock(a);
+    }
+  }
+
+  /** Off comes the last cart. */
   private rip(a: Adventure) {
-    const q = this.parts[this.phase], p = a.p;
+    const p = a.p, q = this.cars[this.hp], h = heading(this.tail), side = this.hp % 2 ? 1 : -1;
     this.hp--;
-    a.say('boom', q.prop.pos); a.say('bossHit', q.prop.pos, this.hp);
-    q.loose = true;
-    q.v.copy(q.prop.pos).sub(this.c).setY(0).normalize().multiplyScalar(-7).setY(13);
+    a.say('boom', q.pos); a.say('bossHit', q.pos, this.hp);
+    this.loose = { q, v: new Vector3(Math.sin(h) * 9 + Math.cos(h) * side * 13, 13, -Math.cos(h) * 9 + Math.sin(h) * side * 13) };
     this.hook.off = true;
-    // Swung back to solid ground, facing the way they were going.
-    const to = this.c.clone().add(p.pos.clone().sub(this.c).setY(0).setLength(6));
-    p.throwTo(to, 5, 1.1);
-    this.t = 0;
-    for (const s of this.shells) { s.t = -1; s.prop.on = false; }
+    this.tail += PITCH; this.gap = this.tail - this.here;
+    a.hearts = Math.min(3, a.hearts + 1);
+    for (const s of this.shots) s.t = -1;
+    // Swung forward onto the middle rail, faster than before.
+    const u = whereabouts(p.pos).u + 13;
+    p.throwTo(along(u, 0, 0.35, new Vector3()), 1.2, 0.72);
+    this.t = 0; this.flee = 2.3; this.aim = -1;
     if (this.hp === 0) { this.st = 'down'; return; }
     this.st = 'daze';
-    if (this.hp === 1) { this.whole(false); a.say('crumble', p.pos); }
   }
 
-  /** Lobs shells at anyone standing about. */
-  private shell(a: Adventure) {
-    const p = a.p;
-    this.aim = p.grounded ? this.aim + TICK : Math.max(0, this.aim - TICK * 2);
-    const free = this.shells.find((s) => s.t < 0);
-    if (this.aim > [2.6, 2.2, 1.8][this.phase] && free) {
-      this.aim = 0; free.t = 0; free.prop.on = true;
-      // Where you'll be in a moment, if you keep going.
-      a.ahead(1.25, free.prop.pos);
-      const x = free.prop.pos.x - this.c.x, z = free.prop.pos.z - this.c.z, r = Math.hypot(x, z);
-      if (r > ISLAND - 1.5) { free.prop.pos.x = this.c.x + (x / r) * (ISLAND - 1.5); free.prop.pos.z = this.c.z + (z / r) * (ISLAND - 1.5); }
-      free.prop.prev.copy(free.prop.pos);
-      a.say('windup', this.spot(this.parts[this.phase].car, 0, 24, 8), 2);
-    }
-    for (const s of this.shells) {
-      if (s.t < 0) continue;
-      s.t += TICK; s.prop.a = s.t / 1.25;
-      if (s.t < 1.25) continue;
-      s.t = -1; s.prop.on = false;
-      a.say('poof', s.prop.pos); a.say('bossStun', s.prop.pos);
-      if (Math.hypot(p.pos.x - s.prop.pos.x, p.pos.z - s.prop.pos.z) < 2.5 && Math.abs(p.pos.y - s.prop.pos.y) < 1.8) a.hurt(s.prop.pos, 7, 9);
-    }
+  private fly(a: Adventure) {
+    const l = this.loose;
+    if (!l) return;
+    l.v.y -= 24 * TICK;
+    l.q.pos.addScaledVector(l.v, TICK); l.q.yaw += 2.4 * TICK; l.q.b += 3.2 * TICK;
+    if (l.q.pos.y < -36) { a.say('poof', l.q.pos); l.q.on = false; this.loose = null; }
   }
 
-  /** Standing on the track is a bad idea. */
-  private crush(a: Adventure) {
-    const p = a.p, x = p.pos.x - this.c.x, z = p.pos.z - this.c.z, r = Math.hypot(x, z);
-    if (r < NEAR - 0.6 || p.pos.y > this.c.y - 0.6 || p.state === 'wallrun') return;
-    const at = wrap(Math.atan2(x, z) - this.turn), end = 4 * PITCH + CAR / 2;
-    const d = ((at + CAR / 2 + Math.PI * 2) % (Math.PI * 2)) - CAR / 2;
-    if (d < end + 0.06) a.hurt(new Vector3(this.c.x + x * 2, 0, this.c.z + z * 2), 12, 9);
-  }
-
-  /** The roof is a way across, not a place to wait. */
-  private steam(a: Adventure) {
-    const p = a.p, up = p.grounded && p.ground === this.body && p.pos.y > this.c.y + 4;
-    this.perch = up ? this.perch + TICK : Math.max(0, this.perch - TICK);
-    if (this.perch > 0.8 && Math.floor(this.perch * 6) !== Math.floor((this.perch - TICK) * 6)) a.say('poof', p.pos);
-    if (this.perch > 2) { this.perch = 0; a.say('wind', p.pos); a.hurt(p.pos.clone().sub(this.c).setY(0).multiplyScalar(2).add(this.c), 12, 10); }
-  }
-
-  private fly() {
-    for (const q of this.parts) if (q.loose && q.prop.on) {
-      q.v.y -= 26 * TICK;
-      q.prop.pos.addScaledVector(q.v, TICK); q.prop.yaw += 7 * TICK;
-      if (q.prop.pos.y < this.c.y - 30) q.prop.on = false;
-    }
-  }
-
-  private draw() {
-    this.look.on = !this.gone;
-    this.look.pos.copy(this.c).y -= this.sink; this.look.yaw = this.turn;
-    this.look.a = this.st === 'daze' || this.st === 'down' ? 1 : 0; this.look.b = this.phase;
-    const busy = this.st === 'run' || this.st === 'tear', on = this.targets;
-    for (const l of this.locks) {
-      l.prop.on = busy && on.includes(l.car);
-      this.spot(l.car, l.at, NEAR - 0.04, 2.4, l.prop.pos);
-      l.prop.yaw = this.turn + l.car * PITCH + l.at + Math.PI; l.prop.a = l.lit ? 1 : 0;
-    }
-    for (const g of this.guns) {
-      g.prop.on = !this.gone && this.phase > 0 && this.st === 'run' && on.includes(g.car);
-      this.spot(g.car, g.at, NEAR, 0, g.prop.pos);
-      g.prop.yaw = this.turn + g.car * PITCH + g.at + Math.PI; g.prop.a = this.heat(g);
-    }
-    for (const q of this.parts) if (!q.loose) { this.spot(q.car, 0, 24.9, q.car === 4 ? 6 : 7.5, q.prop.pos); q.prop.yaw = this.turn + q.car * PITCH; }
-    const car = on[on.length - 1];
-    this.hook.body = this.body;
-    const a = car * PITCH + 0.43;
-    this.hook.local = new Vector3(Math.sin(a) * 19.8, 6.9, Math.cos(a) * 19.8);
-    if (this.st === 'run' || this.st === 'tear') this.spot(this.target, 0, 24, 3, this.focus);
+  private draw(cut = false) {
+    this.cars.forEach((q, i) => {
+      if (this.loose?.q === q) return;
+      q.on = !this.gone && (i <= this.hp || this.st === 'rest');
+      q.c = this.st === 'daze' || this.st === 'down' ? 1 : 0;
+      if (!this.out) {
+        q.pos.set(this.c.x, this.c.y - 2.2, this.c.z - 30 - TAIL - (3 - i) * PITCH - this.depart);
+        q.yaw = NORTH; q.b = 0;
+      } else if (i === 0 && this.st === 'down') {
+        // Too fast, too light, and there's a bend coming.
+        const u = this.tail + TAIL, k = Math.max(0, this.t - 0.9);
+        along(u, -k * k * 9, k * 7 - k * k * 13, q.pos);
+        q.yaw = facing(u) + k * 0.9; q.b = k * -0.7;
+        if (q.pos.y < -40) q.on = false;
+      } else {
+        const u = this.tail + TAIL + (this.hp - i) * PITCH;
+        along(u, 0, 0, q.pos); q.yaw = facing(u); q.b = 0;
+      }
+      if (cut) { q.prev.copy(q.pos); q.prevYaw = q.yaw; }
+    });
+    if (this.out) along(this.tail + 2, 0, 3, this.focus);
   }
 }
+const tmp = new Vector3();

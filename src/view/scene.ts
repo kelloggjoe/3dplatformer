@@ -209,6 +209,8 @@ export class SceneView {
     }
     const steel = new THREE.MeshStandardMaterial({ color: 0xe8f1f2, roughness: 0.25, metalness: 0.1, emissive: 0x7fd4c0, emissiveIntensity: 0.25 });
     for (const r of level.rails) {
+      // A rail with no end draws itself.
+      if ('endless' in r) { this.rails.push([]); continue; }
       // The rider's feet are on the curve, so the tube sits just beneath it.
       const m = new THREE.Mesh(new THREE.TubeGeometry(r.curve, Math.ceil(r.length * 1.5), 0.1, 10).translate(0, -0.1, 0), steel);
       m.castShadow = true;

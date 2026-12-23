@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import type { HubLevel, Prop } from '../sim/adventure';
 import { champion, keg } from './bull';
-import { guns, lamp, outlaw, thief, torn } from './outlaw';
+import { car, thief } from './outlaw';
+import { block, line } from './race';
 import { bill } from './paint';
 import { boss, statue } from './vulture';
 
@@ -224,10 +225,9 @@ const KINDS: Record<string, (q: Prop, hub: HubLevel) => Drawn> = {
     mesh(root, new THREE.TubeGeometry(c as unknown as THREE.Curve<THREE.Vector3>, 160, 0.11, 6), mat(0x8a5a34)).castShadow = false;
     return { root };
   },
-  train: () => outlaw(),
-  lamp: () => lamp(),
-  gun: () => guns(),
-  part: (q) => torn(q),
+  car: (q) => car(q),
+  block: () => block(),
+  line: (_, hub) => line(hub),
   /** A burning floor with a hole or two in it. */
   fan(q) {
     const root = new THREE.Group(), step = (Math.PI * 2) / q.c, clear = (color: number) => new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide }), hot = clear(0xf0431f), rim = clear(0xffe0b8);

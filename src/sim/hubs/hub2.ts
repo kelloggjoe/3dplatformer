@@ -138,37 +138,45 @@ export function buildHub2(): HubLevel {
     k.paint('tower'); box(30, 0, -23, 31, 30, -5); box(47, 0, -23, 48, 30, -5); box(31, 0, -23, 47, 30, -22);
     for (const [x0, y0, x1, y1] of [[31, 0, 37, 30], [41, 0, 47, 30], [37, 4, 41, 30]]) k.fences.push(new Body(new Collider(clean(new BoxGeometry(x1 - x0, y1 - y0, 0.4).translate((x0 + x1) / 2, (y0 + y1) / 2, -5.4))), 'fence'));
     k.prop('glass', V(39, 0, -5.4), 16).a = 30;
-    // Back and forth along the back wall.
+    // Back and forth along the back wall, then up between the side wall and a post, then one last run.
     k.paint('deck');
-    const ledge = (x: number, top: number, w = 3.6) => box(x - w / 2, top - 0.8, -22, x + w / 2, top, -17.4);
-    ledge(33.2, 2, 4.4); ledge(45.2, 4.2); ledge(32.8, 6.4); ledge(45.2, 8.6);
-    // Then up the middle between two walls.
-    const w = k.frame(39, 10.8, -16, NORTH);
-    w.block(0, 6, -3.2, 3.2, -0.25, 0);
-    w.block(1, 6, 2.2, 3.2, -0.25, 6.4); w.block(1, 6, -3.2, -2.2, -0.25, 8.6);
-    box(42.2, 16.6, -22, 47, 17.4, -17.4);
-    ledge(33.2, 19.6, 4.4);
-    const hat = k.hat({ id: 'water', name: 'High Water', hint: 'The glass tower by the yard floods when you touch the plate. The hat is at the top.', solve: 'Step on the plate, run back and forth along the back wall from ledge to ledge, wall jump up the middle and run the last stretch to the hat, all ahead of the water.' },
-      V(32.6, 20.8, -19.8), V(39, 0, 0));
+    const top = [1.7, 3.8, 6, 8.2, 10.4], ledge = (x0: number, x1: number, y: number) => box(x0, y - 0.8, -22, x1, y, -19.2);
+    top.forEach((y, i) => (i % 2 ? ledge(42.4, 47, y) : ledge(31, 35.6, y)));
+    box(35.6, 13.3, -22, 40.6, 17, -19.2);
+    ledge(43.8, 47, 18.6);
+    const hat = k.hat({ id: 'water', name: 'High Water', hint: 'The glass tower by the yard floods when you touch the plate. The hat is at the top.', solve: 'Step on the plate, then zigzag up the back wall: run at the gap, jump, and hold the same direction to run along the wall to the next ledge. On the fifth ledge wall jump up to the post, then run the last gap to the hat.' },
+      V(45.8, 19.8, -21.3), V(39, 0, 0));
     const plate = k.prop('plate', c.clone(), 2), water = k.prop('water', c.clone().add(V(0, 0, 0.3)), 16, 0, false);
     // The hat is boxed in until the water runs.
-    const cage = k.mover(new BoxGeometry(3, 3.2, 3.4), (_, b) => { b.pos.set(32.6, 21.2, -20); }, 'door');
+    const cage = k.mover(new BoxGeometry(3, 3.2, 2.7), (_, b) => { b.pos.set(45.5, 20.2, -20.6); }, 'door');
     let level = -1, run = false, shut = 0;
+    /** The last ledge stood on: where the water sets you down if it catches you. */
+    const back = V(39, 0, -1);
     k.mover(new BoxGeometry(4, 4, 0.5), (_, b) => { b.pos.set(39, 2 - (1 - shut) * 4.1, -5.4); }, 'door');
     k.scripts.push((a) => {
       const p = a.p.pos, inside = p.x > 31 && p.x < 47 && p.z > -22 && p.z < -5.5 && p.y < 31, got = a.has(hat);
       if (!run && !got && inside && a.p.grounded && Math.abs(p.x - c.x) < 2 && Math.abs(p.z - c.z) < 1 && p.y < 1) { run = true; level = -2.6; a.say('warn', p); }
-      if (run && inside && p.y < level - 0.3) { a.p.safe.set(39, 0, -1); a.respawn(); run = false; }
+      if (run && a.p.grounded && p.y > 1.2 && p.y > level + 0.2) back.copy(p);
+      if (run && inside && p.y < level - 0.3) {
+        // A slip costs a few seconds, never the climb: back on the last ledge, and the water drops away from it.
+        a.p.safe.copy(back); a.p.facing = Math.PI; a.respawn();
+        level = Math.min(level, back.y - 4);
+      }
       if (!inside || got) run = false;
-      // It keeps up with you: never far below, never so fast that a slip is the end.
-      if (run) level += (0.72 + Math.max(0, p.y - level - 5) * 0.3) * TICK; else level = Math.max(-1, level - 14 * TICK);
-      a.stage = inside && (run || p.y > 1) ? { yaw: Math.PI, pitch: 0.1, dist: 17 } : null;
+      if (!run) back.set(39, 0, -1);
+      // It waits below the floor until you're off it, then keeps up with you: never far below, never in a rush.
+      if (run) level += (back.y < 1 && level > -0.7 ? 0 : 0.5 + Math.max(0, p.y - level - 6) * 0.3) * TICK; else level = Math.max(-1, level - 14 * TICK);
+      a.stage = inside && (run || p.y > 1) ? { yaw: Math.PI, pitch: 0.1, dist: 17, x: 39 } : null;
+      // Seen from the side, nobody can judge how far off the wall they are. So up here there is only left, right and up.
+      a.flat = run && p.y > 1.2;
+      if (a.flat && a.p.state !== 'wall') { const d = -21.55 - p.z; p.z += Math.max(-6, Math.min(6, d * 10)) * TICK; if (a.p.state !== 'wallrun') a.p.vel.z = 0; }
+      down.off = !got;
       plate.a = run || got ? 1 : 0;
       cage.off = run || got;
       shut += ((run && p.z < -8 ? 1 : 0) - shut) * 0.08;
       water.on = level > -0.9; water.pos.y = level;
     });
-    launcher(V(34.4, 19.6, -18.4), V(0, 0.2, 20), 18, 2.6, NORTH);
+    const down = launcher(V(44.9, 18.6, -20.4), V(0, 0.2, 20), 18, 2.6, NORTH);
     // The patch: round the back of the tower, where only a run off the loop line goes.
     box(31.6, 7.4, -28, 37, 8.2, -23);
     k.patch('Wagon wheel', V(34.6, 9.4, -25.4), 'Ride the loop line north along the east side, hop off right at the tall shaft, run its outside wall to the corner and turn in behind it.');

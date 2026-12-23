@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { hub1, patch1 } from './routes1';
 import { fightBull } from './boss1';
 import { fightTrain } from './boss2';
@@ -7,7 +7,21 @@ import { fightVulture } from './boss3';
 import { hub2, patch2, vent } from './routes2';
 import { hub3, patch3 } from './routes3';
 import type { Bull } from '../src/sim/hubs/bull';
+import { rules } from '../src/sim/adventure';
 import { at, Rider } from './rider';
+import { climbWater } from './water';
+
+// The game is open for play-testing. The rules underneath still have to hold.
+beforeEach(() => { rules.free = false; });
+afterAll(() => { rules.free = true; });
+
+it('free play opens every gate and hands over the gear', () => {
+  rules.free = true;
+  for (const i of [0, 1, 2]) {
+    const b = new Rider(i); b.wait(0.1);
+    expect([b.p.gear.boots, b.p.gear.poncho, b.a.open]).toEqual([i > 0, i > 1, true]);
+  }
+});
 
 const ROUTES = [hub1, hub2, hub3];
 describe.each(ROUTES.map((r, i) => [i, r] as const))('hub %i', (i, routes) => {
@@ -90,6 +104,22 @@ describe('the Outlaw Train', () => {
     fightTrain(b);
     expect(b.a.mode).toBe('won');
   });
+});
+
+it('High Water can be climbed on arrow keys with sloppy timing', () => {
+  for (let k = 0; k < 12; k++) {
+    const b = new Rider(1, { bosses: [true, false, false] });
+    b.p.spawn(new Vector3(39, 0, -13), Math.PI); b.wait(0.1);
+    expect(climbWater(b, 101 + k * 977, k % 2 === 0)).toBeLessThan(60);
+  }
+});
+it('the race forgives slow reactions and fluffed hops', () => {
+  for (const seed of [5, 82, 159]) {
+    const b = toTrain();
+    fightTrain(b, { react: 0.45, slip: 0.3, boosts: false, seed });
+    expect(b.a.mode).toBe('won');
+    expect(b.a.losses).toBeLessThan(3);
+  }
 });
 
 const five3 = ['flight', 'faithful', 'drop', 'stars', 'tour'];

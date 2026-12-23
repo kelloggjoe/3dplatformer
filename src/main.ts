@@ -2,7 +2,7 @@ import { CapsuleGeometry, Group, Mesh, MeshBasicMaterial, SphereGeometry, Vector
 import './ui/style.css';
 import { Sound } from './audio';
 import { Input } from './input';
-import { Adventure, fresh, type Progress } from './sim/adventure';
+import { Adventure, fresh, rules, type Progress } from './sim/adventure';
 import { Game, GHOST_EVERY, TICK } from './sim/game';
 import { buildHub, HUB_COUNT } from './sim/hubs';
 import ghosts from './sim/ghosts.json';
@@ -292,6 +292,11 @@ function storyBeat(e: GameEvent, a: Adventure) {
     case 'lose': resetView(a.hub.boss.facing); fade(1, 0); requestAnimationFrame(() => fade(0, 0.5)); break;
     case 'windup': break;
     case 'charge': camera.shake(0.2); break;
+    case 'horn': camera.shake(0.25); break;
+    case 'cut': resetView(p.facing); fade(0.8, 0); requestAnimationFrame(() => fade(0, 0.35)); break;
+    case 'boost': hero.kick(6); fx.burst(e.pos, 10, 5, 0.12); input.rumble(0.2, 0.7, 140); break;
+    case 'bossHit': if (!e.power && a.hub.boss.outro) shoot(...a.hub.boss.outro().map((q) => ({ ...q, live: true }))); break;
+    case 'smash': fx.burst(e.pos.clone().setY(e.pos.y + 1), 26, 9, 0.26); camera.shake(0.5); break;
     case 'boom': fx.burst(e.pos.clone().setY(e.pos.y + 1), 40, 12, 0.4); fx.ring(e.pos, 7); camera.shake(1); hitStop = 0.12; input.rumble(1, 1, 300); break;
     case 'bossStun': camera.shake(0.55); fx.burst(e.pos, 14, 6, 0.2); break;
     case 'crumble': camera.shake(0.4); break;
@@ -537,6 +542,7 @@ function update(real: number) {
   $('touch').hidden = input.device !== 'touch' || !playing;
   if (settings.telemetry && playing) telemetry();
 }
+if (rules.free) $('menuText').textContent = 'Three hubs, seven golden hats in each. Every hub and boss is open: start anywhere.';
 if (input.device === 'touch') $('menuText').textContent += ' Left thumb moves, right thumb looks.';
 showBest();
 requestAnimationFrame(frame);

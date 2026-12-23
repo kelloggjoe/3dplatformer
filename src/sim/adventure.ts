@@ -63,8 +63,12 @@ export interface Boss {
   update(a: Adventure): void;
   /** Camera moves for its entrance: from, to, looking at, seconds. */
   intro(): { from: Vector3; to: Vector3; look: Vector3; hold: number }[];
+  /** And for its exit, if there's something to see. */
+  outro?(): { from: Vector3; to: Vector3; look: Vector3; hold: number }[];
   /** Put the arena back to how it looks when nobody is fighting. */
   rest(a: Adventure): void;
+  /** How low counts as fallen, where the fight doesn't stay in one place. */
+  depth?(): number;
   /** Somewhere sound to stand after a fall. */
   safe(a: Adventure): Vector3;
 }
@@ -93,6 +97,8 @@ export interface HubLevel extends Level {
 export interface Progress { hats: string[]; bosses: boolean[]; patches: boolean[]; hub: number; time: number; falls: number; done: boolean }
 export const fresh = (): Progress => ({ hats: [], bosses: [false, false, false], patches: [false, false, false], hub: 0, time: 0, falls: 0, done: false });
 export const NEEDED = 5;
+/** While `free` is on, every hub and boss is open from the start, with whatever gear the hub expects you to have. */
+export const rules = { free: true };
 export const HEARTS = 3;
 
 /** A hub in play: hats, stakes, the boss, and the way to the next one. */
@@ -106,7 +112,9 @@ export class Adventure extends Game {
   /** Something the camera should drift round to face. */
   gaze: Vector3 | null = null;
   /** A fixed angle to watch from, straight through whatever is in the way. */
-  stage: { yaw: number; pitch: number; dist: number } | null = null;
+  stage: { yaw: number; pitch: number; dist: number; x?: number } | null = null;
+  /** Seen from the side, moving only left and right: the stick can't push you off the line. */
+  flat = false;
   /** Straight into the fight, without the boss's entrance. */
   quick = false;
   /** 0 shut, 1 open. */
@@ -129,8 +137,8 @@ export class Adventure extends Game {
 
   constructor(public hub: HubLevel, tuning: Tuning, public progress: Progress) {
     super(hub, tuning);
-    this.player.gear = { boots: progress.bosses[0], poncho: progress.bosses[1] };
-    this.open = this.beaten || this.found >= NEEDED;
+    this.player.gear = { boots: progress.bosses[0] || (rules.free && hub.index > 0), poncho: progress.bosses[1] || (rules.free && hub.index > 1) };
+    this.open = this.beaten || rules.free || this.found >= NEEDED;
     this.door = this.open ? 1 : 0;
     hub.fence.off = true;
     hub.gear.prop.on = false;
@@ -338,7 +346,7 @@ export class Adventure extends Game {
     this.events.push({ type: 'respawn', pos: at.clone(), power: 1 });
   }
 
-  protected killY() { return this.mode === 'fight' ? this.hub.arena.pos.y - 9 : this.level.killY; }
+  protected killY() { return this.mode === 'fight' ? this.hub.boss.depth?.() ?? this.hub.arena.pos.y - 9 : this.level.killY; }
 
   /** While the camera is elsewhere: doors and props carry on, the player waits. */
   idle(dt: number) { for (this.owed += dt; this.owed >= TICK; this.owed -= TICK) { this.before(); this.now = []; for (const f of this.hub.scripts) f(this); for (const m of this.hub.movers) if (m.look === 'door') m.body.advance(this.time); } }
@@ -363,6 +371,7 @@ export class Adventure extends Game {
       // Drift away on the wind.
       if (this.p.state === 'glide') return super.step({ ...IDLE, z: -1, jumpHeld: true });
     }
+    if (this.flat) { const m = Math.hypot(intent.x, intent.z); intent = { ...intent, x: Math.abs(intent.x) > m * 0.3 ? Math.sign(intent.x) * m : 0, z: 0 }; }
     super.step(intent);
   }
 }

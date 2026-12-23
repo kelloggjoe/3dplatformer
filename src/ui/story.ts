@@ -1,5 +1,5 @@
 import type { Adventure, Progress } from '../sim/adventure';
-import { HEARTS } from '../sim/adventure';
+import { HEARTS, rules } from '../sim/adventure';
 
 import { HUB_COUNT } from '../sim/hubs';
 
@@ -76,7 +76,7 @@ export class StoryUI {
   /** Hub buttons for the menu. */
   hubs(p: Progress, current: number, pick: (i: number) => void) {
     $('hubs').replaceChildren(...HUB_NAMES.map((name, i) => {
-      const b = el('button') as HTMLButtonElement, locked = i > p.hub || i >= HUB_COUNT, n = count(p, i);
+      const b = el('button') as HTMLButtonElement, locked = (!rules.free && i > p.hub) || i >= HUB_COUNT, n = count(p, i);
       b.type = 'button'; b.disabled = locked;
       b.append(el('b', '', name), el('span', `medal${n === 7 ? ' gold' : ''}`, locked ? 'Locked' : `${n} of 7 hats`));
       b.append(el('small', '', locked ? `Beat ${['', 'the Bull', 'the Outlaw Train'][i]} to get here` : [p.bosses[i] ? 'Boss beaten' : 'Boss waiting', p.patches[i] ? 'patch found' : ''].filter(Boolean).join(', ')));

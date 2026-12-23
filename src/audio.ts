@@ -96,6 +96,10 @@ export class Sound {
       case 'warn': this.tone(300, 200, 0.3, 0.22, 'square'); break;
       case 'begin': this.tone(98, 92, 1.1, 0.5, 'sawtooth'); this.tone(147, 138, 1.1, 0.3, 'sawtooth', 0.12); break;
       case 'windup': for (let i = 0; i < 3; i++) this.tone(110 + power * 20, 70, 0.14, 0.4, 'sawtooth', i * 0.26); break;
+      case 'horn': for (const [f, at] of [[233, 0], [233, 0.42]] as const) for (const k of [1, 1.19, 1.5]) this.tone(f * k, f * k * 0.97, at ? 0.9 : 0.3, 0.13, 'sawtooth', at); break;
+      case 'pop': this.tone(180, 420, 0.09, 0.2, 'square'); this.noise(1400, 500, 0.1, 0.3); break;
+      case 'boost': this.tone(440, 1320, 0.28, 0.22, 'triangle'); this.noise(600, 3200, 0.3, 0.25); break;
+      case 'smash': this.tone(160, 50, 0.25, 0.4, 'square'); this.noise(1200, 160, 0.35, 0.8); break;
       case 'charge': this.tone(90, 210, 0.45, 0.45, 'sawtooth'); this.noise(200, 900, 0.5, 0.5); break;
       case 'hurt': this.tone(420, 110, 0.32, 0.4, 'square'); this.noise(1600, 300, 0.18, 0.5); break;
       case 'lose': [392, 330, 262, 196].forEach((f, i) => this.tone(f, f * 0.97, 0.3, 0.24, 'triangle', i * 0.14)); break;

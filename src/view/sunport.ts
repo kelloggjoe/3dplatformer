@@ -11,7 +11,8 @@ export const H = {
   sky: 0xc65b32, sea: 0x347fa3, pale: 0xe5dfce, steel: 0x75859a, crimson: 0xb54435, turq: 0x538b85, shade: 0x302d46, yellow: 0xd5a44c,
   haze: 0xe9b184, tobacco: 0x6a4632, brass: 0xc98f3c, rust: 0x8a4a30,
 };
-const SEA = -38, V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+export const SEA = -38;
+const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 type X = CanvasRenderingContext2D;
 
 // ───────────── Pictures ─────────────
@@ -213,7 +214,7 @@ function heavens() {
 }
 
 /** An upright slab with rounded corners. */
-function rounded(w: number, d: number, y0: number, y1: number, r: number) {
+export function rounded(w: number, d: number, y0: number, y1: number, r: number) {
   const s = new THREE.Shape(), a = w / 2, b = d / 2; s.moveTo(-a + r, -b); s.lineTo(a - r, -b); s.quadraticCurveTo(a, -b, a, -b + r); s.lineTo(a, b - r); s.quadraticCurveTo(a, b, a - r, b); s.lineTo(-a + r, b); s.quadraticCurveTo(-a, b, -a, b - r); s.lineTo(-a, -b + r); s.quadraticCurveTo(-a, -b, -a + r, -b);
   return new THREE.ExtrudeGeometry(s, { depth: y1 - y0, bevelEnabled: false, curveSegments: 3 }).rotateX(-Math.PI / 2).translate(0, y0, 0);
 }
@@ -233,6 +234,7 @@ export class Sunport implements Stage {
   private lamps: THREE.MeshBasicMaterial[] = [];
   private colossus = new THREE.Group();
   private steam: THREE.InstancedMesh;
+  private sea!: THREE.Object3D;
 
   constructor(private level: HubLevel) {
     this.harbour(); this.city(); this.lines(); this.plaza();
@@ -244,13 +246,13 @@ export class Sunport implements Stage {
 
   private harbour() {
     const m = cel(0xffffff); m.onBeforeCompile = (s) => {
-      s.uniforms.uT = clock; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position;');
+      s.uniforms.uT = clock; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = (modelMatrix * vec4(position, 1.)).xyz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vP; uniform float uT; ${BRUSHES}`).replace('#include <color_fragment>', `#include <color_fragment>
         vec2 p = vP.xz * .11; float a = soft(p + vec2(uT * .05, uT * .03)), b = soft(p * 2.7 - vec2(uT * .09, 0.)), w = a * .6 + b * .4, far = smoothstep(60., 330., length(vP.xz - cameraPosition.xz));
         vec3 c = mix(${glsl(0x2a6c92)}, ${glsl(0x3f8fb0)}, smoothstep(.42, .46, w)); c = mix(c, ${glsl(0x68b4c4)}, smoothstep(.6, .63, w)); c = mix(c, ${glsl(0xffe6c0)}, step(.992, h2(floor(vP.xz * vec2(.8, 2.2)) + floor(uT * 3.))) * (1. - far) * .9);
         // The sky lies down on it, further out.
         diffuseColor.rgb = mix(c, ${glsl(0xcf8a6a)}, far * .55);`); };
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2).translate(0, SEA, 0), m); this.root.add(sea);
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2).translate(0, SEA, 0), m); this.root.add(sea); this.sea = sea;
   }
 
   /** White towers a long way up, old roofs a long way down. */
@@ -300,7 +302,7 @@ export class Sunport implements Stage {
     };
     // Over the back of the plaza, so its trains drag their shadows across you.
     const high = track([[-260, 36, 96], [-120, 36, 72], [-40, 36, 49.4], [20, 36, 48.6], [70, 36, 53], [150, 36, 50], [280, 36, 30]], 5, 4, true);
-    const bay = track([[-290, 6, -70], [-160, 8, -150], [-60, 9, -168], [40, 9, -172], [120, 12, -132], [180, 14, -40], [210, 14, 60], [290, 16, 130]], 6, 5);
+    const bay = track([[-290, 6, -70], [-170, 8, -160], [-70, 9, -226], [50, 9, -232], [130, 12, -150], [180, 14, -40], [210, 14, 60], [290, 16, 130]], 6, 5);
     const low = track([[60, -10, 260], [58, -10, 150], [56, -9, 90], [68, -9, -4], [66, -8, -60], [80, -8, -160], [110, -8, -290]], 5, 4);
     fuse(root, true); root.traverse((o) => { o.receiveShadow = true; }); this.root.add(root);
     const coach = (n: number, len: number) => {
@@ -386,6 +388,8 @@ export class Sunport implements Stage {
 
   update(t: number, cam: THREE.Vector3) {
     clock.value = t; this.sky.position.copy(cam);
+    // Out on the line the town is behind you: only the sea comes along.
+    const away = cam.z < -900; for (const o of this.root.children) o.visible = !away || o === this.sea; this.sea.position.set(away ? cam.x : 0, 0, away ? cam.z : 0); if (away) return;
     const D = this.dummy, p = new THREE.Vector3(), q = new THREE.Vector3();
     for (const { o, at, len, pace, off } of this.trains) { const cars = o.userData.cars as THREE.Object3D[], l = o.userData.len as number, gap = len + cars.length * l + 160, s = ((t * pace + off) % gap); cars.forEach((c, i) => { const d = s - i * l; c.visible = d > l && d < len - l; if (!c.visible) return; p.copy(at(d - l / 2)); q.copy(at(d + l / 2)); c.position.copy(p).lerp(q, 0.5); c.lookAt(q); }); }
     // Every minute or so, behind the towers.

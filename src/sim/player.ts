@@ -25,7 +25,7 @@ export type Move =
   | 'Wall run' | 'Wall kick' | 'Roll' | 'Roll boost' | 'Bounce' | 'Launch' | 'Hurt';
 
 /** Things that only happen in the story hubs. */
-export type StoryEvent = 'hat' | 'patch' | 'reveal' | 'star' | 'bell' | 'hurt' | 'boom' | 'bossHit' | 'bossStun' | 'windup' | 'charge' | 'crumble' | 'gear' | 'open' | 'leave' | 'poof' | 'tick' | 'lose' | 'begin' | 'win' | 'warn' | 'screech' | 'wind';
+export type StoryEvent = 'horn' | 'cut' | 'pop' | 'boost' | 'smash' | 'hat' | 'patch' | 'reveal' | 'star' | 'bell' | 'hurt' | 'boom' | 'bossHit' | 'bossStun' | 'windup' | 'charge' | 'crumble' | 'gear' | 'open' | 'leave' | 'poof' | 'tick' | 'lose' | 'begin' | 'win' | 'warn' | 'screech' | 'wind';
 
 export interface GameEvent {
   type: 'jump' | 'land' | 'dive' | 'pound' | 'poundLand' | 'wallTouch' | 'ledge' | 'mantle' | 'skid' | 'slide' | 'step' | 'respawn' | 'spring' | 'gate' | 'finish' | 'start' | 'lasso' | 'glide' | 'grind' | 'zap'
