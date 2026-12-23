@@ -7,6 +7,8 @@ import type { Laser } from '../laser';
 import type { Mover } from '../level';
 import { Rail } from '../rail';
 
+const TICK = 1 / 120;
+
 export const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
 /** Facing angles: 0 looks toward +z, which is south on the maps. */
 export const NORTH = Math.PI, SOUTH = 0, EAST = Math.PI / 2, WEST = -Math.PI / 2;
@@ -111,6 +113,17 @@ export class HubKit extends Builder {
     g.computeVertexNormals();
     this.parts.push(g);
     return r;
+  }
+
+  /** Landing here turns the view to the next thing, once, for as long as it takes to see it. */
+  turn(at: Vector3, r: number, to: Vector3) {
+    let t = 0;
+    this.scripts.push((a) => {
+      const p = a.p.pos, near = p.y > at.y - 3 && p.y < at.y + 14 && Math.hypot(p.x - at.x, p.z - at.z) < r;
+      if (!near) { t = 0; if (a.gaze === to) a.gaze = null; return; }
+      if (a.p.grounded) t += TICK;
+      if (t < 1.8 && (t > 0 || a.p.state === 'glide') && (!a.gaze || a.gaze === to)) a.gaze = to; else if (a.gaze === to) a.gaze = null;
+    });
   }
 
   finish(rest: Pick<HubLevel, 'index' | 'name' | 'spawn' | 'spawnFacing' | 'killY' | 'arena' | 'gate' | 'exit' | 'tour' | 'fence' | 'gear' | 'rematch'> & { boss: Boss }): HubLevel {

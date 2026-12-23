@@ -151,6 +151,7 @@ export function buildHub3(): HubLevel {
     n.hook(13, 0, 11.2); n.hook(25, 1.2, 11.7);
     n.plat(39, 0, 4.4, 11, 11);
     for (let i = 0; i < 3; i++) n.drone(48.5 + i * 6.2, i % 2 ? 1.2 : -1.2, 5.6 + i * 0.4);
+    k.turn(n.P(0, 0, 4), 8, n.P(25, 0, 4)); k.turn(n.P(39, 0, 4.4), 7, n.P(61, 0, 5)); k.turn(a.P(66, 0, 1), 7, a.P(90, 0, 3));
     const end = V(50, 13, -40);
     pillar(end.x, end.y, end.z, 4.4, 16, 12);
     const p0 = a.P(8.6, 0, 0), p1 = a.P(116, 0, 0), p2 = n.P(68, 0, 0);

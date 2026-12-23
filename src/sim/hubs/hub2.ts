@@ -43,6 +43,7 @@ export function buildHub2(): HubLevel {
     c.plat(96, 0, -0.4, 14, 16);
     k.hat({ id: 'lanes', name: 'Lane Change', hint: 'East of the yard the line splits in three, and not all of it is clear.', solve: 'Take the rail east, jumping the beam. On the triple track push sideways and jump to change lanes before each barrier, then dodge the carts coming at you.' },
       c.P(98, 0, 0.8), V(35, 0, 20));
+    k.turn(a.P(46, 0, -2), 9, b.P(24)); k.turn(b.P(86, 0, -0.4), 9, c.P(24));
     launcher(c.P(99, -5, -0.4), V(-4, 0.2, 34), 14, 3, NORTH);
   }
 
