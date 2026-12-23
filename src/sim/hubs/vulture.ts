@@ -74,12 +74,12 @@ export class Vulture implements Boss {
       q.body = k.mover(g, (t, b) => { b.pos.set(c.x + (q.loose && !q.fall ? Math.sin(t * 60 + i) * 0.05 : 0), c.y - q.fall, c.z); }, 'felt');
       this.floor.push(q);
     }
-    // First vent in the floor itself, the second along a rail, the third past two walls.
+    // First vent in the floor itself, the second along a rail, the third past a wall. None of them far: the glide back is the part that matters.
     const e = k.frame(c.x, c.y, c.z, EAST), w = k.frame(c.x, c.y, c.z, WEST).to(CORE + 4.6);
-    e.round(37, 0, 0, 5, 3); w.round(33.5, 0, 2, 5, 3);
-    this.vents = [k.vent(c.x, c.y, c.z - 13, 2.4, 20, 13), e.vent(38, 0, 0, 2.5, 24, 13), w.vent(34.5, 0, 2, 2.5, 24, 13)];
-    this.rail = e.rail([CORE + 1.4, 0, 0.9], [20, -4, 1.7], [32, 0, 1]);
-    const both = [0, 1].map((i) => {
+    e.round(29, 0, 0, 5, 3); w.round(23.4, 0, 0, 5, 3);
+    this.vents = [k.vent(c.x, c.y, c.z - 11, 2.4, 20, 13), e.vent(30, 0, 0, 2.5, 24, 13), w.vent(24.4, 0, 0, 2.5, 24, 13)];
+    this.rail = e.rail([CORE + 1.4, 0, 0.9], [17, -3.4, 1.6], [24.6, 0, 1]);
+    const both = [0].map((i) => {
       const at = 3 + i * 10.5, side = i % 2 ? -1 : 1;
       return w.box(at, at + 12, side > 0 ? 2.1 : -3.3, side > 0 ? 3.3 : -2.1, -5 + i * 2, 7 + i * 3.4);
     });
@@ -87,7 +87,7 @@ export class Vulture implements Boss {
     both.push(w.box(-5.2, 0, -2.6, 2.6, -1.2, 0));
     this.walls = k.mover(join(both), (_, b) => { b.pos.set(0, -34 * (1 - ease(this.rise)), 0); }, 'card');
     this.walls.grip = true;
-    this.pads = [k.launcher(e.P(34.6, 3), this.start.clone(), 9, 1.7), k.launcher(w.P(31.2, -3, 2), this.start.clone(), 8, 1.7)];
+    this.pads = [k.launcher(e.P(26.6, 3), this.start.clone(), 9, 1.7), k.launcher(w.P(21.2, -3), this.start.clone(), 8, 1.7)];
     this.him = k.prop('vulture', c);
     this.ring = k.prop('mark', c, 2.7, 0, false);
     this.lane = k.prop('lane', c, 56, 0, false); this.lane.c = (SWATHE * 2) / 3; this.lane.b = 1;
@@ -219,9 +219,9 @@ export class Vulture implements Boss {
         const T = [1.5, 1.25, 1.1][ph], lock = LOCK;
         // Aimed at where you're heading: keep going and it finds you, stop or turn and it doesn't.
         if (this.t < T - lock) a.ahead(p.grounded ? LOCK + 0.3 : 0.3, this.mark);
-        const r = Math.hypot(this.mark.x - c.x, this.mark.z - c.z), max = r > 27 ? 60 : ph ? FLOOR - 3 : FLOOR - 2;
+        const r = Math.hypot(this.mark.x - c.x, this.mark.z - c.z), max = r > 22 ? 60 : ph ? FLOOR - 3 : FLOOR - 2;
         if (r > max) { this.mark.x = c.x + ((this.mark.x - c.x) * max) / r; this.mark.z = c.z + ((this.mark.z - c.z) * max) / r; }
-        this.mark.y = r > 27 && this.mark.x < c.x ? c.y + 2 : c.y;
+        this.mark.y = c.y;
         // Off to the side he came from, low enough to look you in the eye while he lines it up.
         const dx = me.x - this.mark.x, dz = me.z - this.mark.z, d = Math.hypot(dx, dz) || 1;
         me.lerp(tmp.set(this.mark.x + (dx / d) * 9, c.y + 8.5, this.mark.z + (dz / d) * 9), 0.05);
@@ -242,7 +242,7 @@ export class Vulture implements Boss {
         const hit = near && a.hurt(this.mark, 12, 9);
         // That was the last heart: already starting over.
         if (this.st !== 'dive') break;
-        const far = Math.hypot(this.mark.x - c.x, this.mark.z - c.z) > 27;
+        const far = Math.hypot(this.mark.x - c.x, this.mark.z - c.z) > 22;
         if (hit || a.safe || far || PLAN[ph][this.step] !== 'dive') { if (hit || a.safe) this.step = Math.max(0, this.step - 1); this.go('lift'); break; }
         this.go('stuck');
         this.vent.on = true;
