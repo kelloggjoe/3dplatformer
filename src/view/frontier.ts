@@ -70,7 +70,7 @@ const shared: { brand?: THREE.Texture; poster?: THREE.Texture } = {};
 export function surface() {
   shared.brand ??= canvas(128, 128, (x) => { x.translate(14, 14); brand(x, '#fff'); });
   shared.poster ??= rodeo(1024, 640);
-  return painted('frontier', { uBrand: { value: shared.brand }, uPoster: { value: shared.poster } }, `uniform sampler2D uBrand, uPoster;
+  return painted('frontier', { uBrand: { value: shared.brand }, uPoster: { value: shared.poster }, uT: clock }, `uniform sampler2D uBrand, uPoster; uniform float uT;
         const vec3 SAND = ${glsl(F.sand)}, SUN = ${glsl(F.sun)}, ORANGE = ${glsl(F.orange)}, RED = ${glsl(F.red)}, SHADE = ${glsl(F.shade)}, WOOD = ${glsl(F.wood)}, TURQ = ${glsl(F.turq)}, BONE = ${glsl(F.bone)}, RUST = ${glsl(F.rust)}, IRON = ${glsl(F.iron)};
         // Layers laid down one sea at a time: thick pale sandstone over thin red shale.
         vec3 strata(vec3 p, float along) {
@@ -173,6 +173,8 @@ export function surface() {
         }
         // Whatever the sun misses goes violet, and the canyon keeps its own dusk.
         base *= mix(vec3(.66, .5, .74), vec3(1.), lit);
+        // Clouds go over, slowly.
+        base *= mix(vec3(1.), vec3(.8, .72, .88), smoothstep(.56, .64, soft(vW.xz * .017 + vec2(uT * .02, uT * .011)) * .75 + soft(vW.xz * .06 + uT * .03) * .25) * lit * step(-13., vW.y));
         if (skin == 20. || skin == 28.) base = mix(base, base * vec3(.5, .4, .72) + SHADE * .12, smoothstep(-6., -34., vW.y) * .8);
         // Down the well there's no sun, only lamps.
         { float in0 = step(-37., vW.x) * step(vW.x, -4.9) * step(-18.1, vW.z) * step(vW.z, 17.1) * step(-14.3, vW.y) * step(vW.y, -8.4);

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { cruiser } from './car';
 import type { Prop } from '../sim/adventure';
 import { facet, join } from '../sim/hubs/crag';
 import { SEA } from '../sim/hubs/hub2b';
@@ -134,12 +135,11 @@ export const EXTRA: Record<string, (q: Prop) => Drawn> = {
   },
   /** An old two-seater with the engine cooking. `a` is how far it has got to being a pile of parts. */
   jalopy() {
-    const root = new THREE.Group(), body = cel(0xc8485a), trim = cel(0xe8d8b8), dark = cel(0x241a34), glass = cel(0x3f8f9a, { emissive: 0x124048 }), hot = cel(0xff8a3c, { emissive: 0xff4a10, emissiveIntensity: 0.9 });
+    const root = new THREE.Group(), body = cel(0xc8485a), trim = cel(0xe8d8b8), hot = cel(0xff8a3c, { emissive: 0xff4a10, emissiveIntensity: 0.9 }), kit = cruiser(body, trim, hot, hot, true);
     const bits: { o: THREE.Object3D; at: THREE.Vector3; v: THREE.Vector3; s: number }[] = [], part = (x: number, y: number, z: number, vx: number, vy: number, vz: number, s: number) => { const o = new THREE.Group(); o.position.set(x, y, z); root.add(o); bits.push({ o, at: o.position.clone(), v: new THREE.Vector3(vx, vy, vz), s }); return o; };
-    const tub = new THREE.Group(); root.add(tub); put(tub, B(2.2, 0.62, 5.2), body, [0, 0.7, 0]); put(tub, B(2.26, 0.12, 5.26), trim, [0, 0.62, 0]); put(tub, B(1.5, 0.3, 1.5), dark, [0, 0.95, 1.6]); put(tub, B(1.1, 0.24, 1.1), hot, [0, 1.02, 1.6]);
-    const hood = part(0, 1.08, 1.6, 2.5, 13, 3, 7); put(hood, B(2, 0.14, 1.9), body); put(hood, B(0.3, 0.1, 1.9), trim, [0, 0.08, 0]);
-    const cab = part(0, 1.1, -0.4, -3, 9, -2, 3); put(cab, new THREE.SphereGeometry(1.05, 10, 6, 0, 7, 0, 1.6).scale(1, 0.8, 1.3), glass);
-    for (const s of [-1, 1]) { const fin = part(s, 1.4, -2, s * 5, 7, -4, 6 * s); put(fin, B(0.16, 0.9, 1.5), body); for (const w of [-1.6, 1.6]) { const o = part(s, 0.42, w, s * 7, 5 + w, w * 2.4, 9 * s); put(o, C(0.45, 0.45, 0.3, 12).rotateZ(Math.PI / 2), dark); put(o, C(0.2, 0.2, 0.34, 8).rotateZ(Math.PI / 2), trim); } put(tub, B(0.4, 0.2, 0.1), hot, [s * 0.7, 0.85, 2.62]); }
+    const tub = kit.hull; root.add(tub);
+    const hood = part(...kit.HOOD, 2.5, 13, 3, 7); hood.add(kit.hood); const cab = part(...kit.CAB, -3, 9, -2, 3); cab.add(kit.cab);
+    kit.fins.forEach((f, i) => { const e = i ? 1 : -1; part(...kit.fin(e), e * 5, 7, -4, 6 * e).add(f); }); kit.wheels.forEach((w, i) => { const e = i % 2 ? 1 : -1, z = i < 2 ? -1.6 : 1.6; part(...kit.wheel(i), e * 7, 5 + z, z * 2.4, 9 * e).add(w); });
     const puffs = Array.from({ length: 22 }, (_, i) => { const m = new THREE.MeshBasicMaterial({ color: [0xb8a8c4, 0xe0d0e4, 0x8a78a0][i % 3], transparent: true, depthWrite: false }), o = put(root, new THREE.IcosahedronGeometry(0.6, 1), m); o.castShadow = false; return { o, m }; });
     return { root, sync: (p, t) => {
       // Before, it shakes. After, it's all over the street.
@@ -155,6 +155,8 @@ export const EXTRA: Record<string, (q: Prop) => Drawn> = {
     for (const [k, c] of [[0.8, 0x2f939e], [0.55, 0x1f6f80], [0.3, 0x15505f]] as const) put(root, new THREE.CircleGeometry(r * k, 28).rotateX(-Math.PI / 2), cel(c, { emissive: 0x0a3440 }), [0, 0.13 + (1 - k) * 0.02, 0]).castShadow = false;
     put(root, new THREE.RingGeometry(r - 0.1, r + 1.5, 32).rotateX(-Math.PI / 2), cel(0x9a5a3a), [0, 0.08, 0]).castShadow = false;
     const rocks: THREE.BufferGeometry[] = []; for (let i = 0; i < 17; i++) { const a = (i / 17) * Math.PI * 2; rocks.push(new THREE.IcosahedronGeometry(0.5 + (i % 4) * 0.12, 0).scale(1.2, 0.5, 1).rotateY(i).translate(Math.sin(a) * (r + 0.3), 0.05, Math.cos(a) * (r + 0.3))); } put(root, join(rocks), cel(0xb06a4a));
+    const reeds: THREE.BufferGeometry[] = [], heads: THREE.BufferGeometry[] = [], pads: THREE.BufferGeometry[] = []; for (let i = 0; i < 20; i++) { const a = [0.7, 2.9, 4.6][i % 3] + ((i * 7) % 5) * 0.09, d = r - 0.35 - ((i * 3) % 4) * 0.22, h = 1 + ((i * 5) % 7) * 0.13, x = Math.sin(a) * d, z = Math.cos(a) * d, tip = ((i % 5) - 2) * 0.07; reeds.push(new THREE.ConeGeometry(0.045, h, 4).translate(0, h / 2, 0).rotateZ(tip).translate(x, 0.1, z)); if (i % 2) heads.push(new THREE.CylinderGeometry(0.07, 0.07, 0.3, 6).translate(0, h * 0.94, 0).rotateZ(tip).translate(x, 0.1, z)); if (i < 7) pads.push(new THREE.CircleGeometry(0.3 + (i % 3) * 0.1, 9, 0.3, 5.6).rotateX(-Math.PI / 2).rotateY(i).translate(Math.sin(i * 0.8 + 2.6) * r * 0.72, 0.17, Math.cos(i * 0.8 + 2.6) * r * 0.72)); }
+    put(root, join(reeds), cel(0x7d9a4e)); put(root, join(heads), cel(0x7a4a30)); put(root, join(pads), cel(0x5fa05a)).castShadow = false;
     const rings = [0, 1, 2].map(() => { const o = put(root, new THREE.RingGeometry(0.93, 1, 36).rotateX(-Math.PI / 2), ringMat(0xe8fff4)); o.position.y = 0.16; o.castShadow = false; return o; });
     return { root, sync: (_, t) => rings.forEach((o, i) => { const k = (t * 0.35 + i / 3) % 1; o.scale.setScalar(0.3 + k * (r - 0.6)); (o.material as THREE.MeshBasicMaterial).opacity = (1 - k) * 0.7; }) };
   },

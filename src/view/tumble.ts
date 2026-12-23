@@ -135,7 +135,8 @@ export const TUMBLE: Record<string, (q: Prop) => Drawn> = {
   crate(q) {
     const root = new THREE.Group(), s = q.size, g = new THREE.Group(), bad = q.b === 1, edge = cel(bad ? 0x9a6238 : 0xc08a4c), planks = (dark: boolean) => new THREE.MeshToonMaterial({ map: canvas(256, 256, (x) => {
       x.fillStyle = dark ? '#b07040' : '#d09a58'; x.fillRect(0, 0, 256, 256); for (let i = 0; i < 5; i++) { x.fillStyle = i % 2 ? '#0000000e' : '#ffffff12'; x.fillRect(0, i * 51, 256, 51); line(x, 5, '#5a3420', 0, i * 51, 256, i * 51); }
-      line(x, 22, dark ? '#8a5630' : '#b47c42', 10, 246, 246, 10);
+      for (let i = 0; i < 5; i++) for (const u of [44, 212]) { x.fillStyle = '#5a3420'; x.beginPath(); x.arc(u, i * 51 + 26, 4, 0, 7); x.fill(); }
+      if (dark) line(x, 22, '#8a5630', 10, 246, 246, 10);
       if (dark) { // Split from corner to corner, with bits missing and something bright inside.
         for (const [w, c] of [[22, '#2a1420'], [9, '#ffcf4a']] as const) { line(x, w, c, 128, 128, 96, 92, 108, 60, 60, 30, 48, 0); line(x, w, c, 128, 128, 170, 104, 186, 58, 232, 44, 256, 20); line(x, w, c, 128, 128, 118, 172, 142, 206, 128, 256); line(x, w, c, 128, 128, 66, 146, 34, 128, 0, 150); line(x, w, c, 170, 104, 214, 128, 256, 120); }
         x.fillStyle = '#2a1420'; x.beginPath(); x.moveTo(104, 96); x.lineTo(152, 104); x.lineTo(168, 142); x.lineTo(126, 162); x.lineTo(92, 134); x.closePath(); x.fill(); x.fillStyle = '#ffcf4a'; x.beginPath(); x.moveTo(114, 108); x.lineTo(146, 113); x.lineTo(156, 138); x.lineTo(126, 150); x.lineTo(104, 131); x.closePath(); x.fill(); } }) });
@@ -144,6 +145,8 @@ export const TUMBLE: Record<string, (q: Prop) => Drawn> = {
       if (!bad || a + b !== 2) put(g, B(e, s, e), edge, [a * h, s / 2, b * h], bad && a - b > 0 ? [0.06, 0, 0.05] : [0, 0, 0]);
       for (const y of [0, 1]) { if (bad && y && a === 1) continue; put(g, B(s, e, e), edge, [0, y ? s - e / 2 : e / 2, a * h * (b === 1 ? 1 : -1)], bad && y ? [0, 0, 0.07 * b] : [0, 0, 0]); put(g, B(e, e, s), edge, [b * h, y ? s - e / 2 : e / 2, 0]); }
     }
+    const iron = cel(0x4a3a48), t = s * 0.2; for (const x of [-1, 1]) for (const z of [-1, 1]) for (const y of [0, 1]) { if (bad && (y || x + z === 2)) continue; const u = s / 2 - t / 2 + 0.02; put(g, B(t, t * 0.9, t), iron, [x * u, y ? s - t * 0.45 + 0.015 : t * 0.45, z * u]); }
+    if (!bad) for (let i = 0; i < 4; i++) { const o = new THREE.Group(); o.rotation.y = (i * Math.PI) / 2; put(o, B(s * 1.06, s * 0.12, s * 0.05), edge, [0, s / 2, s * 0.475], [0, 0, 0.785]); g.add(o); }
     fuse(g); if (!bad) return { root };
     const bits = Array.from({ length: 14 }, (_, i) => put(root, B(s * 0.5, s * 0.08, s * 0.16), i % 3 ? edge : skin, [0, 0, 0])); for (const b of bits) b.visible = false;
     return { root, sync: (p, t) => {

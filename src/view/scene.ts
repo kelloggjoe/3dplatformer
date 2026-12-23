@@ -4,11 +4,12 @@ import type { Level, Sign } from '../sim/level';
 import type { HubLevel } from '../sim/adventure';
 import { DRONE_R } from '../sim/player';
 import { City, coat } from './city';
+import { Detail } from './detail';
 import { Frontier } from './frontier';
 import { parting, who } from './paint';
 import { scuffs } from './scuffs';
 import type { Stage } from './stage';
-import { Sunport } from './sunport';
+import { SEA, Sunport } from './sunport';
 import { PropsView, starShape } from './props';
 
 const C = {
@@ -137,6 +138,7 @@ export class SceneView {
   private winds: THREE.Object3D[][] = [];
   private props: PropsView | null = null;
   private stage: Stage | null;
+  private detail: Detail | null = null;
 
   /** Levels come and go; the renderer is handed on from one to the next. */
   constructor(canvas: HTMLCanvasElement, private level: Level, renderer?: THREE.WebGLRenderer) {
@@ -178,6 +180,7 @@ export class SceneView {
     const shade = (m: THREE.Mesh) => { m.castShadow = m.receiveShadow = true; s.add(m); return m; };
     const town = stage?.surface() ?? null;
     shade(new THREE.Mesh(level.groundGeometry, town ?? gridMaterial(C.top, C.wall)));
+    if (hub && town) { this.detail = new Detail(hub, town, hub.index === 1 ? SEA : undefined); s.add(this.detail.root); }
     const looks: Record<string, THREE.Material> = { plain: gridMaterial(C.mover, 0x1f8a78), shaky: gridMaterial(0xf6c78a, 0xb9672c), door: gridMaterial(0xe59a4c, 0x9a4a2a), train: gridMaterial(0x5b6b74, 0x33434c), bomb: gridMaterial(0x5a2a2a, 0x2a1a22), crack: gridMaterial(0xc9b088, 0x7d6748), plate: gridMaterial(0xffd66b, 0xc48a1c), hot: gridMaterial(0xe8603c, 0x8c2f1c) };
     // Something in the props stands in for it.
     const hidden = new THREE.MeshBasicMaterial({ visible: false });
@@ -481,7 +484,7 @@ export class SceneView {
     this.sun.target.position.set(S(pos.x), S(pos.y), S(pos.z));
     this.sun.position.copy(this.sun.target.position).add(new THREE.Vector3(18, 44, 22));
     who.value.set(pos.x, pos.y + 0.9, pos.z);
-    if (this.stage) this.stage.update(game.time, cam.position); else this.sky.position.copy(cam.position);
+    if (this.stage) { this.stage.update(game.time, cam.position); this.detail!.update(game.time, cam.position); } else this.sky.position.copy(cam.position);
   }
 }
 

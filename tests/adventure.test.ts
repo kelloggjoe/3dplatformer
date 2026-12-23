@@ -77,6 +77,25 @@ it.each(PATCHES.map((f, i) => [i, f] as const))('hub %i hides a patch that can b
   expect(b.a.progress.patches[i]).toBe(true);
 });
 
+describe.each([0, 1, 2])('the boss gate in hub %i', (i) => {
+  const ids = () => new Rider(i).hub.hats.map((h) => h.id), before = [i > 0, i > 1, false];
+  const push = (b: Rider) => { const g = b.hub.gate.pos; b.p.spawn(b.p.pos.clone().set(g.x, 0.2, g.z + 6)); for (let k = 0; k < 480; k++) b.tick({ z: -1, jump: k % 90 === 0, jumpHeld: k % 90 < 40 }); return b.p.pos.z - g.z; };
+  it.each([0, 4])('stays shut with %i hats, even if the boss was beaten once', (n) => {
+    for (const won of [false, true]) {
+      const b = new Rider(i, { hats: ids().slice(0, n), bosses: before.map((q, k) => (k === i ? won : q)) });
+      expect(b.a.open).toBe(false); expect(push(b)).toBeGreaterThan(-0.5); expect(b.a.door).toBe(0); expect(b.a.mode).toBe('explore');
+    }
+  }, 30000);
+  it('opens with five', () => {
+    const b = new Rider(i, { hats: ids().slice(0, 5), bosses: before });
+    expect(b.a.open).toBe(true); expect(push(b)).toBeLessThan(-3);
+  }, 30000);
+  it('does not count hats from another level', () => {
+    const b = new Rider(i, { hats: ids().slice(0, 1), bosses: before }); for (const k of [1, 2]) b.a.progress.hats.push(...new Rider((i + k) % 3).hub.hats.map((h) => h.id));
+    for (let k = 0; k < 60; k++) b.tick({}); expect(b.a.found).toBe(1); expect(b.a.open).toBe(false);
+  });
+});
+
 const five = ['tower', 'closing', 'wheel', 'fly', 'pound'];
 describe('the Bull', () => {
   it('waits behind a gate until five hats are found', () => {

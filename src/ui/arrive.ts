@@ -24,6 +24,8 @@ export function arrive(hub: number, hold: number, click: (n: number) => void = (
       const turns = calm ? 0 : 5 + i * 3; e.textContent = turns ? reel[(i * 5) % 12] : c; if (!turns) e.className += ' done';
       for (let k = 1; k <= turns; k++) timers.push(window.setTimeout(() => { e.textContent = k === turns ? c : reel[(i * 5 + k * 7) % 12]; e.classList.remove('flip'); void e.offsetWidth; e.classList.add('flip'); if (k === turns) e.classList.add('done'); if (k === turns || !(k % 4)) click(k === turns ? 1 : 0); }, 380 + k * 78));
     });
+    // Settled, but never quite still: now and then a flap slips and finds its place again.
+    const cells = [...root.children] as HTMLElement[], last = 380 + (5 + (cells.length - 1) * 3) * 78; if (!calm) for (let j = 0; j < 8; j++) { const i = (j * 5 + 2) % cells.length, c = big.replace(/ /g, '')[i]; for (let k = 0; k < 3; k++) timers.push(window.setTimeout(() => { cells[i].textContent = k === 2 ? c : reel[(i + j * 3 + k * 5) % 12]; cells[i].classList.remove('flip'); void cells[i].offsetWidth; cells[i].classList.add('flip'); }, last + 520 + j * 640 + k * 90)); }
   } else {
     const top = el('small'), main = el('div'); root.append(top, main);
     const set = (e: HTMLElement, i: number) => { e.style.setProperty('--i', String(i)); e.style.setProperty('--d', `${((i * 7) % 11) * 0.085}s`); };
