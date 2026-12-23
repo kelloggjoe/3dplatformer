@@ -23,6 +23,12 @@ export class OrbitCamera {
   /** In a boss fight: keep this in view, and stand further back. */
   watch: Vector3 | null = null;
   zoom = 0;
+  /** What we're watching is about to strike / never stops moving. */
+  alert = false;
+  roams = false;
+  private sweep = false;
+  private bearing = 0;
+  private over = 0;
   /** 0..1: look straight down, for long drops. */
   peer = 0;
   /** Something worth turning toward, without changing the framing. */
@@ -54,6 +60,7 @@ export class OrbitCamera {
     this.fallTilt = this.lift = this.low = 0;
   }
   shake(x: number) { this.trauma = Math.min(1, this.trauma + x); }
+  private arena(p: Player) { return Math.max(this.distance, this.zoom) * (p.hook ? 1.32 : 1); }
   recenter() { this.recentre = true; }
 
   rotate(dx: number, dy: number) {
@@ -83,8 +90,14 @@ export class OrbitCamera {
     } else if (this.watch) {
       // Drift round until the boss is ahead, slower when they are close and swinging past.
       const dx = this.watch.x - pos.x, dz = this.watch.z - pos.z, far = Math.hypot(dx, dz);
-      const d = wrap(Math.atan2(dx, dz) - this.yaw);
-      this.yaw = wrap(this.yaw + clamp(d * 2.2, -2.4, 2.4) * smooth(3, 10, far) * smooth(0.6, 1.8, this.idle) * dt);
+      const way = Math.atan2(dx, dz), d = wrap(way - this.yaw), going = Math.sign(wrap(way - this.bearing)) || 1;
+      this.bearing = way;
+      if (this.roams && p.grounded) {
+        // Hold still until it's nearly out of the picture, then swing round ahead of it and hold still again.
+        const lead = wrap(way + going * 0.5 - this.yaw);
+        if (Math.abs(d) > 0.72) this.sweep = true; else if (Math.abs(lead) < 0.08) this.sweep = false;
+        if (this.sweep) this.yaw = wrap(this.yaw + clamp(lead * 2.6, -2.2, 2.2) * smooth(0.6, 1.8, this.idle) * dt);
+      } else this.yaw = wrap(this.yaw + clamp(d * (this.alert ? 4 : 2.2), -(this.alert ? 5 : 2.4), this.alert ? 5 : 2.4) * (this.alert ? smooth(1.5, 3, far) : smooth(3, 10, far)) * smooth(0.6, 1.8, this.idle) * dt);
     } else if (speed > 1 && p.state !== 'wall' && p.state !== 'ledge' && p.state !== 'swing' && p.move !== 'Wall jump' && p.move !== 'Wall kick') {
       const d = wrap(Math.atan2(vx, vz) - this.yaw);
       // sin() is zero running toward the camera, so it never whips round on a retreat.
@@ -134,8 +147,13 @@ export class OrbitCamera {
     }
     this.low = damp(this.low, low ? 1 : 0, low ? 20 : 4, dt);
     pivot.y -= this.low * 0.6;
-    const own = free0 + (0.04 - free0) * this.low, level = this.stage ? own + (this.stage.pitch - own) * this.fixed : own, pitch = level + (1.42 - level) * this.down;
-    const back = new Vector3(-Math.sin(this.yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(this.yaw) * Math.cos(pitch));
+    const own = free0 + (0.04 - free0) * this.low, level = this.stage ? own + (this.stage.pitch - own) * this.fixed : own, pitch0 = level + (1.42 - level) * this.down;
+    const from = (t: number) => new Vector3(-Math.sin(this.yaw) * Math.cos(t), Math.sin(t), -Math.cos(this.yaw) * Math.cos(t));
+    // Backed against the wall of an arena: look over it rather than squeeze in.
+    let up = 0;
+    if (this.watch && !this.stage) while (up < 0.75 && world.raycast(pivot, from(Math.min(1.25, pitch0 + up)), this.arena(p) + 0.3)) up += 0.15;
+    this.over = damp(this.over, up >= 0.75 ? 0 : up, up > this.over ? 7 : 2, dt);
+    const pitch = Math.min(1.42, pitch0 + this.over), back = from(pitch);
 
     // ── Collision ──
     const fast = smooth(p.T.runSpeed * 1.1, p.T.slideMax, speed);
@@ -149,9 +167,9 @@ export class OrbitCamera {
       if (h) pivot.copy(head).addScaledVector(toPivot, Math.max(0, h.t - 0.25));
     }
     let free = want;
-    const side = new Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw)), up = new Vector3().crossVectors(back, side);
+    const side = new Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw)), upward = new Vector3().crossVectors(back, side);
     for (const [a, b] of [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.22], [0, -0.22]]) {
-      const o = pivot.clone().addScaledVector(side, a).addScaledVector(up, b);
+      const o = pivot.clone().addScaledVector(side, a).addScaledVector(upward, b);
       const h = this.stage ? null : world.raycast(o, back, want + 0.3);
       if (h) free = Math.min(free, h.t - 0.3);
     }

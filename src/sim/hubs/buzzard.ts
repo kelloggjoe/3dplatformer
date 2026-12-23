@@ -199,7 +199,7 @@ export class Buzzard implements Boss {
         me.lerpVectors(this.from, this.to, Math.min(1, this.t / CROSS));
         tip(0);
         const x = p.pos.x - me.x, z = p.pos.z - me.z, s = Math.sin(this.yaw), k = Math.cos(this.yaw);
-        if (Math.abs(x * k - z * s) < SWATHE && Math.abs(x * s + z * k) < 2 && p.pos.y - c.y < 1.4 && p.pos.y > c.y - 1) a.hurt(tmp.set(p.pos.x - s, 0, p.pos.z - k), 10, 9);
+        if (Math.abs(x * k - z * s) < SWATHE && Math.abs(x * s + z * k) < 2 && p.pos.y - c.y < 1.4 && p.pos.y > c.y - 1) a.hurt(tmp.set(p.pos.x * 2 - c.x + s * 0.01, 0, p.pos.z * 2 - c.z), 7, 9); // Knocks you back toward the middle, not off the edge.
         if (this.st !== 'sweep') break;
         this.lane.a = 1;
         if (this.t > CROSS) { this.lane.on = false; this.mark.copy(c); this.next(a); }

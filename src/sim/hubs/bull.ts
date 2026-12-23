@@ -31,6 +31,8 @@ export class Bull implements Boss {
   private rage = 0;
   private speed = 0;
   private shock = -1;
+  /** This charge already hit you, so it doesn't cost him too. */
+  private spent = false;
   private body: Prop;
   private lane: Prop;
   private wave: Prop;
@@ -52,6 +54,8 @@ export class Bull implements Boss {
       { from: at(-3, 0.7, 7), to: at(-2, 0.9, 5.4), look: at(0, 1, 0), hold: 2 },
     ];
   }
+  /** Keep him in the picture: he's about to do something. */
+  get alert() { return this.st === 'windup' || this.st === 'charge'; }
   get phase() { return Math.min(2, this.max - this.hp); }
   safe() { return this.start; }
 
@@ -106,7 +110,7 @@ export class Bull implements Boss {
         const T = this.pawing;
         // He stops following you a moment before he goes: that is your cue.
         if (this.t < T - 0.3) { turn(this.t < 0.2 ? 6 : 3.6); if (dist < 9) this.backUp(8); }
-        if (this.t > T) { this.go('charge'); this.speed = [15, 18, 21][ph]; a.say('charge', me, ph); }
+        if (this.t > T) { this.go('charge'); this.spent = false; this.speed = [15, 18, 21][ph]; a.say('charge', me, ph); }
         break;
       }
       case 'charge': {
@@ -145,7 +149,7 @@ export class Bull implements Boss {
 
   private crash(a: Adventure) {
     const { bomb } = this.target(), me = this.focus;
-    if (!bomb) {
+    if (!bomb || this.spent) {
       a.say('bossStun', me);
       if (this.rage && --this.rage === 0) a.say('tick', me, 2);
       if (this.phase === 2) { this.shock = 0; this.wave.pos.copy(me).setY(this.c.y); this.wave.prev.copy(this.wave.pos); }
@@ -171,7 +175,7 @@ export class Bull implements Boss {
     const f = x * s + z * c, side = x * c - z * s, up = p.pos.y - this.c.y;
     if (Math.abs(side) > 1.5 || f < -2.3 || f > (this.st === 'charge' ? 3 : 2.3) || up > 2.7) return;
     if (up > 1.7 && p.vel.y < 0) { p.hopOff(3); a.say('bounce', p.pos, 1); return; }
-    if (this.st === 'charge') { a.hurt(me, 13, 11); return; }
+    if (this.st === 'charge') { if (a.hurt(me, 13, 11)) this.spent = true; return; }
     if (a.safe) return;
     // Otherwise just a wall of muscle.
     const push = (1.5 - Math.abs(side)) * Math.sign(side || 1), k = Math.min(1, 14 * TICK);

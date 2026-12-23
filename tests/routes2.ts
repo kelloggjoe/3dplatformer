@@ -60,9 +60,7 @@ export const hub2: Record<string, (b: Rider) => void> = {
     b.path([-4, 32], [-8, 23]); b.jumpTo(at(-13, 23)); b.settle(-13, 23); b.jumpTo(at(-17, 23)); b.settle(-17.6, 23);
     const thief = b.hub.props.find((q) => q.kind === 'thief')!, lines = b.hub.rails.filter((r) => r.closed && !r.oneWay);
     const inner = lines[1], outer = lines[0];
-    // Let them go by, then after them.
-    b.waitFor(() => thief.pos.distanceTo(p.pos) < 7);
-    b.jump(-22, 26);
+    b.wait(0.3); b.jump(-22, 26);
     b.go(-22, 32, () => p.rail === inner);
     for (let n = 0; !b.has('rustler'); n++) {
       if (n > 120 * 60) b.fail('never caught them');
@@ -111,8 +109,13 @@ export const hub2: Record<string, (b: Rider) => void> = {
   updraft(b) {
     const p = b.p; b.path([-8, 35], [-40, 35]); b.runTo(at(-41.4, 35));
     b.jump(-44, 35); vent(b, -44, 35, 13.4);
-    b.go(-68, 44, () => Math.hypot(p.pos.x + 68, p.pos.z - 44) < 1.6, { jumpHeld: true });
-    vent(b, -68, 44, 18); b.take('updraft');
+    const sky = b.hub.rails.find((q) => Math.abs(q.pts[0].x + 51) < 0.1)!;
+    b.go(-53, 40.4, () => p.rail === sky, { jumpHeld: true }, 600);
+    b.ride(sky, sky.length - 1.2);
+    b.tick({ z: 1, jump: true, jumpHeld: true });
+    b.go(-73, 114, () => p.vel.y < 0.5, { jumpHeld: true }); (b as unknown as { held: boolean }).held = false; b.tick({ z: 1 }); b.tick({ z: 1 });
+    b.jump(-73, 114); b.go(-73, 114, () => Math.hypot(p.pos.x + 73, p.pos.z - 114) < 2, { jumpHeld: true }, 900);
+    vent(b, -73, 114, 12.4); b.take('updraft');
   },
 };
 /** Rise on a vent with the poncho open. */

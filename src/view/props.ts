@@ -113,7 +113,7 @@ const KINDS: Record<string, (q: Prop, hub: HubLevel) => Drawn> = {
   plate(q) {
     const root = new THREE.Group(), m = mat(GOLD, { emissive: 0xffa000, emissiveIntensity: 0.3 });
     const o = mesh(root, cube, m, [0, 0.03, 0], [q.size * 2, 0.1, 1.6]);
-    o.castShadow = false; o.receiveShadow = true;
+    o.castShadow = false; o.receiveShadow = true; o.rotation.x = q.b;
     return { root, sync: (p) => { m.color.set(p.a ? 0x3aa394 : GOLD); m.emissiveIntensity = p.a ? 0.1 : 0.3; } };
   },
   gate(q) {
@@ -299,7 +299,9 @@ const KINDS: Record<string, (q: Prop, hub: HubLevel) => Drawn> = {
   },
   /** Everything on the train that isn't its solid sides. Built round the middle of the loop. */
   train() {
-    const root = new THREE.Group(), iron = mat(0x2a363d, { metalness: 0.3 }), red = mat(0xb8402c), brass = mat(GOLD, { metalness: 0.3, roughness: 0.35 }), glow = mat(0xffd23c, { emissive: 0xffb000, emissiveIntensity: 1.6 });
+    // Anything this close to the lens would only be in the way.
+    const near = <T extends THREE.Material>(m: T) => { m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vViewPosition.z < 3.6) discard;'); }; return m; };
+    const root = new THREE.Group(), iron = near(mat(0x2a363d, { metalness: 0.3 })), red = near(mat(0xb8402c)), brass = near(mat(GOLD, { metalness: 0.3, roughness: 0.35 })), glow = mat(0xffd23c, { emissive: 0xffb000, emissiveIntensity: 1.6 });
     const at = (a: number, r: number, y: number, parent = root) => { const g = new THREE.Group(); g.position.set(Math.sin(a) * r, y, Math.cos(a) * r); g.rotation.y = a + Math.PI / 2; parent.add(g); return g; };
     const wheels: THREE.Object3D[] = [];
     for (let i = 0; i < 5; i++) {

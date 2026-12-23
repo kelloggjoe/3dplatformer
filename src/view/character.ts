@@ -204,8 +204,11 @@ export class Character {
     this.root.rotation.y = this.yaw;
 
     // Squash and stretch as a damped spring around 1.
-    this.squashV += (-(this.squash - 1) * 420 - this.squashV * 26) * dt;
-    this.squash = clamp(this.squash + this.squashV * dt, 0.55, 1.4);
+    for (let left = Math.min(dt, 0.25); left > 0; left -= 1 / 120) {
+      const h = Math.min(left, 1 / 120);
+      this.squashV += (-(this.squash - 1) * 420 - this.squashV * 26) * h;
+      this.squash = clamp(this.squash + this.squashV * h, 0.55, 1.4);
+    }
     let sy = this.squash;
     if (!p.grounded && (s === 'air' || s === 'pound')) sy *= 1 + clamp(Math.abs(p.vel.y) * 0.006, 0, 0.13);
     const sxz = 1 / Math.sqrt(sy);

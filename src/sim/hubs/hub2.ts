@@ -80,7 +80,7 @@ export function buildHub2(): HubLevel {
     const line = [outer, inner], thief = k.prop('thief', V(0, 5.5, 30)), at = V(0, 0, 0), t = V(0, 0, 0);
     const hat = k.hat({ id: 'rustler', name: 'The Rustler', hint: 'Somebody is riding the loop line round the yard with a hat that is not theirs.', solve: 'Climb the crates to the loop line and lean forward to catch up. The rustler hops to the other track three times when you get right behind: hop after them each time.', shown: false },
       V(0, 6.5, 30), V(-17, 4.6, 23));
-    let on = 1, s = 0, rush = 0, dodges = 3, calm = 0, hop = 0;
+    let on = 1, s = 0, rush = 0, dodges = 3, calm = 0, hop = 0, pace = 12.2;
     const from = V(0, 0, 0);
     k.scripts.push((a) => {
       const got = a.has(hat), p = a.p;
@@ -88,14 +88,17 @@ export function buildHub2(): HubLevel {
       if (got) return;
       const r = line[on];
       rush = Math.max(0, rush - TICK); hop = Math.max(0, hop - TICK * 2.2);
-      s = mod(s + (12.2 + (rush > 0 ? 8 : 0)) * TICK, r.length);
+      // A thief who wants to be chased: ambles along when you're riding but nowhere near.
+      const mine = p.rail === outer || p.rail === inner, away = mine && thief.pos.distanceTo(p.pos) > 26;
+      pace += ((away ? 3 : 12.2) - pace) * 0.03;
+      s = mod(s + (pace + (rush > 0 ? 8 : 0)) * TICK, r.length);
       r.at(s, at, t);
       thief.pos.copy(at);
       if (hop > 0) { thief.pos.lerp(from.add(tmp.copy(t).multiplyScalar(14 * TICK)), hop * hop * (3 - 2 * hop)); thief.pos.y += Math.sin(hop * Math.PI) * 2; }
       thief.yaw = Math.atan2(t.x, t.z);
       const d = thief.pos.distanceTo(p.pos);
       // Only from right behind: you have to follow them across each time.
-      if (d < 7 && p.rail === line[on] && dodges > 0 && rush <= 0) {
+      if (d < 7 && p.rail === line[on] && p.vel.x * t.x + p.vel.z * t.z > 0 && dodges > 0 && rush <= 0) {
         // Spooked: onto the other line, and a burst of speed.
         dodges--; rush = 1.5; hop = 1; calm = 0;
         from.copy(thief.pos);
@@ -221,10 +224,14 @@ export function buildHub2(): HubLevel {
   {
     box(-46, -4, 30, -38, 0, 40);
     k.vent(-44, 0, 35, 2.3, 15, 12);
-    pillar(-68, 4, 44, 3.4, 9, 12);
-    k.vent(-68, 4, 44, 2.3, 17, 12);
-    k.hat({ id: 'updraft', name: 'Updraft', secret: true, needs: 'poncho', hint: 'A hat floats high over the south-west corner, with nothing under it but wind.', solve: 'After beating the train, open the poncho over the vent on the south-west corner, ride it up, glide to the second column and ride that to the hat.' },
-      V(-68, 19, 44), V(-41, 0, 35));
+    // Off the top of the wind onto a rail that hangs in the air, down it, and off the end with the poncho open.
+    const sky = new Rail([V(-51, 11.5, 39), V(-60, 9.4, 45), V(-69, 7, 55), V(-73, 6.4, 67), V(-73, 7.6, 76)]);
+    sky.oneWay = true; k.rails.push(sky);
+    pillar(-73, -3, 114, 5.6, 7, 14);
+    k.vent(-73, -3, 114, 2.6, 18, 13);
+    launcher(V(-69.2, -3, 114), V(-42, 0.1, 32), 14, 3, NORTH);
+    k.hat({ id: 'updraft', name: 'Updraft', secret: true, needs: 'poncho', hint: 'A hat floats high over the south-west corner, past the end of a rail that starts in mid-air.', solve: 'After beating the train, open the poncho over the vent on the south-west corner, ride it up and glide onto the rail that hangs in the air. Jump off the end, open the poncho and make for the second column. It lifts you to the hat.' },
+      V(-73, 15.6, 114), V(-41, 0, 35));
   }
 
   // ───────────── The Outlaw Train ─────────────

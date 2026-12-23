@@ -85,6 +85,13 @@ export function buildHub3(): HubLevel {
     k.rails.push(new Rail([V(-26.4, 0.9, 24), V(-40, 1.6, 22), V(-52.4, 1, 28)]));
     pillar(c.x, 0, c.z, 19, 4, 10);
     const at = (i: number) => { const a = Math.PI / 2 + i * ((Math.PI * 2) / 5); return V(c.x + Math.sin(a) * 13, i * 6, c.z + Math.cos(a) * 13); };
+    // Each one wakes the next, so there is no joining halfway round.
+    let woke = 0;
+    k.scripts.push((a) => {
+      const q = a.p.pos;
+      if (Math.hypot(q.x - c.x, q.z - c.z) > 45) woke = 0;
+      else if (a.p.state === 'glide' && woke < 4 && Math.hypot(q.x - at(woke).x, q.z - at(woke).z) < 3 && q.y > at(woke).y + 2 && q.y < at(woke).y + 13) woke++;
+    });
     for (let i = 0; i < 5; i++) {
       const p = at(i);
       if (i > 0 && i < 3) pillar(p.x, p.y, p.z, 2.7, p.y, 14);
@@ -94,8 +101,8 @@ export function buildHub3(): HubLevel {
       v.bare = i > 2;
       k.scripts.push((a) => {
         const u = mod(a.time - i * BEAT, BEAT * 3);
-        v.on = u < BLOW;
-        if (u < TICK && a.p.pos.distanceTo(p) < 26) a.say('poof', p);
+        v.on = u < BLOW && i <= woke;
+        if (v.on && u < TICK && a.p.pos.distanceTo(p) < 26) a.say('poof', p);
       });
     }
     pillar(c.x, 30, c.z, 4, 30, 10);
@@ -113,7 +120,9 @@ export function buildHub3(): HubLevel {
   // ───────────── Feet Off the Floor ─────────────
   {
     const c = V(-54, 0, -42);
-    launcher(V(-15.5, 0, -4.4), c.clone().add(V(12, 0.1, 10)), 9, 1.9, NORTH + 0.8);
+    launcher(V(-22.6, 0, 12), c.clone().add(V(12, 0.1, 10)), 9, 2, NORTH + 0.4);
+    // The way over, dotted in the air.
+    k.prop('trail', V(0, 0, 0)).path = Array.from({ length: 8 }, (_, i) => { const t = i / 7, b = c.clone().add(V(12, 0, 10)); return V(-22.6 + (b.x + 22.6) * t, 1 + 4 * 9 * t * (1 - t), 12 + (b.z - 12) * t); });
     pillar(c.x, 0, c.z, 24, 4, 12);
     const P = (x: number, y: number, z: number) => V(c.x + x, y, c.z + z);
     for (const [x, z] of [[-9, 0], [12, 4]]) k.vent(c.x + x, 0, c.z + z, 2.4, 17, 13);
@@ -237,7 +246,7 @@ export function buildHub3(): HubLevel {
       rock(SPOT).add(V(0, 1.1, 0)), V(SPIRE.x + 8, 34, SPIRE.z + 2));
     for (let i = 0; i < 8; i++) {
       const p = rock(i);
-      if (i === SPOT) { pillar(p.x, p.y, p.z, 2.6, 3 + (i % 3), 9); k.stake(p, (a) => { a.say('boom', p); a.reveal(hat); }, true, 'blank'); continue; }
+      if (i === SPOT) { k.mover(new CylinderGeometry(2.6, 2.2, 3 + (i % 3), 9).translate(0, -(3 + (i % 3)) / 2, 0), (_, b) => { b.pos.copy(p); }, 'shaky'); k.stake(p, (a) => { a.say('boom', p); a.reveal(hat); }, true, 'blank'); continue; }
       // The wrong ones don't take a pounding: a shake, then down they go for a while.
       const h = 3 + (i % 3);
       let hit = -1;

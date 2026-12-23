@@ -43,6 +43,10 @@ export interface Patch { name: string; pos: Vector3; solve: string; prop: Prop }
 export interface Stake { pos: Vector3; down: boolean; prop: Prop; hit?: (a: Adventure) => void }
 
 export interface Boss {
+  /** Winding up or coming at you: the camera should have it in view. */
+  alert?: boolean;
+  /** Always on the move: let the camera rest between glances. */
+  roams?: boolean;
   name: string;
   hp: number;
   readonly max: number;
@@ -115,6 +119,8 @@ export class Adventure extends Game {
   private bend = 0;
   private since = 0;
   private hurtT = 0;
+  /** In the air because something hit you: falling off now is part of the same mistake. */
+  private flung = false;
   private left = false;
 
   constructor(public hub: HubLevel, tuning: Tuning, public progress: Progress) {
@@ -154,6 +160,7 @@ export class Adventure extends Game {
   protected after() {
     this.now = this.events.slice(this.mark);
     const p = this.p, hub = this.hub;
+    if (this.hurtT < 1.5 && (p.grounded || p.rail || p.hook || p.state === 'wallrun')) this.flung = false;
     const way = Math.atan2(p.vel.x, p.vel.z), d = Math.atan2(Math.sin(way - this.course0), Math.cos(way - this.course0)) / TICK;
     this.course0 = way;
     this.bend += ((Math.hypot(p.vel.x, p.vel.z) > 2 && Math.abs(d) < 6 ? d : 0) - this.bend) * 0.06;
@@ -243,6 +250,7 @@ export class Adventure extends Game {
     this.hearts = HEARTS;
     this.fightTime = 0;
     this.hurtT = 0;
+    this.flung = false;
     fence.off = false;
     exit.open(this, false);
     this.hub.rematch.prop.on = false;
@@ -277,6 +285,7 @@ export class Adventure extends Game {
   hurt(from: Vector3, push = 11, up = 9): boolean {
     if (this.mode !== 'fight' || this.hurtT > 0) return false;
     this.hurtT = 1.7;
+    this.flung = true;
     this.hearts--;
     this.say('hurt', this.p.pos, this.hearts);
     if (this.hearts <= 0) { this.lose(); return true; }
@@ -316,9 +325,9 @@ export class Adventure extends Game {
     if (!this.clock?.stays) this.clock = null;
     if (this.mode !== 'fight') return super.respawn();
     const { boss } = this.hub, at = boss.safe(this);
-    this.hearts--;
     this.falls++;
-    this.say('hurt', this.p.pos, this.hearts);
+    if (!this.flung) { this.hearts--; this.say('hurt', this.p.pos, this.hearts); }
+    this.flung = false;
     if (this.hearts <= 0) return this.lose();
     this.p.spawn(at, Math.atan2(boss.focus.x - at.x, boss.focus.z - at.z));
     this.hurtT = 2;

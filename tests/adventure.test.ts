@@ -1,3 +1,4 @@
+import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { hub1, patch1 } from './routes1';
 import { fightBull } from './boss1';
@@ -151,6 +152,19 @@ describe.each(ROUTES.map((_, i) => i))('hub %i under random play', (i) => {
   });
 });
 
+/** Solid means solid. */
+it('the Dry Well has no way out through its walls', () => {
+  for (const y of [-0.5, -2, -5]) for (let d = 0; d < 8; d++) for (const every of [0, 17, 40]) {
+    const b = new Rider(0, {}), x = Math.sin(d * Math.PI / 4), z = Math.cos(d * Math.PI / 4);
+    b.p.spawn(new Vector3(-13, y, 10), 0);
+    for (let n = 0; n < 240; n++) {
+      b.tick({ x, z, jump: every > 0 && n % every === 0, jumpHeld: every > 0 && n % every < 20 });
+      const q = b.p.pos;
+      if (q.y < -0.2 && q.y > -9.4 && (Math.abs(q.x + 13) > 1.6 || Math.abs(q.z - 10) > 1.6)) b.fail(`through the wall, going ${x.toFixed(1)},${z.toFixed(1)}`);
+    }
+  }
+});
+
 /** Ways of cheating a fight, or being cheated by one, that have been closed off. */
 describe('boss fights stay honest', () => {
   const inFight = (i: number) => {
@@ -168,6 +182,24 @@ describe('boss fights stay honest', () => {
     const n = circle(inFight(i), r);
     console.log('circling', i, 'cost', n);
     expect(n).toBeGreaterThan(0);
+  });
+  it('one mistake costs one heart, even if it knocks you off the edge', () => {
+    const b = inFight(2), c = b.hub.arena.pos;
+    b.wait(6); b.p.spawn(c.clone().add(new Vector3(60, 2, 0)), 0); const h = b.a.hearts;
+    b.a.hurt(new Vector3(c.x, c.y, c.z), 40, 6);
+    for (let n = 0; n < 120 * 6 && !b.g.falls; n++) b.tick({ x: 1 });
+    expect(b.g.falls).toBeGreaterThan(0);
+    expect(b.a.hearts).toBe(h - 1);
+    // A plain fall still does.
+    b.wait(2.5); const k = b.a.hearts, f = b.g.falls;
+    b.p.spawn(c.clone().add(new Vector3(60, 2, 0)), 0);
+    for (let n = 0; n < 120 * 6 && b.g.falls === f; n++) b.tick({});
+    expect(k - b.a.hearts).toBe(1);
+  });
+  it('the bull does not pay for a charge that hit you', () => {
+    const b = inFight(0);
+    for (let n = 0; n < 120 * 90 && !b.a.losses; n++) { b.tick({}); expect(b.hub.boss.hp).toBe(3); }
+    expect(b.a.losses).toBe(1);
   });
   it('keeps you off the ring wall', () => {
     const b = inFight(0), c = b.hub.arena.pos;

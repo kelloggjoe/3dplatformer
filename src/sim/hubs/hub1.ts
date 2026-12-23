@@ -75,16 +75,17 @@ export function buildHub1(): HubLevel {
     for (const s of [-1, 1]) e.block(15, 24, s > 0 ? 2.5 : -9, s > 0 ? 9 : -2.5, 0, 5);
     e.block(22.8, 24, -2.5, 2.5, 0, 5);
     e.block(15, 24, -2.5, 2.5, 3.6, 5);
-    const hat = k.hat({ id: 'closing', name: 'Closing Time', hint: 'Step on the plate and the door down the hill starts to shut. Running is too slow.', solve: 'Take the pad on the east edge up the hill. Cross the plate, hold crouch and press dive to roll, press dive again for speed, and fly off the end of the road through the door.' },
+    const hat = k.hat({ id: 'closing', name: 'Closing Time', hint: 'Step on the plate and the door down the hill starts to shut. Running is too slow.', solve: 'Take the pad on the east edge up the hill. Hold crouch and press dive to roll down the slope, press dive again for speed, cross the plate at full tilt and fly off the end of the road through the door.' },
       e.P(20, 0, 1.1), V(71, 18, -45));
-    const plate = k.prop('plate', V(71, 18, -37.6), 5);
+    const plate = k.prop('plate', V(74.4, 14.62, -16), 4.6, 0.4);
+    plate.b = 0.2;
     let shut = 1;
-    const T = 10;
+    const T = 9;
     const inside = (p: Vector3) => Math.abs(p.x - 65) < 2.6 && p.z > 74.6 && p.z < 83 && p.y < 5;
     let run = 0;
     e.slab(15.2, 15.9, -2.5, 2.5, 0, 3.6, (_, o) => { o[2] = 3.55 * (1 - shut); }, 'door');
     k.scripts.push((a) => {
-      const p = a.p.pos, on = p.z > -38.6 && p.z < -36.6 && p.x > 65.5 && p.x < 76.5 && p.y < 19.5 && p.y > 17;
+      const p = a.p.pos, on = p.z > -17.4 && p.z < -14.6 && p.x > 67.5 && p.x < 80.5 && p.y < 18.5 && p.y > 13;
       plate.a = run > 0 ? 1 : 0;
       if (on && run <= 0.1 && !a.has(hat)) { run = T; a.clock = { left: T, total: T }; a.say('tick', p, 2); }
       if (on && run > 0 && run < T - 1) { run = T; a.clock = { left: T, total: T }; }
@@ -161,8 +162,7 @@ export function buildHub1(): HubLevel {
   // ───────────── The Dry Well (secret) ─────────────
   {
     for (const [x0, z0, x1, z1] of [[-15, 8, -11, 8.5], [-15, 11.5, -11, 12], [-15, 8.5, -14.5, 11.5], [-11.5, 8.5, -11, 11.5]]) {
-      box(x0, 0, z0, x1, 1, z1);
-      box(x0, -9.5, z0, x1, -4, z1);
+      box(x0, -9.5, z0, x1, 1, z1);
     }
     // A cellar, a crawl, and a balcony under the edge of town.
     box(-26, -15.5, 3, -8, -14, 17);

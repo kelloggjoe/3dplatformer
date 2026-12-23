@@ -39,6 +39,7 @@ export class Train implements Boss {
   locks: Lock[] = [];
   guns: Gun[] = [];
   body: Body;
+  readonly roams = true;
   private look: Prop;
   private parts: { car: number; prop: Prop; v: Vector3; loose: boolean }[];
   private shells: { prop: Prop; t: number }[];
@@ -56,6 +57,8 @@ export class Train implements Boss {
     k.pillar(c.x, c.y, c.z, ISLAND, 3, 48);
     // Track bed under the cars.
     k.parts.push(sector(NEAR + 0.6, FAR - 0.6, 0, Math.PI * 2, -2.3, -1.95).translate(c.x, c.y, c.z));
+    // Hot, so nobody takes it for a floor.
+    k.mover(sector(NEAR - 0.6, FAR + 0.4, 0, Math.PI * 2, -2.15, -1.9), (_, b) => { b.pos.copy(c); }, 'hot');
     this.loop = this.ring(0, Math.PI * 2, true);
     this.arcs = [0, 1, 2].map((i) => this.ring((i * Math.PI * 2) / 3 + 0.2, ((i + 1) * Math.PI * 2) / 3 - 0.2, false));
     this.arcs.forEach((r, i) => { r.hidden = true; r.next = this.arcs[(i + 1) % 3]; });
@@ -68,7 +71,8 @@ export class Train implements Boss {
     this.hook = k.hook(c.x, c.y, c.z);
     this.hook.off = true;
     const place = (car: number) => {
-      for (const at of [-0.17, 0, 0.17]) this.locks.push({ car, at, prop: k.prop('lamp', c, 1, 0, false), lit: false });
+      // The first car has a single lock, right in the middle: one jump, one run, one ring.
+      for (const at of car === 2 ? [0] : [-0.17, 0, 0.17]) this.locks.push({ car, at, prop: k.prop('lamp', c, 1, 0, false), lit: false });
     };
     for (const car of [2, 1, 3, 4]) place(car);
     const gun = (car: number, at: number, phase: number) => {
@@ -105,7 +109,7 @@ export class Train implements Boss {
   get target() { return this.targets.find((q) => this.locks.some((l) => l.car === q && !l.lit)) ?? this.targets[this.targets.length - 1]; }
   /** 0..1 as a gun heats up, above 1 while it fires. */
   heat(g: Gun, t = this.t) {
-    if (this.st !== 'run' || !this.targets.includes(g.car)) return 0;
+    if (this.st !== 'run' || this.phase === 0 || !this.targets.includes(g.car)) return 0;
     const u = (t + g.phase) % 2.6;
     return u < 1.2 ? 0 : u < 1.8 ? (u - 1.2) / 0.6 : 2;
   }
@@ -275,7 +279,7 @@ export class Train implements Boss {
       l.prop.yaw = this.turn + l.car * PITCH + l.at + Math.PI; l.prop.a = l.lit ? 1 : 0;
     }
     for (const g of this.guns) {
-      g.prop.on = !this.gone && (this.st === 'run' ? on.includes(g.car) : false);
+      g.prop.on = !this.gone && this.phase > 0 && this.st === 'run' && on.includes(g.car);
       this.spot(g.car, g.at, NEAR, 0, g.prop.pos);
       g.prop.yaw = this.turn + g.car * PITCH + g.at + Math.PI; g.prop.a = this.heat(g);
     }

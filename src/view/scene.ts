@@ -159,7 +159,7 @@ export class SceneView {
 
     const shade = (m: THREE.Mesh) => { m.castShadow = m.receiveShadow = true; s.add(m); return m; };
     shade(new THREE.Mesh(level.groundGeometry, gridMaterial(C.top, C.wall)));
-    const looks = { plain: gridMaterial(C.mover, 0x1f8a78), shaky: gridMaterial(0xf6c78a, 0xb9672c), door: gridMaterial(0xe59a4c, 0x9a4a2a), train: gridMaterial(0x5b6b74, 0x33434c), bomb: gridMaterial(0x5a2a2a, 0x2a1a22), crack: gridMaterial(0xc9b088, 0x7d6748), plate: gridMaterial(0xffd66b, 0xc48a1c) };
+    const looks = { plain: gridMaterial(C.mover, 0x1f8a78), shaky: gridMaterial(0xf6c78a, 0xb9672c), door: gridMaterial(0xe59a4c, 0x9a4a2a), train: gridMaterial(0x5b6b74, 0x33434c), bomb: gridMaterial(0x5a2a2a, 0x2a1a22), crack: gridMaterial(0xc9b088, 0x7d6748), plate: gridMaterial(0xffd66b, 0xc48a1c), hot: gridMaterial(0xe8603c, 0x8c2f1c) };
     for (const m of level.movers) this.movers.push(shade(new THREE.Mesh(m.geometry, looks[m.look ?? 'plain'])));
 
     const pad = new THREE.MeshStandardMaterial({ color: C.spring, roughness: 0.45 });

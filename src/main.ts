@@ -162,7 +162,11 @@ input.onCommand = (c) => {
   else if (c === 'trial' && playing && !story()) startCourse(game.course);
   else if (c === 'recenter') camera.recenter();
 };
-$('play').onclick = () => setPlaying(true);
+$('play').onclick = () => {
+  // A new game arrives in the first hub the way you arrive in the others.
+  if (!everPlayed && progress.time === 0 && story()) goHub(0, true);
+  setPlaying(true);
+};
 $('homeBtn').onclick = () => { setPlaying(true); story()?.home(); };
 let sure = false;
 $('wipe').onclick = () => {
@@ -460,6 +464,7 @@ function update(real: number) {
 
   hero.update(dt, p, drawn);
   camera.watch = a && a.mode === 'fight' ? a.hub.boss.focus : null;
+  camera.alert = !!a?.hub.boss.alert; camera.roams = !!a?.hub.boss.roams;
   camera.peer = a ? a.peer : 0;
   camera.gaze = a ? a.gaze : null;
   camera.stage = a ? a.stage : null;

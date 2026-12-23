@@ -38,12 +38,12 @@ export class StoryUI {
     show($('fight'), fight);
     if (fight) {
       const b = hub.boss;
-      set($('bossName'), b.name);
       const pips = $('bossPips'), hearts = $('hearts');
       if (pips.childElementCount !== b.max) pips.replaceChildren(...Array.from({ length: b.max }, () => el('i')));
       if (hearts.childElementCount !== HEARTS) hearts.replaceChildren(...Array.from({ length: HEARTS }, () => el('i')));
       [...pips.children].forEach((c, i) => c.classList.toggle('gone', i >= b.hp));
       [...hearts.children].forEach((c, i) => c.classList.toggle('gone', i >= a.hearts));
+      pips.setAttribute('aria-label', `${b.name}: ${b.hp} of ${b.max}`);
       hearts.setAttribute('aria-label', `${a.hearts} hearts`);
     }
     show($('timer'), !!a.clock);

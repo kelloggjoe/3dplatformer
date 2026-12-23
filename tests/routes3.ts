@@ -61,7 +61,7 @@ export const hub3: Record<string, (b: Rider) => void> = {
   },
   stars(b) {
     const c = at(-54, -42), P = (x: number, z: number) => at(c.x + x, c.z + z);
-    b.path([-9, 22], [-13, 12], [-9.4, 8], [-8, -3]); b.pad(-15.5, -4.4);
+    b.path([-9, 24], [-19, 16]); b.pad(-22.6, 12);
     b.settle(P(-6, 0).x, P(-6, 0).z); const A = P(-9, 0), B = P(12, 4);
     b.jump(A.x, A.z); vent(b, A.x, A.z, 16);
     for (const [x, z] of [[0, -11], [8, -5]]) flyTo(b, P(x, z).x, P(x, z).z, 1);

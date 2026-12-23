@@ -28,14 +28,14 @@ A town on a mesa. Every place is one hop off the main street.
 | Hat | Idea | Teach, test, twist |
 |---|---|---|
 | Top of the Tower | Climb | Crates, then ledges and a wall-jump shaft, then sweeping arms near the roof |
-| Closing Time | Momentum against a clock | An open slope, then bends, then a leap over a gap before the door shuts |
+| Closing Time | Momentum against a clock | An untimed slope to get rolling, then the plate starts the clock: bends, posts and a leap before the door shuts |
 | The Big Wheel | Timing a moving hook | One fixed ring over a net, two over the canyon, then ride a windmill blade over the top |
 | Shoo, Fly | Bounces that grow with the chain | Three drones on solid ground, a crossing, then a spiral only a live chain can climb |
 | Pound for Pound | Planning a route through town | One stake starts the clock, four more wait on roofs, ledges and across a gap |
 | *The Dry Well* (secret) | Exploring | Drop down the well, crawl out under the town |
 | *Spurs Required* (secret, needs boots) | Coming back | A rail runs off the tower to a hat you can see from the start |
 
-**Boss, the Bull.** Round ring, twelve wall sections, every other one packed with dynamite. The bull turns to follow you, paws the ground, then charges in a straight line. Stand so the line behind you meets dynamite, then get out of the way. Plain wall only stuns him for a moment. After one hit he charges twice in a row; after two, three times, and each crash sends out a ring you must jump.
+**Boss, the Bull.** Round ring, twelve wall sections, every other one packed with dynamite. The bull turns to follow you, paws the ground, then charges in a straight line. Stand so the line behind you meets dynamite, then get out of the way. Plain wall only stuns him for a moment, and so does hitting you. After one hit he charges twice in a row; after two, three times, and each crash sends out a ring you must jump.
 Exit: a long rail out of the ring.
 
 ## Hub 2: Switchback Junction
@@ -50,9 +50,9 @@ A rail yard hung in a canyon, with the outlaw train circling its own loop the wh
 | High Water | Escape upward | Step on the plate in the glass tower and it floods: wall runs between ledges, wall jumps up the middle, one last run. Seen side on, water and route together |
 | Beat the Spark | Everything in a row against a visible rival | A fuse burns across your path: rail, rings, drones, walls, roll, and a ground pound to stamp it out |
 | *Tapped Out* (secret) | Breaking in | One water tank has a cracked lid. Ground pound it |
-| *Updraft* (secret, needs poncho) | Coming back | A column of wind with a hat floating at the top |
+| *Updraft* (secret, needs poncho) | Rail into glide | Up a column of wind, onto a rail that hangs in the air, off its end and across to a second column |
 
-**Boss, the Outlaw Train.** Ride the inner loop to catch the train, hop to its side, and run along the lit panels past the guns to spring the locks. A gold ring swings out: lasso it and tear the part off. Three parts. Round two adds guns that fire in step, one burst and one pause, round three breaks the rail loop and splits the locks between two cars. Standing about on the island draws shells, and the roof blows steam.
+**Boss, the Outlaw Train.** Ride the inner loop to catch the train, hop to its side, and run along the lit panels past the guns to spring the locks. A gold ring swings out: lasso it and tear the part off. Three parts. Round one is one lock and no guns. Round two adds guns that fire in step, one burst and one pause, round three breaks the rail loop and splits the locks between two cars. Standing about on the island draws shells, and the roof blows steam.
 Exit: a vent opens, the poncho opens, and you drift away.
 
 ## Hub 3: High Lonesome
@@ -62,7 +62,7 @@ Islands around a spire, stacked high, joined by wind.
 | Hat | Idea | Teach, test, twist |
 |---|---|---|
 | First Flight | Gliding | One vent over solid ground, a chain of vents, then a small moving target |
-| Old Faithful | Waiting for the right moment | Geysers around a crater blow in turn: be on the next one when it goes |
+| Old Faithful | Waiting for the right moment | Geysers around a crater blow in turn: be on the next one when it goes. Each one you ride wakes the next |
 | The Long Drop | Going down | Fall through a shaft past burning floors that turn, hanging under the poncho until the hole comes round. The last two floors turn opposite ways |
 | Feet Off the Floor | Planning in the air | Six stars, one flight, no landing |
 | Storm Chaser | Riding something that moves | A dust devil carries you. Stay in it on a straight run, get off and take the walls while it goes through a cliff, then the rings and drones, then ride it under low wires |
@@ -84,7 +84,7 @@ One cloth patch per hub, apart from the hats and much harder to reach. A found p
 
 ## Boss rules
 
-Three hearts, in boss fights only. Lose them and the fight restarts at once in the same place. Every attack is shown on the floor, in the pose and in the sound before it can hurt. Aimed attacks lead a moving target, so running in circles is not an answer.
+Three hearts, in boss fights only. One mistake costs one heart, even if it knocks you off the edge. Lose them and the fight restarts at once in the same place. Every attack is shown on the floor, in the pose and in the sound before it can hurt. Aimed attacks lead a moving target, so running in circles is not an answer.
 
 ## Words on screen
 

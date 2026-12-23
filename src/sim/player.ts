@@ -1533,6 +1533,9 @@ export class Player {
       cap0.set(stand.x, stand.y + STEP + RADIUS, stand.z);
       cap1.set(stand.x, stand.y + HEIGHT - RADIUS, stand.z);
       if (this.world.deepest(cap0, cap1, RADIUS - 0.04)) return null;
+      // And open air on the way over? Tops buried inside another block are not ledges.
+      const over = new Vector3(this.pos.x, stand.y + 0.5, this.pos.z), way = new Vector3(stand.x - over.x, 0, stand.z - over.z), far = way.length();
+      if (far > 0.01 && this.world.raycast(over, way.divideScalar(far), far)) return null;
       return { n, edge: h.point, top: top.point.y, stand, body: top.body, t: h.t };
     }
     return null;
