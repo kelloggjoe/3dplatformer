@@ -1,0 +1,222 @@
+import { CapsuleGeometry, Group, Mesh, MeshStandardMaterial, Object3D, SphereGeometry, Vector3 } from 'three';
+import type { Player } from '../sim/player';
+
+const TAU = Math.PI * 2;
+const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
+const wrap = (x: number) => Math.atan2(Math.sin(x), Math.cos(x));
+const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
+type P3 = [number, number, number];
+
+/**
+ * A stand-in body, fully procedural. Floating hands and feet make every state readable at a
+ * glance without a rig, and nothing here feeds back into the simulation.
+ */
+export class Character {
+  root = new Group();
+  private spin = new Group();
+  private body = new Group();
+  private hands: Object3D[] = [];
+  private feet: Object3D[] = [];
+  private mats: MeshStandardMaterial[] = [];
+
+  private yaw = 0;
+  private phase = 0;
+  private squash = 1;
+  private squashV = 0;
+  private lean = 0;
+  private roll = 0;
+  private pitch = 0;
+  private pop = 0;
+  private flip = 0;
+  private flipAxis: 'x' | 'z' | 'y' = 'x';
+  private flipFrom = 0;
+  private flipDur = 0;
+  private flipT = 1;
+  private drop = 0;
+  private lastSpeed = 0;
+  private idle = 0;
+
+  constructor() {
+    const mat = (color: number, roughness = 0.55) => {
+      const m = new MeshStandardMaterial({ color, roughness });
+      this.mats.push(m);
+      return m;
+    };
+    const coral = mat(0xf0503c), cream = mat(0xfff3e0), dark = mat(0x20303a, 0.25);
+    const add = (parent: Object3D, g: SphereGeometry | CapsuleGeometry, m: MeshStandardMaterial, p: P3, s: P3 = [1, 1, 1]) => {
+      const o = new Mesh(g, m);
+      o.position.set(...p); o.scale.set(...s);
+      o.castShadow = true;
+      parent.add(o);
+      return o;
+    };
+    const ball = new SphereGeometry(1, 24, 16);
+    add(this.body, new CapsuleGeometry(0.27, 0.24, 8, 24), coral, [0, -0.06, 0]);
+    add(this.body, ball, cream, [0, 0.45, 0], [0.31, 0.29, 0.3]);
+    add(this.body, ball, dark, [0, 0.47, 0.13], [0.25, 0.13, 0.2]);
+    add(this.body, ball, coral, [0, 0.62, -0.05], [0.27, 0.15, 0.27]);
+    for (const s of [-1, 1]) {
+      this.hands.push(add(this.body, ball, cream, [s * 0.42, -0.08, 0], [0.11, 0.11, 0.11]));
+      this.feet.push(add(this.body, ball, dark, [s * 0.16, -0.68, 0], [0.12, 0.1, 0.19]));
+    }
+    // The pivot sits at the waist so flips turn around the body's centre.
+    this.spin.position.y = 0.78;
+    this.spin.add(this.body);
+    this.root.add(this.spin);
+  }
+
+  reset(p: Player) { this.yaw = p.facing; this.pop = 0; this.flipT = 1; this.squash = 1; this.squashV = 0; }
+  addPop(y: number) { this.pop = clamp(this.pop - y, -0.6, 0.6); }
+  kick(v: number) { this.squashV += v; }
+
+  /** Starts a somersault of `turns` about an axis, eased out over `dur` seconds. */
+  private tumble(axis: 'x' | 'y' | 'z', turns: number, dur: number) {
+    this.flipAxis = axis; this.flipFrom = turns * TAU; this.flipDur = dur; this.flipT = 0;
+  }
+
+  onMove(move: string) {
+    this.flipT = 1;
+    this.kick(5.5);
+    if (move === 'Triple jump') this.tumble('x', 2, 0.85);
+    else if (move === 'Backflip') this.tumble('x', -1, 0.75);
+    else if (move === 'Side flip') this.tumble('z', 1, 0.62);
+    else if (move === 'Rollout') this.tumble('x', 1, 0.42);
+    else if (move === 'Pound jump') this.tumble('y', 2, 0.9);
+    else if (move === 'Spring') this.tumble('y', 1, 0.7);
+    else if (move === 'Ground pound') this.tumble('x', 1, 0.2);
+    else if (move === 'Wall jump') this.tumble('y', 1, 0.36);
+  }
+
+  setOpacity(o: number) {
+    this.root.visible = o > 0.02;
+    for (const m of this.mats) { m.transparent = o < 0.99; m.opacity = o; m.depthWrite = o > 0.5; }
+  }
+
+  update(dt: number, p: Player, pos: Vector3) {
+    const s = p.state, sp = p.speed, run = sp / p.T.runSpeed;
+    this.idle += dt;
+    this.pop = damp(this.pop, 0, 18, dt);
+    this.root.position.set(pos.x, pos.y + this.pop, pos.z);
+
+    const turn = wrap(p.facing - this.yaw);
+    this.yaw = wrap(this.yaw + turn * (1 - Math.exp(-26 * dt)));
+    this.root.rotation.y = this.yaw;
+
+    // Squash and stretch as a damped spring around 1.
+    this.squashV += (-(this.squash - 1) * 420 - this.squashV * 26) * dt;
+    this.squash = clamp(this.squash + this.squashV * dt, 0.55, 1.4);
+    let sy = this.squash;
+    if (!p.grounded && (s === 'air' || s === 'pound')) sy *= 1 + clamp(Math.abs(p.vel.y) * 0.006, 0, 0.13);
+    const sxz = 1 / Math.sqrt(sy);
+    this.root.scale.set(sxz, sy, sxz);
+
+    // ── Pose ──
+    let pitch = 0, roll = 0, drop = 0;
+    let H: [P3, P3] = [[-0.42, -0.08, 0.02], [0.42, -0.08, 0.02]];
+    let F: [P3, P3] = [[-0.16, -0.68, 0.02], [0.16, -0.68, 0.02]];
+    let rate = 24;
+    const accel = (sp - this.lastSpeed) / Math.max(dt, 1e-3);
+    this.lastSpeed = sp;
+
+    if (s === 'run' || s === 'skid') {
+      if (s === 'skid') {
+        pitch = -0.42;
+        H = [[-0.5, 0.12, 0.2], [0.5, 0.12, 0.2]];
+        F = [[-0.18, -0.6, 0.38], [0.18, -0.62, 0.2]];
+      } else if (sp > 0.25) {
+        // Stride length grows with speed, so feet match the ground at any pace.
+        const stride = 1.15 + 1.55 * Math.min(1.4, run);
+        this.phase = (this.phase + (sp * dt) / stride) % 1;
+        const a = this.phase * TAU, k = Math.min(1, 0.25 + run * 0.85);
+        const foot = (o: number, x: number): P3 => {
+          const c = Math.sin(a + o), l = Math.cos(a + o);
+          return [x, -0.68 + Math.max(0, l) * 0.34 * k, c * 0.46 * k];
+        };
+        F = [foot(0, -0.14), foot(Math.PI, 0.14)];
+        const arm = (o: number, x: number): P3 => {
+          const c = Math.sin(a + o);
+          return [x * (1 - 0.12 * k), -0.02 + Math.abs(c) * 0.13 * k, c * 0.42 * k];
+        };
+        H = [arm(Math.PI, -0.42), arm(0, 0.42)];
+        drop = Math.abs(Math.sin(a)) * 0.07 * k - 0.02;
+        rate = 60;
+      } else {
+        const b = Math.sin(this.idle * 2.6);
+        drop = b * 0.012;
+        H[0][1] += b * 0.015; H[1][1] += b * 0.015;
+      }
+    } else if (s === 'crouch') {
+      drop = -0.3; pitch = 0.25;
+      const a = (this.phase = (this.phase + sp * dt * 0.7) % 1) * TAU, k = sp > 0.3 ? 0.16 : 0;
+      F = [[-0.22, -0.38, Math.sin(a) * k], [0.22, -0.38, -Math.sin(a) * k]];
+      H = [[-0.34, -0.2, 0.26 - Math.sin(a) * k], [0.34, -0.2, 0.26 + Math.sin(a) * k]];
+    } else if (s === 'slide' || s === 'steep') {
+      drop = -0.42; pitch = -0.75;
+      F = [[-0.14, -0.55, 0.25], [0.16, -0.6, 0.05]];
+      H = [[-0.52, 0.02, -0.2], [0.5, 0.22, 0]];
+    } else if (s === 'dive' || s === 'belly') {
+      pitch = s === 'dive' ? clamp(1.15 - p.vel.y * 0.045, 0.8, 1.75) : 1.5;
+      drop = s === 'belly' ? -0.5 : -0.25;
+      H = [[-0.24, 0.72, 0.12], [0.24, 0.72, 0.12]];
+      F = [[-0.15, -0.72, -0.04], [0.15, -0.68, 0.06]];
+    } else if (s === 'poundStart') {
+      H = [[-0.32, -0.1, 0.25], [0.32, -0.1, 0.25]]; F = [[-0.14, -0.38, 0.22], [0.14, -0.38, 0.22]];
+    } else if (s === 'pound' || s === 'poundLand') {
+      drop = s === 'poundLand' ? -0.36 : 0;
+      H = [[-0.46, 0.5, 0], [0.46, 0.5, 0]]; F = [[-0.2, -0.3, 0.38], [0.2, -0.3, 0.38]];
+    } else if (s === 'wall') {
+      pitch = 0.1;
+      H = [[-0.4, 0.28, -0.24], [0.4, 0.02, -0.26]]; F = [[-0.18, -0.5, -0.2], [0.16, -0.7, -0.16]];
+    } else if (s === 'ledge') {
+      const w = Math.sin(this.idle * 12) * Math.min(0.08, sp * 0.05);
+      H = [[-0.26 + w, 0.62, 0.3], [0.26 + w, 0.62, 0.3]]; F = [[-0.13, -0.66, 0.08], [0.13, -0.6, 0.14]];
+    } else if (s === 'mantle') {
+      pitch = 0.5;
+      H = [[-0.34, 0.05, 0.34], [0.34, 0.05, 0.34]]; F = [[-0.15, -0.6, -0.1], [0.15, -0.35, 0.25]];
+    } else {
+      const up = p.vel.y > 0;
+      rate = 16;
+      if (p.move === 'Long jump') {
+        pitch = 0.55;
+        H = [[-0.46, 0.05, -0.42], [0.46, 0.05, -0.42]]; F = [[-0.16, -0.6, 0.42], [0.16, -0.62, -0.36]];
+      } else if (this.flipT < 0.9 && this.flipAxis === 'x') {
+        H = [[-0.34, -0.16, 0.24], [0.34, -0.16, 0.24]]; F = [[-0.14, -0.42, 0.2], [0.14, -0.42, 0.2]];
+      } else if (up) {
+        const lead = p.move === 'Double jump' ? 1 : 0;
+        H = [[-0.42, 0.05, -0.12], [0.42, 0.05, -0.12]];
+        H[lead] = [lead ? 0.38 : -0.38, 0.6, 0.16];
+        F = [[-0.15, -0.68, -0.14], [0.15, -0.68, -0.14]];
+        F[1 - lead] = [lead ? -0.15 : 0.15, -0.42, 0.24];
+        pitch = 0.08;
+      } else {
+        const w = Math.sin(this.idle * 22) * clamp((-p.vel.y - 12) / 14, 0, 1) * 0.12;
+        H = [[-0.56, 0.24 + w, 0], [0.56, 0.24 - w, 0]]; F = [[-0.2, -0.6, 0.16], [0.18, -0.68, -0.1]];
+        pitch = -0.05;
+      }
+    }
+    const leaning = s === 'run';
+    this.lean = damp(this.lean, leaning ? clamp(run * 0.16 + accel * 0.006, -0.3, 0.42) : 0, 12, dt);
+    roll = leaning || s === 'slide' ? clamp(-turn * 26 * 0.028 * Math.min(1, run), -0.4, 0.4) : 0;
+    this.roll = damp(this.roll, roll, 9, dt);
+    this.pitch = damp(this.pitch, pitch, 20, dt);
+    this.drop = damp(this.drop, drop, rate, dt);
+
+    if (this.flipT < 1) {
+      this.flipT = Math.min(1, this.flipT + dt / this.flipDur);
+      const e = 1 - (1 - this.flipT) ** 1.7;
+      this.flip = this.flipFrom * e;
+    } else this.flip = 0;
+    this.spin.rotation.set(
+      this.pitch + this.lean + (this.flipAxis === 'x' ? this.flip : 0),
+      this.flipAxis === 'y' ? this.flip : 0,
+      this.roll + (this.flipAxis === 'z' ? this.flip : 0),
+    );
+    this.spin.position.y = 0.78 + this.drop;
+    const k = 1 - Math.exp(-rate * dt);
+    for (let i = 0; i < 2; i++) {
+      this.hands[i].position.lerp(tmp.set(...H[i]), k);
+      this.feet[i].position.lerp(tmp.set(...F[i]), k);
+    }
+  }
+}
+const tmp = new Vector3();

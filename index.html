@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Platformer movement gym</title>
+<meta name="claude:search" content="A playable 3D platformer movement prototype in the browser. The player runs, chains triple jumps, wall jumps, dives, slides and grabs ledges around a floating greybox course, with a time trial, a ghost and live tuning sliders for every physics value. Works with keyboard and mouse, gamepad or touch. Similar in style to a 3D Mario movement test level.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="hud">
+  <div id="trial" hidden><b id="clock">0.00</b><span id="split"></span></div>
+  <div id="corner">
+    <button id="tuneBtn" type="button">Tune</button>
+    <button id="pauseBtn" type="button">Pause</button>
+  </div>
+  <div id="call" aria-live="off"></div>
+  <div id="telemetry" hidden>
+    <canvas id="graph" width="480" height="112"></canvas>
+    <dl>
+      <dt>Speed</dt><dd id="tSpeed"></dd><dt>Vertical</dt><dd id="tVert"></dd>
+      <dt>State</dt><dd id="tState"></dd><dt>Last</dt><dd id="tLast"></dd>
+    </dl>
+  </div>
+  <div id="touch" hidden>
+    <button id="tCrouch" type="button">Crouch</button>
+    <button id="tDive" type="button">Dive</button>
+    <button id="tJump" type="button">Jump</button>
+  </div>
+</div>
+
+<aside id="panel" hidden aria-label="Tuning"></aside>
+
+<main id="menu">
+  <section>
+    <h1 id="menuTitle">Movement gym</h1>
+    <p id="menuText">Greybox build for judging how the controls feel. Roam the stations, or run through the ring ahead of you to start the time trial.</p>
+    <div class="go"><button id="play" type="button">Play</button><button id="trialBtn" type="button">Go to time trial</button></div>
+    <p id="best"></p>
+  </section>
+  <section class="moves">
+    <table>
+      <thead><tr><th></th><th>Keyboard, mouse</th><th>Gamepad</th></tr></thead>
+      <tbody>
+        <tr><th>Move, look</th><td><kbd>WASD</kbd> Mouse or arrows</td><td>Sticks</td></tr>
+        <tr><th>Jump</th><td><kbd>Space</kbd></td><td><kbd>A</kbd></td></tr>
+        <tr><th>Crouch</th><td><kbd>Shift</kbd> <kbd>C</kbd> Right click</td><td>Triggers</td></tr>
+        <tr><th>Dive</th><td><kbd>E</kbd> Click</td><td><kbd>X</kbd></td></tr>
+        <tr><th>Camera behind</th><td><kbd>Q</kbd></td><td>Right stick press</td></tr>
+        <tr><th>Reset, trial start</th><td><kbd>R</kbd> <kbd>T</kbd></td><td><kbd>View</kbd> for trial</td></tr>
+        <tr><th>Tuning panel</th><td><kbd>Tab</kbd></td><td></td></tr>
+      </tbody>
+    </table>
+    <dl>
+      <dt>Double, triple jump</dt><dd>Jump again as you land, three in a row at a run</dd>
+      <dt>Long jump</dt><dd>Running, crouch then jump</dd>
+      <dt>Backflip</dt><dd>Standing, crouch then jump</dd>
+      <dt>Side flip</dt><dd>Reverse direction at speed, then jump</dd>
+      <dt>Wall jump</dt><dd>Jump beside a wall in the air</dd>
+      <dt>Ground pound</dt><dd>Crouch in the air. Jump on impact for more height, or dive to cancel</dd>
+      <dt>Slide</dt><dd>Hold crouch at a run. Hills make you faster</dd>
+      <dt>Rollout</dt><dd>Jump out of a dive's belly slide</dd>
+    </dl>
+  </section>
+</main>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

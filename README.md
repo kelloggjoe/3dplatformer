@@ -1,0 +1,32 @@
+# 3D platformer: movement gym
+
+A greybox prototype for getting the controls right before any art or level design. Runs in a browser with keyboard and mouse, gamepad or touch.
+
+```bash
+npm install
+npm run dev      # play at the printed address
+npm test         # movement, course and level-metric tests
+npm run build    # one self-contained dist/index.html, works from file://
+```
+
+## How it's put together
+
+- `src/sim/` is the game: a kinematic character controller, triangle collision and the level. It ticks at a fixed 120 Hz, has no rendering or DOM code, and is deterministic, so tests and bots drive it directly.
+- `src/view/` draws it: interpolation, camera, procedural animation and effects. Nothing here affects the simulation.
+- `src/sim/tuning.ts` holds every feel constant. The in-game panel (Tab) edits them live, and "Copy values" exports JSON to paste back into `DEFAULTS`.
+
+## Feel decisions
+
+| Problem | What the controller does |
+| --- | --- |
+| Tuning gravity breaks level metrics | Jumps are authored as heights; launch speed is derived, including the apex hang |
+| Floaty or stiff arcs | Normal rise, half gravity at the apex, 1.45x fall, 2.9x when jump is released early |
+| "I pressed jump!" | 0.10 s coyote time, 0.13 s jump buffer, presses latched so no tick can miss them |
+| "I meant a long jump" | Crouch landing up to 0.06 s after jump converts it, instead of ground pounding |
+| Near misses | Feet hang over edges, small ledges vault, bigger ones are grabbed, ceiling corners slip past |
+| Lost momentum | Speed above the run cap is kept while you hold into it; slopes and platforms add to jumps and never subtract |
+| Free wall climbing | Repeated kicks off the same wall gain less each time |
+| Judging a landing | Drop shadow and ring straight below the player |
+| Camera sickness | Ordinary jumps don't move the view; drift behind the player pauses when you steer the camera |
+
+`tests/metrics.test.ts` checks that each gap and block in the level can be cleared by the move painted on its sign. `tests/bot.ts` plays the full time trial.

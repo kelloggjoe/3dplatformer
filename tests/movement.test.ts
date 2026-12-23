@@ -1,0 +1,240 @@
+import { BoxGeometry, Vector3 } from 'three';
+import { describe, expect, it } from 'vitest';
+import { DEFAULTS as T } from '../src/sim/tuning';
+import { boxGeo, DT, FLOOR, Rig } from './helpers';
+
+const FWD = { z: 1 };
+const JUMP = { jump: true, jumpHeld: true };
+const settled = (geos?: Parameters<typeof mk>[0], tuning = {}, at?: Vector3) => mk(geos, tuning, at);
+function mk(geos = [FLOOR], tuning = {}, at?: Vector3) { const r = new Rig(geos, tuning, at); r.step({}, 10); expect(r.p.grounded).toBe(true); return r; }
+
+describe('running', () => {
+  it('reaches top speed in under a quarter second and stops in under a fifth', () => {
+    const r = settled();
+    expect(r.until(() => r.p.speed > T.runSpeed * 0.97, FWD)).toBeLessThan(0.25);
+    r.step(FWD, 60);
+    expect(r.p.speed).toBeCloseTo(T.runSpeed, 2);
+    expect(r.until(() => r.p.speed === 0)).toBeLessThan(0.2);
+  });
+  it('moves on the first tick of input', () => {
+    const r = settled();
+    r.step(FWD);
+    expect(r.p.pos.z).toBeGreaterThan(0);
+  });
+  it('skids on a hard reversal, and jumping out of the skid side flips', () => {
+    const r = settled();
+    r.step(FWD, 60).step({ z: -1 }, 3);
+    expect(r.p.state).toBe('skid');
+    r.step({ z: -1, ...JUMP });
+    expect(r.p.move).toBe('Side flip');
+    expect(r.p.vel.z).toBeLessThan(0);
+  });
+  it('climbs stairs without losing speed and never leaves the ground', () => {
+    const stairs = Array.from({ length: 10 }, (_, i) => boxGeo(-3, 0, 5 + i * 0.7, 3, (i + 1) * 0.3, 20));
+    const r = settled([FLOOR, ...stairs]);
+    r.until(() => r.p.pos.z > 13, FWD);
+    expect(r.p.pos.y).toBeCloseTo(3, 2);
+    expect(r.p.speed).toBeCloseTo(T.runSpeed, 1);
+    expect(r.log).not.toContain('land');
+  });
+  it('is stopped by walls and slides along them', () => {
+    const r = settled([FLOOR, boxGeo(-50, 0, 5, 50, 5, 6)]);
+    r.step({ x: 0.7, z: 0.7 }, 240);
+    expect(r.p.pos.z).toBeLessThan(5 - 0.37);
+    expect(r.p.pos.z).toBeGreaterThan(5 - 0.4);
+    expect(r.p.pos.x).toBeGreaterThan(6);
+  });
+});
+
+describe('jumping', () => {
+  const height = (r: Rig, held: boolean) => {
+    const y0 = r.p.pos.y; let top = 0;
+    r.step({ jump: true, jumpHeld: held });
+    while (!r.p.grounded) { r.step({ jumpHeld: held }); top = Math.max(top, r.p.pos.y - y0); }
+    return top;
+  };
+  it('peaks at exactly the tuned height when held', () => {
+    for (const h of [1.5, 2.5, 4]) expect(height(settled(undefined, { jumpHeight: h }), true)).toBeCloseTo(h, 1);
+  });
+  it('gives a much lower hop when tapped', () => {
+    const tap = height(settled(), false);
+    expect(tap).toBeGreaterThan(0.5);
+    expect(tap).toBeLessThan(T.jumpHeight * 0.5);
+  });
+  it('chains 1-2-3 when timed on landing', () => {
+    const r = settled();
+    r.step(FWD, 60);
+    for (let i = 0; i < 3; i++) { r.step({ ...FWD, ...JUMP }); r.until(() => r.p.grounded, { ...FWD, jumpHeld: true }); }
+    expect(r.log.filter((e) => e.startsWith('jump:'))).toEqual(['jump:Jump', 'jump:Double jump', 'jump:Triple jump']);
+  });
+  it('drops the chain if you wait too long', () => {
+    const r = settled();
+    r.step(JUMP); r.until(() => r.p.grounded); r.step({}, Math.ceil(T.chainWindow / DT) + 2); r.step(JUMP);
+    expect(r.log.filter((e) => e.startsWith('jump:'))).toEqual(['jump:Jump', 'jump:Jump']);
+  });
+  it('honours coyote time to the tick', () => {
+    const run = (late: number) => {
+      const r = settled([boxGeo(-5, -2, -5, 5, 0, 5)]);
+      r.until(() => !r.p.grounded, FWD);
+      r.step(FWD, late).step({ ...FWD, ...JUMP });
+      return r.p.move;
+    };
+    const ticks = Math.round(T.coyoteTime / DT);
+    expect(run(ticks - 2)).toBe('Jump');
+    expect(run(ticks + 1)).toBe('Fall');
+  });
+  it('buffers a jump pressed before landing', () => {
+    const r = settled();
+    r.step(JUMP); r.until(() => r.p.vel.y < 0 && r.p.pos.y < 0.9, { jumpHeld: true });
+    r.step(JUMP); r.until(() => r.p.vel.y > 5, { jumpHeld: true }, 20);
+    expect(r.p.move).toBe('Double jump');
+  });
+  it('keeps speed above the run cap while holding forward', () => {
+    const r = settled();
+    r.step({ ...FWD }, 60).step({ ...FWD, crouch: true, crouchHeld: true }, 4).step({ ...FWD, crouchHeld: true, ...JUMP });
+    expect(r.p.move).toBe('Long jump');
+    r.step({ ...FWD, crouchHeld: true }, 50);
+    expect(r.p.speed).toBeGreaterThan(T.longJumpSpeed - 1);
+  });
+  it('reads jump-then-crouch in quick succession as a long jump', () => {
+    const r = settled();
+    r.step(FWD, 60).step({ ...FWD, ...JUMP }).step({ ...FWD, jumpHeld: true }, 3).step({ ...FWD, jumpHeld: true, crouch: true, crouchHeld: true });
+    expect(r.p.move).toBe('Long jump');
+  });
+  it('slips around a ceiling corner instead of losing the jump', () => {
+    const r = settled([FLOOR, boxGeo(0.25, 2, -3, 4, 3, 3)]);
+    r.step(JUMP); let top = 0;
+    while (!r.p.grounded) { r.step({ jumpHeld: true }); top = Math.max(top, r.p.pos.y); }
+    expect(top).toBeGreaterThan(T.jumpHeight - 0.1);
+  });
+});
+
+describe('advanced moves', () => {
+  it('backflips from a crouch', () => {
+    const r = settled();
+    r.step({ crouch: true, crouchHeld: true }, 5).step({ crouchHeld: true, ...JUMP });
+    expect(r.p.move).toBe('Backflip');
+    expect(r.p.vel.z).toBeLessThan(0);
+  });
+  it('dives, belly slides, and rolls out with speed kept', () => {
+    const r = settled();
+    r.step(FWD, 60).step({ ...FWD, ...JUMP }).step({ ...FWD, jumpHeld: true }, 30).step({ ...FWD, dive: true });
+    expect(r.p.state).toBe('dive');
+    r.until(() => r.p.grounded, FWD);
+    expect(r.p.state).toBe('belly');
+    r.step({ ...FWD, ...JUMP });
+    expect(r.p.move).toBe('Rollout');
+    expect(r.p.speed).toBeGreaterThan(T.runSpeed);
+  });
+  it('ground pounds, then pound jumps', () => {
+    const r = settled();
+    r.step(JUMP).step({ jumpHeld: true }, 30).step({ crouch: true, crouchHeld: true });
+    r.until(() => r.p.state === 'poundLand', { crouchHeld: true });
+    r.step({ ...JUMP }); expect(r.p.move).toBe('Pound jump');
+  });
+  it('climbs a shaft with alternating wall jumps', () => {
+    const r = settled([FLOOR, boxGeo(-3.2, 0, -5, -2.2, 14, 5), boxGeo(2.2, 0, -5, 3.2, 14, 5)]);
+    let side = 1;
+    r.step({ x: side, ...JUMP });
+    for (let i = 0; i < 4; i++) {
+      r.until(() => Math.abs(r.p.pos.x) > 1.7 && Math.sign(r.p.pos.x) === side && r.p.vel.y < 1, { x: side, jumpHeld: true });
+      side = -side;
+      r.step({ x: side, ...JUMP });
+      expect(r.p.move).toBe('Wall jump');
+    }
+    expect(r.p.pos.y).toBeGreaterThan(8);
+  });
+  it('cannot climb a single wall forever', () => {
+    const r = settled([FLOOR, boxGeo(-5, 0, 3, 5, 60, 4)]);
+    r.step(FWD, 60).step({ ...FWD, ...JUMP });
+    let top = 0;
+    for (let i = 0; i < 900; i++) { r.step({ ...FWD, jump: r.p.state === 'wall', jumpHeld: true }); top = Math.max(top, r.p.pos.y); }
+    expect(top).toBeLessThan(7);
+  });
+  it('grabs a ledge just out of reach, then climbs it', () => {
+    const r = settled([FLOOR, boxGeo(-5, 0, 3, 5, 3.9, 8)]);
+    r.step({ ...FWD, ...JUMP }); r.until(() => r.p.state === 'ledge', { ...FWD, jumpHeld: true });
+    r.until(() => r.p.grounded, FWD);
+    expect(r.p.pos.y).toBeCloseTo(3.9, 2);
+  });
+  it('slides under a low gap and will not stand up inside it', () => {
+    const r = settled([FLOOR, boxGeo(-5, 1.15, 5, 5, 3, 40)]);
+    r.step(FWD, 40).step({ ...FWD, crouch: true, crouchHeld: true }, 90);
+    expect(r.p.pos.z).toBeGreaterThan(6);
+    r.step({}, 60);
+    expect(r.p.low).toBe(true);
+    expect(r.p.grounded).toBe(true);
+  });
+});
+
+describe('steep slopes', () => {
+  const wedge = (deg: number) => {
+    const g = boxGeo(-4, 0, 3, 4, 1, 13), p = g.getAttribute('position');
+    for (let i = 0; i < p.count; i++) if (p.getY(i) > 0.5) p.setY(i, p.getZ(i) < 4 ? 0.001 : Math.tan((deg * Math.PI) / 180) * 10);
+    return g;
+  };
+  it('walks up 45 degrees but is stopped by 58', () => {
+    const a = settled([FLOOR, wedge(45)]); a.step(FWD, 150);
+    expect(a.p.pos.y).toBeGreaterThan(3);
+    const b = settled([FLOOR, wedge(58)]); b.step(FWD, 150);
+    expect(b.p.pos.y).toBeLessThan(0.3);
+  });
+  it('slides you back down when you land on one, and still lets you jump off', () => {
+    const r = settled([FLOOR, wedge(58)]);
+    r.p.spawn(new Vector3(0, 14, 9), 0);
+    r.until(() => r.p.state === 'steep');
+    r.step({}, 30);
+    expect(r.p.state).toBe('steep');
+    expect(r.p.vel.z).toBeLessThan(-3);
+    r.step(JUMP);
+    expect(r.p.move).toBe('Wall jump');
+    r.until(() => r.p.grounded);
+    expect(r.p.pos.y).toBeCloseTo(0, 2);
+  });
+});
+
+describe('moving platforms', () => {
+  it('carries a standing player exactly', () => {
+    const r = new Rig([boxGeo(50, 0, 50, 51, 1, 51)]);
+    r.mover(new BoxGeometry(4, 1, 4), (t, b) => { b.pos.set(Math.sin(t * 2) * 5, -0.5 + Math.sin(t) * 2, 0); });
+    r.p.spawn(new Vector3(0, 0.05, 0)); r.step({}, 60);
+    const dx = r.p.pos.x - r.world.bodies[1].pos.x;
+    r.step({}, 600);
+    expect(r.p.grounded).toBe(true);
+    expect(r.p.pos.x - r.world.bodies[1].pos.x).toBeCloseTo(dx, 4);
+    expect(r.p.pos.y - r.world.bodies[1].pos.y).toBeCloseTo(0.5, 4);
+  });
+  it('a standing jump lands back on the same spot of a moving platform', () => {
+    const r = new Rig([boxGeo(50, 0, 50, 51, 1, 51)]);
+    r.mover(new BoxGeometry(4, 1, 4), (t, b) => { b.pos.set(t * 7, -0.5, 0); });
+    r.p.spawn(new Vector3(0, 0.05, 0)); r.step({}, 60);
+    const dx = r.p.pos.x - r.world.bodies[1].pos.x;
+    r.step(JUMP); r.until(() => r.p.grounded, { jumpHeld: true });
+    expect(r.p.pos.x - r.world.bodies[1].pos.x).toBeCloseTo(dx, 1);
+  });
+});
+
+describe('robustness', () => {
+  it('cannot be crushed through the floor by standing up under a low ceiling', () => {
+    const r = settled([FLOOR, boxGeo(-5, 1.2, 3, 5, 2, 30)]);
+    r.step(FWD, 40).step({ ...FWD, dive: true }).step(FWD, 25).step({ ...FWD, crouch: true, crouchHeld: true }, 120);
+    expect(r.p.pos.y).toBeGreaterThan(-0.01);
+  });
+  it('never tunnels or produces NaN under random input', () => {
+    const r = settled([FLOOR, boxGeo(-12, 0, 11, 12, 9, 12), boxGeo(-12, 0, -12, 12, 9, -11), boxGeo(11, 0, -12, 12, 9, 12), boxGeo(-12, 0, -12, -11, 9, 12), boxGeo(-12, 9, -12, 12, 10, 12), boxGeo(-3, 0, -3, 3, 2, 3), boxGeo(4, 1.2, 4, 8, 1.6, 8)], {}, new Vector3(8, 0, 0));
+    for (const seed of [7, 99, 2024]) {
+    r.p.spawn(new Vector3(8, 0, 0));
+    let s = seed; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    let x = 0, z = 0, held = false, ch = false;
+    for (let i = 0; i < 40000; i++) {
+      if (rnd() < 0.03) { const a = rnd() * 6.283; x = Math.sin(a); z = Math.cos(a); }
+      const jump = rnd() < 0.03, crouch = rnd() < 0.015;
+      if (jump) held = true; else if (rnd() < 0.03) held = false;
+      if (crouch) ch = true; else if (rnd() < 0.04) ch = false;
+      r.step({ x, z, jump, jumpHeld: held, crouch, crouchHeld: ch, dive: rnd() < 0.01 });
+      const { x: px, y: py, z: pz } = r.p.pos;
+      if (!(Math.abs(px) < 11 && Math.abs(pz) < 11 && py > -0.01 && py < 8.5)) throw new Error(`escaped at tick ${i}: ${px},${py},${pz} ${r.p.state}`);
+    }
+    }
+  });
+});

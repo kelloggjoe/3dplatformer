@@ -1,0 +1,227 @@
+import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Vector3 } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { Body, Collider } from './collision';
+import type { Gate } from './game';
+import type { Spring } from './player';
+
+export interface Sign { text: string; sub?: string; pos: Vector3; yaw: number; flat?: boolean; size: number }
+export interface Mover { body: Body; geometry: BufferGeometry }
+export interface Level {
+  ground: Body;
+  groundGeometry: BufferGeometry;
+  movers: Mover[];
+  springs: Spring[];
+  gates: Gate[];
+  signs: Sign[];
+  spawn: Vector3; spawnFacing: number;
+  trialStart: { pos: Vector3; facing: number };
+  killY: number;
+}
+
+const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
+/** Facing angles: 0 looks toward +z. */
+const NORTH = Math.PI, EAST = Math.PI / 2, WEST = -Math.PI / 2;
+
+/**
+ * The movement gym. A central plaza with one station per mechanic, and a time trial that strings
+ * them together: north through the jumps, up the shaft, down the slide and home along the east side.
+ */
+export function buildLevel(): Level {
+  const parts: BufferGeometry[] = [];
+  const signs: Sign[] = [];
+  const springs: Spring[] = [];
+  const movers: Mover[] = [];
+
+  const clean = (g: BufferGeometry) => {
+    const n = g.index ? g.toNonIndexed() : g;
+    n.deleteAttribute('uv');
+    n.computeVertexNormals();
+    return n;
+  };
+  /** Box from min corner to max corner. */
+  const box = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) =>
+    parts.push(clean(new BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)));
+  const pillar = (x: number, top: number, z: number, r: number, h: number) =>
+    parts.push(clean(new CylinderGeometry(r, r, h, 28).translate(x, top - h / 2, z)));
+  const sign = (text: string, sub: string | undefined, pos: Vector3, yaw: number, size = 1, flat = false) =>
+    signs.push({ text, sub, pos, yaw, size, flat });
+  const floorSign = (text: string, sub: string | undefined, x: number, y: number, z: number, yaw: number, size = 1) =>
+    sign(text, sub, V(x, y + 0.02, z), yaw, size, true);
+  const spring = (x: number, y: number, z: number, height: number) =>
+    springs.push({ pos: V(x, y, z), radius: 1.25, height, squash: 0 });
+
+  /** Extrudes a height profile sideways. `at` maps (distance along, height, side) to world space. */
+  const profile = (pts: [number, number][], floor: number, side0: number, side1: number, at: (d: number, y: number, s: number) => Vector3) => {
+    const p: number[] = [];
+    const quad = (a: Vector3, b: Vector3, c: Vector3, d: Vector3) => { for (const v of [a, b, c, a, c, d]) p.push(v.x, v.y, v.z); };
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [d0, y0] = pts[i], [d1, y1] = pts[i + 1];
+      const T = (d: number, y: number, s: number) => at(d, y, s);
+      quad(T(d0, y0, side0), T(d0, y0, side1), T(d1, y1, side1), T(d1, y1, side0));
+      quad(T(d0, floor, side0), T(d1, floor, side0), T(d1, floor, side1), T(d0, floor, side1));
+      quad(T(d0, floor, side0), T(d0, y0, side0), T(d1, y1, side0), T(d1, floor, side0));
+      quad(T(d0, floor, side1), T(d1, floor, side1), T(d1, y1, side1), T(d0, y0, side1));
+    }
+    const [a, ya] = pts[0], [b, yb] = pts[pts.length - 1];
+    quad(at(a, floor, side0), at(a, floor, side1), at(a, ya, side1), at(a, ya, side0));
+    quad(at(b, floor, side1), at(b, floor, side0), at(b, yb, side0), at(b, yb, side1));
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3));
+    // Extrusions may be mirrored by `at`; make sure the top faces up.
+    g.computeVertexNormals();
+    if (g.getAttribute('normal').getY(0) < 0) {
+      const arr = g.getAttribute('position').array as Float32Array;
+      for (let i = 0; i < arr.length; i += 9) for (let k = 0; k < 3; k++) {
+        const t = arr[i + 3 + k]; arr[i + 3 + k] = arr[i + 6 + k]; arr[i + 6 + k] = t;
+      }
+      g.computeVertexNormals();
+    }
+    parts.push(g);
+  };
+  const curve = (f: (d: number) => number, a: number, b: number, n: number): [number, number][] =>
+    Array.from({ length: n + 1 }, (_, i) => { const d = a + ((b - a) * i) / n; return [d, f(d)]; });
+  const mix = (a: number, b: number, t: number) => { t = Math.max(0, Math.min(1, t)); return a + (b - a) * t * t * (3 - 2 * t); };
+
+  // ───────────── Plaza ─────────────
+  box(-22, -3, -22, 22, 0, 22);
+
+  // Jump heights, along the north-west edge.
+  const heights: [number, string, string][] = [
+    [1, '1 m', 'Hop'], [2.4, '2.4 m', 'Jump'], [3.2, '3.2 m', 'Double'], [4.1, '4.1 m', 'Side flip'], [4.7, '4.7 m', 'Backflip'], [5.5, '5.5 m', 'Pound jump'],
+  ];
+  heights.forEach(([h, t, s], i) => {
+    const z = -19 + i * 5;
+    box(-21.5, 0, z - 1.9, -17.5, h, z + 1.9);
+    floorSign(t, s, -15.6, 0, z, WEST, 0.8);
+  });
+
+  // Slopes, along the east side, all climbing east.
+  [15, 25, 35, 45, 58].forEach((deg, i) => {
+    const z = 3 + i * 4.2, h = Math.tan((deg * Math.PI) / 180) * 5;
+    profile([[15, 0], [20, h], [22, h]], -0.5, z - 1.9, z + 1.9, (d, y, s) => V(d, y, s));
+    floorSign(`${deg}°`, deg > 50 ? 'Too steep' : undefined, 13.6, 0, z, EAST, 0.75);
+  });
+
+  // Steps and a crawl tunnel, near the centre-west.
+  for (let i = 0; i < 8; i++) box(-11 + i * 0.7, 0, 8, -11 + (i + 1) * 0.7, (i + 1) * 0.3, 12);
+  box(-5.4, 0, 8, -1.4, 2.4, 12);
+  floorSign('Stairs', undefined, -12.6, 0, 10, EAST, 0.75);
+  box(-11, 0, 15, -1.4, 2.6, 16.2);
+  box(-11, 0, 18.2, -1.4, 2.6, 19.4);
+  box(-11, 1.15, 16.2, -1.4, 2.6, 18.2);
+  floorSign('Slide under', 'Shift', -13, 0, 17.2, EAST, 0.75);
+
+  // Plaza spring.
+  spring(8, 0, -2, 9);
+  floorSign('Spring', undefined, 8, 0, 0.4, NORTH, 0.7);
+
+  // ───────────── Gaps, off the south edge ─────────────
+  [4, 6, 8, 10, 11, 13].forEach((gap, i) => {
+    const x = 17.5 - i * 7;
+    box(x - 2.6, -2.5, 22 + gap, x + 2.6, 0, 31 + gap);
+    floorSign(`${gap} m`, ['Jump', 'Running jump', 'Triple jump', 'Long jump', 'Jump and dive', 'Long jump and dive'][i], x, 0, 20.6, 0, 0.85);
+  });
+
+  // ───────────── West: lift, high deck, rolling hills ─────────────
+  box(-42, 8.5, -9, -29.5, 10, 15.5);
+  box(-36.5, -6, -1.5, -33.5, 8.5, 1.5);
+  mover(new BoxGeometry(7.3, 0.6, 5), (t, b) => { b.pos.set(-25.75, -0.3 + mix(0, 10, 0.5 - 0.62 * Math.cos(t * 0.8)), 12.5); });
+  floorSign('Lift', undefined, -19.8, 0, 12.5, WEST, 0.9);
+  // A free-standing pair of walls to practise wall jumps, and a wall for shimmying.
+  box(-41, 10, -8, -40, 18, -3);
+  box(-36, 10, -8, -35, 18, -3);
+  floorSign('Wall jump', undefined, -38, 10, -1.6, NORTH, 0.8);
+  {
+    const N = 40, S = 34, cx = -60, cz = 0;
+    const edge = (u: number) => Math.min(1, (0.5 - Math.abs(u - 0.5)) * 6);
+    const H = (i: number, j: number) => {
+      const u = i / N, v = j / N;
+      return 3.2 + (Math.sin(u * 11) * Math.cos(v * 9) * 1.7 + Math.sin(v * 6 + u * 4) * 1.2) * edge(u) * edge(v);
+    };
+    const P = (i: number, j: number, y = H(i, j)) => V(cx - S / 2 + (S * i) / N, y, cz - S / 2 + (S * j) / N);
+    const p: number[] = [];
+    const tri = (...vs: Vector3[]) => { for (const v of vs) p.push(v.x, v.y, v.z); };
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+      tri(P(i, j), P(i, j + 1), P(i + 1, j + 1)); tri(P(i, j), P(i + 1, j + 1), P(i + 1, j));
+    }
+    for (let i = 0; i < N; i++) {
+      const lo = -1;
+      const wall = (a: [number, number], b: [number, number]) => { tri(P(...a), P(...b), P(...b, lo)); tri(P(...a), P(...b, lo), P(...a, lo)); };
+      wall([i + 1, 0], [i, 0]); wall([0, i], [0, i + 1]); wall([i, N], [i + 1, N]); wall([N, i + 1], [N, i]);
+    }
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3));
+    g.computeVertexNormals();
+    parts.push(g);
+    // Spring back up to the deck.
+    spring(-45, H(35, 20), 0, 12);
+  }
+
+  // ───────────── Time trial ─────────────
+  // Two gaps out, the second with a run-up for a double.
+  box(-4, -2.5, -34, 4, 0, -27);
+  box(-5, -2.5, -52, 5, 1, -40);
+  // Wall-jump shaft: 4.4 m wide, climbing to y = 9.
+  box(-3.2, -2.5, -52, -2.2, 11.5, -46.4);
+  box(2.2, -2.5, -52, 3.2, 11.5, -46.4);
+  box(-6, -2.5, -64, 6, 9, -52);
+  floorSign('Wall jump up', undefined, 0, 1, -42, NORTH, 0.85);
+  // Slide: a long drop, a valley, then a kicker over the gap.
+  const slide = (x: number) => {
+    if (x < 9) return 9;
+    if (x < 34) return mix(9, -3.8, (x - 9) / 25);
+    return x < 39 ? -3.8 : -3.8 + 2.3 * ((x - 39) / 8) ** 1.7;
+  };
+  profile(curve(slide, 6, 47, 72), -7.5, -62, -54, (d, y, s) => V(d, y, s));
+  floorSign('Slide', 'Hold Shift', 3.2, 9, -58, EAST, 1);
+  // Landing strip, then south: shuttle and turntable.
+  box(55, -6.5, -64, 74, -4, -52);
+  mover(new BoxGeometry(4.6, 0.7, 4.6), (t, b) => { b.pos.set(65, -4.35, mix(-48.6, -37.4, 0.5 - 0.56 * Math.cos(t * 1.05))); });
+  box(60, -6.5, -34, 70, -4, -26);
+  mover(clean(new CylinderGeometry(4.6, 4.6, 0.8, 40)), (t, b) => {
+    b.pos.set(65, -4.4, -18.6);
+    b.quat.setFromAxisAngle(V(0, 1, 0), t * 0.9);
+  });
+  // Up to the shelf: spring, or triple jump into a ledge grab.
+  box(58, -6.5, -11.2, 71, -4, 0);
+  spring(61, -4, -5.5, 8.5);
+  floorSign('Spring, or triple jump', 'then grab the ledge', 66.4, -4, -5.5, 0, 0.62);
+  box(44, -6.5, -10, 55, 2, -1);
+  // Pillars home.
+  pillar(39, 2, -5.5, 1.3, 7);
+  pillar(33.5, 2.8, -7.5, 1.2, 8);
+  pillar(28, 3.6, -5.5, 1.2, 9);
+
+  const gates: Gate[] = [
+    { pos: V(0, 1.8, -19), yaw: NORTH, radius: 2.8 },
+    { pos: V(0, 3.2, -43.5), yaw: NORTH, radius: 3 },
+    { pos: V(0, 11.2, -55), yaw: NORTH, radius: 3.4 },
+    { pos: V(9, 11, -58), yaw: EAST, radius: 3.4 },
+    { pos: V(51, 0.6, -58), yaw: EAST, radius: 5 },
+    { pos: V(65, -2, -30), yaw: 0, radius: 3.2 },
+    { pos: V(65, -2, -10), yaw: 0, radius: 3.2 },
+    { pos: V(50, 4.2, -5.5), yaw: WEST, radius: 3.6 },
+    { pos: V(28, 6, -5.5), yaw: WEST, radius: 3 },
+    { pos: V(17, 2, -5.5), yaw: WEST, radius: 3.4 },
+  ];
+  floorSign('Time trial', 'Through the ring', 0, 0, -13.5, NORTH, 1.3);
+
+  // Ledge practice block beside spawn.
+  box(-6, 0, -12, -3, 3.6, -5);
+  floorSign('Ledge grab', undefined, -4.5, 0, -3.8, NORTH, 0.7);
+
+  function mover(g: BufferGeometry, motion: (t: number, b: Body) => void) {
+    const geometry = clean(g);
+    const body = new Body(new Collider(geometry), 'mover');
+    body.motion = motion;
+    movers.push({ body, geometry });
+  }
+
+  const groundGeometry = mergeGeometries(parts)!;
+  return {
+    ground: new Body(new Collider(groundGeometry)), groundGeometry, movers, springs, gates, signs,
+    spawn: V(0, 0, 6), spawnFacing: NORTH,
+    trialStart: { pos: V(0, 0, -15), facing: NORTH },
+    killY: -20,
+  };
+}

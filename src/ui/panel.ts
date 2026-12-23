@@ -1,0 +1,91 @@
+import { DEFAULTS, GROUPS, PRESETS, type Tuning } from '../sim/tuning';
+
+export interface Settings {
+  timeScale: number; telemetry: boolean; arcs: boolean;
+  sensitivity: number; invertY: boolean; follow: number; distance: number; shake: boolean; volume: number;
+}
+export const SETTINGS: Settings = { timeScale: 1, telemetry: false, arcs: false, sensitivity: 1, invertY: false, follow: 0.6, distance: 8.2, shake: true, volume: 0.5 };
+
+const KEY = 'platformer-gym-v1';
+export function load<T>(name: string, fallback: T): T {
+  try { const s = localStorage.getItem(`${KEY}:${name}`); return s ? JSON.parse(s) : fallback; } catch { return fallback; }
+}
+export function save(name: string, value: unknown) {
+  try { localStorage.setItem(`${KEY}:${name}`, JSON.stringify(value)); } catch { /* private mode: just don't persist */ }
+}
+
+/** Live sliders for every feel constant. Edits the tuning object in place, so changes apply next tick. */
+export function buildPanel(root: HTMLElement, tuning: Tuning, settings: Settings, onChange: () => void, onClose: () => void) {
+  const h = (tag: string, props: Record<string, unknown> = {}, ...kids: (Node | string)[]) => {
+    const e = document.createElement(tag);
+    Object.assign(e, props);
+    e.append(...kids);
+    return e;
+  };
+  const refreshers: (() => void)[] = [];
+  const refresh = () => refreshers.forEach((f) => f());
+  const changed = () => { save('tuning', tuning); save('settings', settings); onChange(); refresh(); };
+
+  const range = (label: string, id: string, hint: string, min: number, max: number, step: number, get: () => number, set: (v: number) => void, base: number) => {
+    const out = h('output'), input = h('input', { type: 'range', id, min, max, step }) as HTMLInputElement;
+    const l = h('label', { title: hint }, label, out, input);
+    input.oninput = () => { set(+input.value); changed(); };
+    refreshers.push(() => {
+      const v = get();
+      input.value = String(v);
+      out.textContent = String(+v.toFixed(2));
+      l.classList.toggle('changed', Math.abs(v - base) > 1e-6);
+    });
+    return l;
+  };
+  const check = (label: string, id: string, k: 'telemetry' | 'arcs' | 'invertY' | 'shake') => {
+    const input = h('input', { type: 'checkbox', id }) as HTMLInputElement;
+    input.onchange = () => { settings[k] = input.checked; changed(); };
+    refreshers.push(() => { input.checked = settings[k]; });
+    return h('label', { className: 'check' }, input, label);
+  };
+  const choices = <V>(items: [string, V][], is: (v: V) => boolean, pick: (v: V) => void) => {
+    const row = h('div', { className: 'row' });
+    for (const [name, v] of items) {
+      const b = h('button', { type: 'button', textContent: name });
+      b.onclick = () => { pick(v); changed(); };
+      refreshers.push(() => b.setAttribute('aria-pressed', String(is(v))));
+      row.append(b);
+    }
+    return row;
+  };
+
+  const copy = h('button', { type: 'button', textContent: 'Copy values' });
+  copy.onclick = async () => {
+    try { await navigator.clipboard.writeText(JSON.stringify(tuning, null, 2)); copy.textContent = 'Copied'; }
+    catch { copy.textContent = 'Copy was blocked'; }
+    setTimeout(() => (copy.textContent = 'Copy values'), 1500);
+  };
+  const close = h('button', { type: 'button', textContent: 'Close' });
+  close.onclick = onClose;
+
+  root.append(
+    h('header', {}, h('h2', { textContent: 'Tuning' }), close),
+    h('p', { textContent: 'Changes apply immediately. Try “Assists off” to feel what the hidden help is doing.' }),
+    choices(Object.entries(PRESETS), (p) => {
+      const t = { ...DEFAULTS, ...p };
+      return (Object.keys(DEFAULTS) as (keyof Tuning)[]).every((k) => t[k] === tuning[k]);
+    }, (p) => Object.assign(tuning, DEFAULTS, p)),
+    h('p', { textContent: 'Playback speed' }),
+    choices([['100%', 1], ['50%', 0.5], ['25%', 0.25], ['10%', 0.1]], (v) => settings.timeScale === v, (v) => { settings.timeScale = v; }),
+    check('Show telemetry', 'sTelemetry', 'telemetry'),
+    check('Draw the path of each jump', 'sArcs', 'arcs'),
+    h('details', {}, h('summary', { textContent: 'Camera and sound' }),
+      range('Look sensitivity', 'sSens', '', 0.2, 3, 0.05, () => settings.sensitivity, (v) => { settings.sensitivity = v; }, 1),
+      range('Follow strength', 'sFollow', 'How much the camera drifts behind you', 0, 1, 0.05, () => settings.follow, (v) => { settings.follow = v; }, 0.6),
+      range('Distance', 'sDist', 'Metres', 4, 14, 0.1, () => settings.distance, (v) => { settings.distance = v; }, 8.2),
+      range('Volume', 'sVol', '', 0, 1, 0.05, () => settings.volume, (v) => { settings.volume = v; }, 0.5),
+      check('Invert vertical look', 'sInvert', 'invertY'),
+      check('Camera shake', 'sShake', 'shake')),
+    ...GROUPS.map((g, i) => h('details', { open: i === 1 }, h('summary', { textContent: g.name }),
+      ...g.items.map(([k, label, min, max, step, hint]) =>
+        range(label, `t-${k}`, hint, min, max, step, () => tuning[k], (v) => { tuning[k] = v; }, DEFAULTS[k])))),
+    h('div', { className: 'row' }, copy),
+  );
+  refresh();
+}

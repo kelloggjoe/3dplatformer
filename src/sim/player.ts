@@ -1,0 +1,975 @@
+import { Vector3 } from 'three';
+import { Body, CollisionWorld } from './collision';
+import type { Tuning } from './tuning';
+
+/** One tick of intent. `x`/`z` is the desired direction in world space with length 0..1. */
+export interface Intent {
+  x: number; z: number;
+  jump: boolean; jumpHeld: boolean;
+  crouch: boolean; crouchHeld: boolean;
+  dive: boolean;
+}
+export const IDLE: Intent = { x: 0, z: 0, jump: false, jumpHeld: false, crouch: false, crouchHeld: false, dive: false };
+
+export type State =
+  | 'run' | 'skid' | 'crouch' | 'slide' | 'belly' | 'poundLand'
+  | 'air' | 'dive' | 'poundStart' | 'pound' | 'wall' | 'steep'
+  | 'ledge' | 'mantle';
+
+export type Move =
+  | 'Fall' | 'Jump' | 'Double jump' | 'Triple jump' | 'Long jump' | 'Backflip' | 'Side flip'
+  | 'Wall jump' | 'Dive' | 'Rollout' | 'Ground pound' | 'Pound jump' | 'Ledge jump' | 'Spring';
+
+export interface GameEvent {
+  type: 'jump' | 'land' | 'dive' | 'pound' | 'poundLand' | 'wallTouch' | 'ledge' | 'mantle' | 'skid' | 'slide' | 'step' | 'respawn' | 'spring' | 'gate' | 'finish' | 'start';
+  move?: Move;
+  pos: Vector3;
+  power: number;
+}
+
+export interface Spring { pos: Vector3; radius: number; height: number; squash: number }
+
+export const RADIUS = 0.38;
+export const HEIGHT = 1.6;
+export const LOW_HEIGHT = 0.95;
+/** The capsule floats this far above the feet; anything lower is walked over instead of collided with. */
+export const STEP = 0.36;
+export const HANG = 1.35;
+const WALKABLE = Math.cos((50 * Math.PI) / 180);
+const SLIDE_MIN = 4;
+const DEG = Math.PI / 180;
+
+const DOWN = new Vector3(0, -1, 0);
+const UP = new Vector3(0, 1, 0);
+const v1 = new Vector3(), v2 = new Vector3(), v3 = new Vector3(), cap0 = new Vector3(), cap1 = new Vector3();
+
+const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
+const wrap = (x: number) => Math.atan2(Math.sin(x), Math.cos(x));
+const approach = (x: number, to: number, by: number) => (x < to ? Math.min(to, x + by) : Math.max(to, x - by));
+
+interface Ground { y: number; normal: Vector3; body: Body; steep: boolean }
+
+export class Player {
+  /** Feet position. */
+  pos = new Vector3();
+  prev = new Vector3();
+  /** Velocity relative to `base`, the frame of whatever we stand on or jumped from. */
+  vel = new Vector3();
+  base = new Vector3();
+  facing = 0;
+
+  state: State = 'air';
+  move: Move = 'Fall';
+  stateTime = 0;
+  airTime = 0;
+  /** Height change absorbed by steps and snaps this tick; the view smooths it out. */
+  stepPop = 0;
+
+  ground: Body | null = null;
+  normal = new Vector3(0, 1, 0);
+  wallN = new Vector3();
+  attached: Body | null = null;
+  events: GameEvent[] = [];
+  safe = new Vector3();
+  springs: Spring[] = [];
+
+  chain = 0;
+  private chainT = 0;
+  private jumpBuf = 0;
+  private diveBuf = 0;
+  private crouchBuf = 0;
+  private coyote = 0;
+  private wallT = 0;
+  private flipT = 0;
+  private lock = 0;
+  private ledgeCool = 0;
+  private slideCool = 0;
+  private awayT = 0;
+  private safeT = 0;
+  private gScale = 1;
+  private lastWall = new Vector3();
+  private sameWall = 0;
+  private cuttable = false;
+  private cut = false;
+  private control = 1;
+  private dived = false;
+  private groundVy = 0;
+  /** True on ticks where a platform already moved us, so its velocity isn't applied twice at take-off. */
+  private carried = false;
+  private ducked = false;
+  private from = new Vector3();
+  private to = new Vector3();
+  private mantleDur = 0.25;
+  private jumpFrom = new Vector3();
+  private apexY = 0;
+  private strideDist = 0;
+
+  /** Measurements of the last completed jump. */
+  last = { move: 'Fall' as Move, height: 0, distance: 0, time: 0 };
+
+  constructor(private world: CollisionWorld, public T: Tuning) {}
+
+  get speed() { return Math.hypot(this.vel.x, this.vel.z); }
+  get grounded() { return this.ground !== null; }
+  private get lowState() {
+    const s = this.state;
+    return s === 'crouch' || s === 'slide' || s === 'belly' || s === 'dive';
+  }
+  /** Ducked by choice, or because there's no room to unfold yet. */
+  get low() { return this.lowState || this.ducked; }
+  get height() { return this.low ? LOW_HEIGHT : HEIGHT; }
+
+  spawn(p: Vector3, facing = this.facing) {
+    this.pos.copy(p); this.prev.copy(p); this.safe.copy(p);
+    this.vel.set(0, 0, 0); this.base.set(0, 0, 0);
+    this.facing = facing;
+    this.ground = this.attached = null;
+    this.chain = this.jumpBuf = this.diveBuf = this.coyote = this.wallT = this.flipT = this.lock = 0;
+    this.dived = this.ducked = false;
+    this.fall();
+  }
+
+  // ───────────────────────────── Tick ─────────────────────────────
+
+  step(dt: number, inp: Intent) {
+    const T = this.T;
+    this.prev.copy(this.pos);
+    this.stepPop = 0;
+
+    const holder = this.ground ?? this.attached;
+    this.carried = !!holder?.motion;
+    if (holder?.motion) {
+      holder.carry(this.pos);
+      if (this.state === 'mantle') { holder.carry(this.from); holder.carry(this.to); }
+      const yaw = holder.carryYaw();
+      if (yaw) {
+        this.facing = wrap(this.facing + yaw);
+        this.vel.applyAxisAngle(UP, yaw);
+        this.wallN.applyAxisAngle(UP, yaw);
+      }
+    }
+
+    if (this.lowState) this.ducked = true;
+    else if (this.ducked && this.canStand()) this.ducked = false;
+
+    this.stateTime += dt;
+    const tick = (x: number) => Math.max(0, x - dt);
+    // Expire timers before taking new presses, so a press always gets its whole window.
+    if (this.state !== 'mantle') this.jumpBuf = tick(this.jumpBuf);
+    this.diveBuf = tick(this.diveBuf);
+    this.crouchBuf = tick(this.crouchBuf);
+    this.chainT = tick(this.chainT);
+    this.coyote = tick(this.coyote);
+    this.wallT = tick(this.wallT);
+    this.flipT = tick(this.flipT);
+    this.lock = tick(this.lock);
+    this.ledgeCool = tick(this.ledgeCool);
+    this.slideCool = tick(this.slideCool);
+    // Even with a zero buffer, a press must survive the tick it arrives on.
+    if (inp.jump) this.jumpBuf = Math.max(T.jumpBuffer, dt * 0.5);
+    if (inp.dive) this.diveBuf = 0.12;
+    if (inp.crouch) this.crouchBuf = 0.1;
+
+    const m = Math.min(1, Math.hypot(inp.x, inp.z));
+    const dir = v3.set(0, 0, 0).clone();
+    if (m > 0.01) dir.set(inp.x, 0, inp.z).normalize();
+
+    switch (this.state) {
+      case 'run': case 'skid': this.run(dt, inp, dir, m); break;
+      case 'crouch': this.crouch(dt, inp, dir, m); break;
+      case 'slide': case 'belly': this.slide(dt, inp, dir, m); break;
+      case 'poundLand': this.poundLand(dt, inp, dir, m); break;
+      case 'air': case 'dive': this.air(dt, inp, dir, m); break;
+      case 'poundStart': case 'pound': this.pound(dt, dir, m); break;
+      case 'wall': this.wall(dt, inp, dir, m); break;
+      case 'steep': this.steep(dt, inp, dir, m); break;
+      case 'ledge': this.ledge(dt, inp, dir, m); break;
+      case 'mantle': this.mantle(m, dir); break;
+    }
+    if (this.ground) this.trackSafe(dt); else this.apexY = Math.max(this.apexY, this.pos.y);
+  }
+
+  private set(s: State) {
+    if (this.state === s) return;
+    this.state = s;
+    this.stateTime = 0;
+  }
+
+  private emit(type: GameEvent['type'], power = 1, move?: Move) {
+    this.events.push({ type, power, move, pos: this.pos.clone() });
+  }
+
+  // ───────────────────────────── Ground ─────────────────────────────
+
+  private run(dt: number, inp: Intent, dir: Vector3, m: number): void {
+    const T = this.T, sp = this.speed;
+
+    if (this.jumpBuf > 0) return this.groundJump(dt, inp, dir, m);
+    if (this.diveBuf > 0) return this.dive(dt, inp, dir, m);
+    if (inp.crouchHeld) {
+      if (sp > SLIDE_MIN) this.startSlide(); else this.set('crouch');
+      return this.state === 'slide' ? this.slide(dt, inp, dir, m) : this.crouch(dt, inp, dir, m);
+    }
+
+    let vx = sp > 1e-4 ? this.vel.x / sp : Math.sin(this.facing);
+    let vz = sp > 1e-4 ? this.vel.z / sp : Math.cos(this.facing);
+    let speed = sp;
+    const turn = m > 0 ? wrap(Math.atan2(dir.x, dir.z) - Math.atan2(vx, vz)) : 0;
+
+    if (this.state === 'skid') {
+      if (m < 0.1 || Math.abs(turn) < T.skidAngle * DEG * 0.7) this.set('run');
+      else {
+        speed -= T.skidDecel * dt;
+        this.flipT = 0.12;
+        if (speed < 1.5) {
+          vx = dir.x; vz = dir.z; speed = 2.5;
+          this.facing = Math.atan2(vx, vz);
+          this.set('run');
+        }
+      }
+    }
+    if (this.state === 'run') {
+      if (m > 0) {
+        if (speed > T.runSpeed * 0.6 && Math.abs(turn) > T.skidAngle * DEG) {
+          this.set('skid');
+          this.emit('skid', speed / T.runSpeed);
+        } else {
+          const k = clamp(speed / T.runSpeed, 0, 1);
+          const rate = (T.turnRateSlow + (T.turnRateFast - T.turnRateSlow) * k) * DEG * dt;
+          const yaw = Math.atan2(vx, vz) + (speed < 2 ? turn : clamp(turn, -rate, rate));
+          vx = Math.sin(yaw); vz = Math.cos(yaw);
+          // Hills: a little slower up, a little faster down.
+          const climb = this.grade(vx, vz);
+          const target = T.runSpeed * m * (1 - T.slopeInfluence * clamp(climb, -0.7, 1));
+          if (speed <= target) {
+            const f = speed / target;
+            speed = Math.min(target, speed + T.groundAccel * (1 - 0.65 * f * f) * dt);
+          } else speed = Math.max(target, speed - (speed > T.runSpeed ? T.overspeedDecel : T.groundDecel) * dt);
+        }
+      } else speed = Math.max(0, speed - T.groundDecel * dt);
+    }
+
+    this.vel.set(vx * speed, 0, vz * speed);
+    if (speed > 0.4) this.facing = Math.atan2(vx, vz);
+    this.groundMove(dt);
+    if (this.state === 'run' && this.ground) {
+      this.strideDist += this.speed * dt;
+      if (this.strideDist > 1.9) { this.strideDist = 0; this.emit('step', this.speed / T.runSpeed); }
+    }
+  }
+
+  private crouch(dt: number, inp: Intent, dir: Vector3, m: number): void {
+    if (this.jumpBuf > 0 && this.canStand()) return this.groundJump(dt, inp, dir, m);
+    if (!inp.crouchHeld && this.canStand()) { this.set('run'); return this.run(dt, inp, dir, m); }
+    if (this.normal.y < 0.966) { this.startSlide(); return this.slide(dt, inp, dir, m); }
+    v1.copy(dir).multiplyScalar(2.8 * m);
+    this.steer(v1.x, v1.z, (m > 0 ? 40 : this.T.groundDecel) * dt);
+    if (m > 0) this.facing = this.turnTo(Math.atan2(dir.x, dir.z), 700 * DEG * dt);
+    this.groundMove(dt);
+  }
+
+  private startSlide() {
+    const sp = this.speed;
+    if (sp > this.T.runSpeed * 0.75 && this.slideCool === 0) {
+      this.vel.multiplyScalar((sp + this.T.slideBoost) / sp);
+      this.slideCool = 0.9;
+    }
+    this.set('slide');
+    this.emit('slide', sp / this.T.runSpeed);
+  }
+
+  private slide(dt: number, inp: Intent, dir: Vector3, m: number): void {
+    const T = this.T, belly = this.state === 'belly';
+    const stand = this.canStand();
+    if (stand) {
+      if (this.jumpBuf > 0) {
+        return belly ? this.jump(dt, inp, dir, m, 'Rollout') : this.groundJump(dt, inp, dir, m);
+      }
+      if (belly && this.diveBuf > 0 && this.stateTime > 0.08) { this.diveBuf = 0; return this.jump(dt, inp, dir, m, 'Rollout'); }
+      if (!belly && !inp.crouchHeld) { this.set('run'); return this.run(dt, inp, dir, m); }
+    }
+    const n = this.normal;
+    this.vel.x += T.slideGravity * n.x * n.y * dt;
+    this.vel.z += T.slideGravity * n.z * n.y * dt;
+    let sp = this.speed;
+    if (sp > 1e-3) {
+      if (m > 0) {
+        const turn = wrap(Math.atan2(dir.x, dir.z) - Math.atan2(this.vel.x, this.vel.z));
+        // Steer with the stick; pulling back brakes instead of spinning you round.
+        const rate = T.slideSteer * DEG * dt;
+        if (Math.abs(turn) < 2.2) this.vel.applyAxisAngle(UP, clamp(turn, -rate, rate));
+        else sp -= 14 * dt;
+      }
+      const flat = n.y > 0.985;
+      const next = clamp(sp - T.slideFriction * (belly ? 1.5 : 1) * (flat ? 1 : 0.4) * dt, 0, T.slideMax);
+      this.vel.setY(0).setLength(Math.max(next, 1e-4));
+      this.facing = this.turnTo(Math.atan2(this.vel.x, this.vel.z), 900 * DEG * dt);
+      sp = next;
+    }
+    if (n.y > 0.966 && sp < (belly ? 3 : 1.6)) {
+      this.set(stand && !inp.crouchHeld ? 'run' : 'crouch');
+    }
+    this.groundMove(dt);
+  }
+
+  private poundLand(dt: number, inp: Intent, dir: Vector3, m: number) {
+    this.vel.set(0, 0, 0);
+    if (this.jumpBuf > 0) return this.jump(dt, inp, dir, m, 'Pound jump');
+    if (this.stateTime > (m > 0 || this.diveBuf > 0 ? 0.12 : 0.24)) this.set('run');
+    this.groundMove(dt);
+  }
+
+  /** Slope along a direction: positive uphill, as rise over run. */
+  private grade(x: number, z: number) { return -(this.normal.x * x + this.normal.z * z) / this.normal.y; }
+
+  private groundMove(dt: number) {
+    const sp = this.speed;
+    const g = sp > 1e-4 ? this.grade(this.vel.x / sp, this.vel.z / sp) : 0;
+    // Travel along the surface at `sp`, so ramps don't add free speed.
+    const k = 1 / Math.sqrt(1 + g * g);
+    const prevVy = g * sp * k;
+    const x0 = this.pos.x, y0 = this.pos.y, z0 = this.pos.z;
+    this.sweep(this.vel.x * k * dt, 0, this.vel.z * k * dt);
+    const travelled = Math.hypot(this.pos.x - x0, this.pos.z - z0);
+    const expected = y0 + g * travelled;
+
+    const snap = 0.3 + travelled * 1.3;
+    const hit = this.probe(STEP + 0.02, snap);
+    if (hit?.steep) {
+      if (hit.y > y0 + 0.01) {
+        // Too steep to walk up: treat the slope as a wall.
+        v1.copy(hit.normal).setY(0).normalize();
+        const into = Math.min(0, this.vel.dot(v1));
+        this.vel.addScaledVector(v1, -into);
+        this.pos.set(x0, y0, z0);
+        this.groundVy = 0;
+        return;
+      }
+      this.leaveGround(prevVy);
+      this.onSteep(hit);
+      return;
+    }
+    // Leave the surface at a crest or lip when climbing fast enough to fly.
+    const newVy = hit ? -(hit.normal.x * this.vel.x + hit.normal.z * this.vel.z) / hit.normal.y : 0;
+    if (!hit || (prevVy > 3 && newVy < prevVy - 4 && hit.y < expected - 0.005)) {
+      if (!hit) this.coyote = this.T.coyoteTime;
+      this.leaveGround(prevVy);
+      if (this.state === 'slide' || this.state === 'run' || this.state === 'skid' || this.state === 'crouch' || this.state === 'poundLand') this.fall(true);
+      else if (this.state === 'belly') this.set('dive');
+      return;
+    }
+    if (hit.body !== this.ground) this.changeFrame(hit.body, dt);
+    this.stepPop = Math.abs(hit.y - expected) > 0.03 ? hit.y - expected : 0;
+    this.pos.y = hit.y;
+    this.normal.copy(hit.normal);
+    this.groundVy = newVy;
+    this.checkSpring();
+  }
+
+  /** Keep world velocity continuous when stepping from one moving body to another. */
+  private changeFrame(body: Body, dt: number) {
+    if (this.ground?.motion) this.vel.add(this.ground.velocityAt(this.pos, dt, v1).setY(0));
+    if (body.motion) this.vel.sub(body.velocityAt(this.pos, dt, v1).setY(0));
+    this.ground = body;
+  }
+
+  private leaveGround(vy: number, dt = 1 / 120) {
+    if (this.ground) this.ground.velocityAt(this.pos, dt, this.base); else this.base.set(0, 0, 0);
+    this.vel.y = vy + this.base.y;
+    this.base.y = 0;
+    this.ground = null;
+    this.jumpFrom.copy(this.pos);
+    this.apexY = this.pos.y;
+    this.airTime = 0;
+  }
+
+  private canStand() {
+    if (!this.low) return true;
+    cap0.set(this.pos.x, this.pos.y + STEP + RADIUS, this.pos.z);
+    cap1.set(this.pos.x, this.pos.y + HEIGHT - RADIUS, this.pos.z);
+    return !this.world.deepest(cap0, cap1, RADIUS - 0.03);
+  }
+
+  private trackSafe(dt: number) {
+    this.safeT += dt;
+    if (this.safeT < 0.2 || this.ground?.motion || this.normal.y < 0.9) return;
+    this.safeT = 0;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      v1.set(this.pos.x + Math.sin(a) * 0.9, this.pos.y + 0.6, this.pos.z + Math.cos(a) * 0.9);
+      const h = this.world.raycast(v1, DOWN, 1.2);
+      if (!h || h.normal.y < 0.9) return;
+    }
+    this.safe.copy(this.pos);
+  }
+
+  private checkSpring() {
+    for (const s of this.springs) {
+      if (Math.abs(this.pos.y - s.pos.y) > 0.4 || Math.hypot(this.pos.x - s.pos.x, this.pos.z - s.pos.z) > s.radius) continue;
+      const strong = this.state === 'pound' || this.state === 'poundLand';
+      this.leaveGround(0);
+      this.begin('Spring', s.height * (strong ? 1.35 : 1), 1, false);
+      s.squash = 1;
+      this.emit('spring', strong ? 1.4 : 1, 'Spring');
+      return true;
+    }
+    return false;
+  }
+
+  // ───────────────────────────── Jumps ─────────────────────────────
+
+  /** Picks which jump a grounded press means, from what the player is doing. */
+  private groundJump(dt: number, inp: Intent, dir: Vector3, m: number) {
+    const sp = this.speed;
+    if (this.state === 'crouch' || this.state === 'slide') {
+      return this.jump(dt, inp, dir, m, sp > SLIDE_MIN ? 'Long jump' : 'Backflip');
+    }
+    if (inp.crouchHeld && sp > SLIDE_MIN) return this.jump(dt, inp, dir, m, 'Long jump');
+    if (this.flipT > 0 && m > 0.3) return this.jump(dt, inp, dir, m, 'Side flip');
+    const chained = this.chainT > 0;
+    if (chained && this.chain === 1) return this.jump(dt, inp, dir, m, 'Double jump');
+    if (chained && this.chain === 2 && sp > this.T.runSpeed * 0.65) return this.jump(dt, inp, dir, m, 'Triple jump');
+    return this.jump(dt, inp, dir, m, 'Jump');
+  }
+
+  private jump(dt: number, inp: Intent, dir: Vector3, m: number, move: Move) {
+    const T = this.T;
+    if (this.ground) this.leaveGround(Math.max(0, this.groundVy) * T.slopeLaunch, dt);
+    else { this.vel.y = 0; this.jumpFrom.copy(this.pos); this.apexY = this.pos.y; }
+    // Platforms and slopes add to a jump but never take away from it.
+    const extra = Math.max(0, this.vel.y);
+    const fx = Math.sin(this.facing), fz = Math.cos(this.facing);
+    let height = T.jumpHeight, g = 1, cuttable = true;
+    this.control = 1;
+    let chain = 0;
+    switch (move) {
+      case 'Jump': chain = 1; break;
+      case 'Double jump': height = T.jumpHeight2; chain = 2; break;
+      case 'Triple jump': height = T.jumpHeight3; break;
+      case 'Long jump': {
+        height = T.longJumpHeight; g = T.longJumpGravity; cuttable = false; this.control = 0.45;
+        const s = Math.max(T.longJumpSpeed, this.speed);
+        this.vel.setY(0).setLength(s);
+        this.facing = Math.atan2(this.vel.x, this.vel.z);
+        break;
+      }
+      case 'Backflip':
+        height = T.backflipHeight; this.control = 0.7;
+        this.vel.set(-fx * 3.2, 0, -fz * 3.2);
+        break;
+      case 'Side flip':
+        height = T.sideflipHeight; this.control = 0.8;
+        this.vel.set(dir.x * 5.5, 0, dir.z * 5.5);
+        this.facing = Math.atan2(dir.x, dir.z);
+        break;
+      case 'Rollout': height = T.rolloutHeight; cuttable = false; break;
+      case 'Pound jump':
+        height = T.poundJumpHeight;
+        this.vel.set(dir.x * m * 4, 0, dir.z * m * 4);
+        if (m > 0.3) this.facing = Math.atan2(dir.x, dir.z);
+        break;
+      case 'Ledge jump': this.vel.set(0, 0, 0); break;
+    }
+    this.begin(move, height, g, cuttable);
+    this.vel.y += extra;
+    this.chain = chain;
+    this.emit('jump', height / T.jumpHeight, move);
+    this.air(dt, inp, dir, m);
+  }
+
+  private begin(move: Move, height: number, gScale: number, cuttable: boolean) {
+    this.move = move;
+    this.gScale = gScale;
+    this.cuttable = cuttable;
+    this.cut = false;
+    this.dived = false;
+    this.jumpBuf = this.coyote = this.wallT = this.flipT = this.chainT = this.crouchBuf = 0;
+    this.airTime = 0;
+    if (move === 'Spring') { this.control = 1; this.chain = 0; }
+    this.vel.y = this.launchSpeed(height, gScale, cuttable);
+    this.set('air');
+    this.stateTime = 0;
+  }
+
+  /** Launch speed that peaks at exactly `h`, accounting for the reduced-gravity apex. */
+  launchSpeed(h: number, gScale: number, hang: boolean) {
+    const g = this.T.gravity * gScale, k = hang ? this.T.apexGravity : 1, va = hang ? this.T.apexSpeed : 0;
+    const apex = (va * va) / (2 * g * k);
+    return h > apex ? Math.sqrt(2 * g * (h - apex) + va * va) : Math.sqrt(2 * g * k * h);
+  }
+
+  private fall(keepChain = false) {
+    this.move = 'Fall';
+    this.gScale = 1; this.cuttable = false; this.cut = false; this.control = 1;
+    this.airTime = 0;
+    if (!keepChain) this.chain = 0;
+    this.dived = false;
+    this.jumpFrom.copy(this.pos);
+    this.apexY = this.pos.y;
+    this.set('air');
+  }
+
+  private dive(dt: number, inp: Intent, dir: Vector3, m: number) {
+    const T = this.T, fromGround = this.grounded;
+    if (fromGround) this.leaveGround(0, dt);
+    if (m > 0.2) this.facing = Math.atan2(dir.x, dir.z);
+    const fx = Math.sin(this.facing), fz = Math.cos(this.facing);
+    const s = Math.max(T.diveSpeed, this.vel.x * fx + this.vel.z * fz);
+    this.vel.set(fx * s, fromGround ? T.diveLift * 0.8 : Math.max(this.vel.y * 0.4, T.diveLift), fz * s);
+    this.move = 'Dive';
+    this.gScale = 1; this.cuttable = false; this.control = 0.4;
+    this.lock = 0; this.chain = 0;
+    this.diveBuf = this.coyote = 0;
+    this.set('dive');
+    this.stateTime = 0;
+    this.dived = true;
+    this.emit('dive', 1, 'Dive');
+    this.air(dt, inp, dir, m);
+  }
+
+  // ───────────────────────────── Air ─────────────────────────────
+
+  private air(dt: number, inp: Intent, dir: Vector3, m: number): void {
+    const T = this.T;
+    this.airTime += dt;
+
+    if (this.jumpBuf > 0) {
+      if (this.coyote > 0 && this.state === 'air') return this.groundJump(dt, inp, dir, m);
+      if (this.airTime > 0.1 || this.wallT > 0) {
+        const n = this.nearWall();
+        if (n) return this.wallJump(dt, inp, dir, m, n);
+      }
+    }
+    if (this.diveBuf > 0 && !this.dived) return this.dive(dt, inp, dir, m);
+    if (this.crouchBuf > 0 && this.airTime <= 0.06 && this.speed > SLIDE_MIN && (this.move === 'Jump' || this.move === 'Double jump' || this.move === 'Triple jump')) {
+      // Jump landed a hair before crouch: the player meant a long jump, not a ground pound.
+      return this.jump(dt, inp, dir, m, 'Long jump');
+    }
+    if (this.crouchBuf > 0 && this.airTime > 0.06) {
+      this.crouchBuf = 0;
+      this.set('poundStart');
+      this.move = 'Ground pound';
+      this.emit('pound', 1, 'Ground pound');
+      return this.pound(dt, dir, m);
+    }
+
+    this.airSteer(dt, dir, m);
+
+    // Asymmetric gravity: normal rise, light apex, heavy fall, heavier still if jump is released early.
+    let g = T.gravity * this.gScale;
+    if (this.cuttable && !inp.jumpHeld) this.cut = true;
+    const hang = this.cuttable && !this.cut && Math.abs(this.vel.y) < T.apexSpeed;
+    if (this.vel.y > 0) g *= this.cut ? T.cutGravity : hang ? T.apexGravity : 1;
+    else g *= hang ? T.apexGravity : T.fallGravity;
+    this.fly(dt, g, T.maxFall);
+    if (this.grounded || this.state === 'steep') return;
+
+    if (this.vel.y < 4 && this.airTime > 0.05 && this.ledgeCool === 0 && T.ledgeGrab > 0 && this.tryLedge(dir, m)) return;
+    if (this.vel.y < 0.5 && this.airTime > 0.1) this.tryWall(dir, m);
+  }
+
+  private airSteer(dt: number, dir: Vector3, m: number) {
+    const T = this.T, v = this.vel, sp = this.speed;
+    // Steering fades back in after a wall jump instead of snapping on.
+    const lock = this.lock > 0 ? 1 - this.lock / Math.max(T.wallJumpLock, 1e-3) : 1;
+    const c = this.control * lock * lock;
+    if (m > 0) {
+      const along = v.x * dir.x + v.z * dir.z;
+      // Speed above the run cap is kept while you hold into it; it only decays gently.
+      const target = Math.max(T.runSpeed * m, Math.min(along, sp) - T.airOverspeedDrag * dt);
+      this.steer(dir.x * target, dir.z * target, T.airAccel * c * dt);
+      if (this.state === 'air') {
+        const rate = T.airTurnRate * DEG * c * dt * (this.move === 'Backflip' ? 0.3 : 1);
+        this.facing = this.turnTo(Math.atan2(dir.x, dir.z), rate);
+      }
+    } else this.steer(0, 0, T.airDecel * c * dt);
+  }
+
+  /** Gravity plus motion for one airborne tick (exact for constant acceleration), then landing. */
+  private fly(dt: number, g: number, terminal: number) {
+    const vy = this.vel.y;
+    const next = Math.max(-terminal, vy - g * dt);
+    this.vel.y = next;
+    const b = this.carried ? 0 : 1;
+    this.sweep((this.vel.x + this.base.x * b) * dt, ((vy + next) / 2) * dt, (this.vel.z + this.base.z * b) * dt);
+    // Judge by the speed we fell at, not what's left if the capsule already touched the floor.
+    if (next > 0) return;
+    const hit = this.probe(Math.max(STEP, -next * dt + 0.06), 0);
+    if (!hit) return;
+    this.vel.y = Math.min(this.vel.y, next);
+    if (hit.steep) this.onSteep(hit); else this.land(hit, dt);
+  }
+
+  private land(hit: Ground, dt: number) {
+    const impact = -this.vel.y, was = this.state;
+    this.last = {
+      move: this.move,
+      height: this.apexY - this.jumpFrom.y,
+      distance: Math.hypot(this.pos.x - this.jumpFrom.x, this.pos.z - this.jumpFrom.z),
+      time: this.airTime,
+    };
+    this.stepPop = hit.y - this.pos.y > 0.1 ? hit.y - this.pos.y : 0;
+    this.pos.y = hit.y;
+    this.vel.add(this.base);
+    this.base.set(0, 0, 0);
+    if (hit.body.motion) this.vel.sub(hit.body.velocityAt(this.pos, dt, v1));
+    this.ground = hit.body;
+    this.attached = null;
+    this.lastWall.set(0, 0, 0);
+    this.normal.copy(hit.normal);
+    this.groundVy = 0;
+    const slope = hit.normal.y < 0.97;
+    if (was === 'pound') {
+      if (this.checkSpring()) return;
+      this.emit('poundLand', 1);
+      if (slope) {
+        // Pounding a slope turns the drop into a slide.
+        this.vel.set(hit.normal.x, 0, hit.normal.z).setLength(13);
+        this.set('slide');
+      } else { this.vel.set(0, 0, 0); this.set('poundLand'); }
+      return;
+    }
+    if (was === 'dive' || this.crouchBuf > 0) {
+      if (slope) this.vel.addScaledVector(hit.normal, -Math.min(0, this.vel.dot(hit.normal)));
+    }
+    this.vel.y = 0;
+    if (this.checkSpring()) return;
+    this.emit('land', clamp(impact / this.T.maxFall, 0, 1), this.move);
+    if (this.chain > 0 && this.move !== 'Fall') this.chainT = this.T.chainWindow;
+    this.set(was === 'dive' ? 'belly' : 'run');
+  }
+
+  private pound(dt: number, dir: Vector3, m: number) {
+    const T = this.T;
+    this.airTime += dt;
+    if (this.diveBuf > 0) return this.dive(dt, IDLE, dir, m);
+    this.vel.x = this.vel.z = this.base.x = this.base.z = 0;
+    if (this.state === 'poundStart') {
+      this.vel.y = 0;
+      this.sweep(0, 1.6 * dt, 0);
+      if (this.stateTime < T.poundDelay) return;
+      this.set('pound');
+    }
+    this.vel.y = -T.poundSpeed;
+    this.fly(dt, 0, T.poundSpeed);
+  }
+
+  // ───────────────────────────── Steep slopes ─────────────────────────────
+
+  private onSteep(hit: Ground) {
+    this.pos.y = hit.y;
+    this.normal.copy(hit.normal);
+    this.vel.add(this.base);
+    this.base.set(0, 0, 0);
+    this.vel.addScaledVector(hit.normal, -Math.min(0, this.vel.dot(hit.normal)));
+    if (this.state !== 'steep') { this.chain = 0; this.set('steep'); this.emit('slide', 0.6); }
+    this.facing = Math.atan2(hit.normal.x, hit.normal.z);
+  }
+
+  private steep(dt: number, inp: Intent, dir: Vector3, m: number) {
+    this.airTime += dt;
+    const n = this.normal;
+    if (this.jumpBuf > 0) {
+      v1.copy(n).setY(0).normalize();
+      return this.wallJump(dt, inp, dir, m, v1.clone());
+    }
+    const along = this.T.gravity * 0.75;
+    this.vel.x += n.x * n.y * along * dt + dir.x * m * 6 * dt;
+    this.vel.z += n.z * n.y * along * dt + dir.z * m * 6 * dt;
+    this.vel.y = -(n.x * this.vel.x + n.z * this.vel.z) / n.y;
+    if (this.vel.length() > 18) this.vel.setLength(18);
+    this.sweep(this.vel.x * dt, this.vel.y * dt, this.vel.z * dt);
+    const hit = this.probe(STEP, 0.3);
+    if (!hit) { this.fall(); return; }
+    if (hit.steep) this.onSteep(hit); else this.land(hit, dt);
+  }
+
+  // ───────────────────────────── Walls ─────────────────────────────
+
+  private wallRay(dir: Vector3, y: number, reach: number) {
+    v2.set(this.pos.x, this.pos.y + y, this.pos.z);
+    const h = this.world.raycast(v2, dir, reach);
+    return h && Math.abs(h.normal.y) < 0.3 ? h : null;
+  }
+
+  /** Normal of a wall close enough to kick off, or null. */
+  private nearWall(): Vector3 | null {
+    if (this.wallT > 0) return this.wallN.clone();
+    let best: Vector3 | null = null, bestT = Infinity;
+    for (let i = 0; i < 12; i++) {
+      const a = this.facing + (i / 12) * Math.PI * 2;
+      const h = this.wallRay(v1.set(Math.sin(a), 0, Math.cos(a)), 0.7, RADIUS + this.T.wallReach);
+      if (h && h.t < bestT) { bestT = h.t; best = h.normal.clone().setY(0).normalize(); this.attached = h.body; }
+    }
+    this.attached = null;
+    return best;
+  }
+
+  private tryWall(dir: Vector3, m: number) {
+    const into = m > 0.3 ? dir : null;
+    if (!into) return;
+    const h = this.wallRay(into, 0.6, (RADIUS + 0.08) / 0.5);
+    if (!h || into.dot(h.normal) > -0.5) return;
+    v1.copy(h.normal).setY(0).normalize();
+    const flush = this.wallRay(v1.clone().negate(), 0.6, RADIUS + 0.08);
+    if (!flush || !this.wallRay(v1.clone().negate(), 1.25, RADIUS + 0.12)) return;
+    v2.copy(this.pos).y += 0.2;
+    if (this.world.raycast(v2, DOWN, 0.8)) return;
+    this.wallN.copy(v1);
+    this.attached = h.body;
+    this.awayT = 0;
+    this.vel.add(this.base).setY(this.vel.y);
+    this.base.set(0, 0, 0);
+    this.chain = 0;
+    this.set('wall');
+    this.emit('wallTouch', 0.7);
+  }
+
+  private wall(dt: number, inp: Intent, dir: Vector3, m: number) {
+    const T = this.T;
+    this.airTime += dt;
+    if (this.jumpBuf > 0) return this.wallJump(dt, inp, dir, m, this.wallN.clone());
+    // Pulling away briefly doesn't drop you, so "away + jump" always reads as a wall jump.
+    this.awayT = m > 0.3 && dir.dot(this.wallN) > 0.25 ? this.awayT + dt : 0;
+    const back = v1.copy(this.wallN).negate().clone();
+    const h = this.wallRay(back, 0.6, RADIUS + 0.2);
+    if (!h || this.awayT > 0.11 || inp.crouch || !this.wallRay(back, 1.0, RADIUS + 0.25)) {
+      this.wallT = T.wallCoyote;
+      this.leaveWall();
+      return;
+    }
+    this.wallN.copy(h.normal).setY(0).normalize();
+    this.facing = Math.atan2(this.wallN.x, this.wallN.z);
+    this.pos.addScaledVector(this.wallN, RADIUS + 0.005 - h.t);
+    const slide = this.vel.dot(this.wallN);
+    this.vel.addScaledVector(this.wallN, -slide);
+    this.vel.x *= Math.exp(-10 * dt); this.vel.z *= Math.exp(-10 * dt);
+    this.vel.y = this.vel.y < -T.wallSlideSpeed
+      ? approach(this.vel.y, -T.wallSlideSpeed, 90 * dt)
+      : Math.max(-T.wallSlideSpeed, this.vel.y - T.gravity * 0.45 * dt);
+    this.fly(dt, 0, T.maxFall);
+    if (this.ledgeCool === 0 && this.state === 'wall' && T.ledgeGrab > 0) this.tryLedge(back, 1);
+  }
+
+  private leaveWall() {
+    if (this.attached?.motion) this.attached.velocityAt(this.pos, 1 / 120, this.base).setY(0);
+    this.attached = null;
+    this.move = 'Fall';
+    this.gScale = 1; this.cuttable = false; this.control = 1;
+    this.set('air');
+  }
+
+  private wallJump(dt: number, inp: Intent, dir: Vector3, m: number, n: Vector3) {
+    const T = this.T;
+    this.attached = null;
+    this.base.set(0, 0, 0);
+    // Mostly along the normal, bent by the stick so you can travel along a wall too.
+    v1.copy(dir).multiplyScalar(m).addScaledVector(n, -dir.dot(n) * m).multiplyScalar(0.75).add(n).normalize();
+    this.jumpFrom.copy(this.pos);
+    this.apexY = this.pos.y;
+    // Kicking off the same wall again gains less each time, so one wall is never a free ladder.
+    this.sameWall = this.lastWall.dot(n) > 0.9 ? this.sameWall + 1 : 0;
+    this.lastWall.copy(n);
+    this.begin('Wall jump', T.wallJumpHeight * 0.45 ** this.sameWall, 1, true);
+    this.vel.x = v1.x * T.wallJumpPush; this.vel.z = v1.z * T.wallJumpPush;
+    this.facing = Math.atan2(v1.x, v1.z);
+    this.lock = T.wallJumpLock;
+    this.control = 1;
+    this.chain = 0;
+    this.emit('jump', T.wallJumpHeight / T.jumpHeight, 'Wall jump');
+    this.air(dt, inp, dir, m);
+  }
+
+  // ───────────────────────────── Ledges ─────────────────────────────
+
+  private findLedge(dir: Vector3) {
+    for (const y of [1.35, 1.05, 0.75, 0.45]) {
+      const h = this.wallRay(dir, y, RADIUS + 0.28);
+      if (!h || dir.dot(h.normal) > -0.5) continue;
+      const n = h.normal.clone().setY(0).normalize();
+      const o = h.point.clone().addScaledVector(n, -0.12);
+      o.y = this.pos.y + 1.85;
+      const top = this.world.raycast(o, DOWN, 1.85 - STEP);
+      if (!top || top.normal.y < 0.85) return null;
+      // Room to stand up there?
+      const stand = h.point.clone().addScaledVector(n, -(RADIUS + 0.06));
+      const under = this.world.raycast(v1.set(stand.x, top.point.y + 0.4, stand.z), DOWN, 0.8);
+      stand.y = under && under.normal.y > WALKABLE ? under.point.y : top.point.y;
+      cap0.set(stand.x, stand.y + STEP + RADIUS, stand.z);
+      cap1.set(stand.x, stand.y + HEIGHT - RADIUS, stand.z);
+      if (this.world.deepest(cap0, cap1, RADIUS - 0.04)) return null;
+      return { n, edge: h.point, top: top.point.y, stand, body: top.body, t: h.t };
+    }
+    return null;
+  }
+
+  private tryLedge(dir: Vector3, m: number): boolean {
+    if (this.state !== 'wall' && m < 0.3) return false;
+    const d = m > 0.3 ? dir : v1.copy(this.wallN).negate().clone();
+    const l = this.findLedge(d);
+    if (!l) return false;
+    const h = l.top - this.pos.y;
+    const vault = h < 1.2;
+    if (!vault && (this.vel.y > 1.5)) return false;
+    this.wallN.copy(l.n);
+    this.facing = Math.atan2(-l.n.x, -l.n.z);
+    this.attached = l.body;
+    this.base.set(0, 0, 0);
+    this.chain = 0;
+    if (vault) { this.startMantle(l.stand, 0.1 + h * 0.08); return true; }
+    this.vel.set(0, 0, 0);
+    const y = l.top - HANG;
+    this.stepPop = y - this.pos.y;
+    this.pos.copy(l.edge).addScaledVector(l.n, RADIUS + 0.02);
+    this.pos.y = y;
+    this.to.copy(l.stand);
+    this.awayT = 0;
+    this.dived = false;
+    this.lastWall.set(0, 0, 0);
+    this.set('ledge');
+    this.emit('ledge');
+    return true;
+  }
+
+  private ledge(dt: number, inp: Intent, dir: Vector3, m: number) {
+    const into = -dir.dot(this.wallN) * m;
+    if (this.jumpBuf > 0) {
+      this.ledgeCool = 0.15;
+      if (into < -0.4) return this.wallJump(dt, inp, dir, m, this.wallN.clone());
+      const body = this.attached;
+      this.attached = null;
+      this.jump(dt, inp, dir, m, 'Ledge jump');
+      if (body?.motion) body.velocityAt(this.pos, dt, this.base).setY(0);
+      return;
+    }
+    this.awayT = into < -0.5 ? this.awayT + dt : 0;
+    if (inp.crouch || this.awayT > 0.12) {
+      this.crouchBuf = 0;
+      this.ledgeCool = 0.35;
+      this.leaveWall();
+      this.fall();
+      return;
+    }
+    const back = v1.copy(this.wallN).negate().clone();
+    const l = this.findLedge(back);
+    if (!l) { this.ledgeCool = 0.2; this.leaveWall(); this.fall(); return; }
+    this.to.copy(l.stand);
+    if (into > 0.7 && this.stateTime > 0.09) { this.startMantle(l.stand, 0.24); return; }
+    // Shimmy, only as far as there is still ledge to hold.
+    const side = dir.x * this.wallN.z - dir.z * this.wallN.x;
+    if (m > 0.3 && Math.abs(side) > 0.5 && this.stateTime > 0.1) {
+      const old = this.pos.clone();
+      const s = Math.sign(side) * 2.4 * m * dt;
+      this.pos.x += this.wallN.z * s; this.pos.z -= this.wallN.x * s;
+      const next = this.findLedge(back);
+      if (next && Math.abs(next.top - HANG - this.pos.y) < 0.12) {
+        this.pos.y = next.top - HANG;
+        this.wallN.copy(next.n);
+      } else this.pos.copy(old);
+      this.vel.set(this.wallN.z * Math.sign(side) * 2.4, 0, -this.wallN.x * Math.sign(side) * 2.4);
+    } else this.vel.set(0, 0, 0);
+  }
+
+  private startMantle(stand: Vector3, dur: number) {
+    this.from.copy(this.pos);
+    this.to.copy(stand);
+    this.mantleDur = dur;
+    this.set('mantle');
+    this.stateTime = 0;
+    this.emit('mantle');
+  }
+
+  private mantle(m: number, dir: Vector3) {
+    const t = clamp(this.stateTime / this.mantleDur, 0, 1);
+    const up = 1 - (1 - Math.min(1, t * 1.35)) ** 2;
+    const f = clamp((t - 0.3) / 0.7, 0, 1), fwd = f * f * (3 - 2 * f);
+    this.pos.set(
+      this.from.x + (this.to.x - this.from.x) * fwd,
+      this.from.y + (this.to.y - this.from.y) * up,
+      this.from.z + (this.to.z - this.from.z) * fwd,
+    );
+    if (t < 1) return;
+    this.ground = this.attached;
+    this.attached = null;
+    this.normal.set(0, 1, 0);
+    this.groundVy = 0;
+    this.vel.copy(dir).multiplyScalar(m * this.T.runSpeed * 0.7);
+    this.set('run');
+  }
+
+  // ───────────────────────────── Shared ─────────────────────────────
+
+  /** Move horizontal velocity toward a target by at most `by`. */
+  private steer(x: number, z: number, by: number) {
+    const dx = x - this.vel.x, dz = z - this.vel.z, d = Math.hypot(dx, dz);
+    const k = d > by ? by / d : 1;
+    this.vel.x += dx * k; this.vel.z += dz * k;
+  }
+
+  private turnTo(yaw: number, by: number) {
+    return wrap(this.facing + clamp(wrap(yaw - this.facing), -by, by));
+  }
+
+  private capsule() {
+    const h = this.height, top = h - RADIUS;
+    cap0.set(this.pos.x, this.pos.y + Math.min(STEP + RADIUS, top), this.pos.z);
+    cap1.set(this.pos.x, this.pos.y + top, this.pos.z);
+  }
+
+  private sweep(dx: number, dy: number, dz: number) {
+    const n = Math.max(1, Math.ceil(Math.hypot(dx, dy, dz) / (RADIUS * 0.45)));
+    for (let i = 0; i < n; i++) {
+      this.pos.x += dx / n; this.pos.y += dy / n; this.pos.z += dz / n;
+      this.resolve();
+    }
+  }
+
+  private resolve() {
+    for (let i = 0; i < 5; i++) {
+      this.capsule();
+      const c = this.world.deepest(cap0, cap1, RADIUS);
+      if (!c || c.depth < 1e-5) return;
+      const n = c.normal;
+      const h = Math.hypot(n.x, n.z);
+      const ceiling = n.y < (this.T.cornerCorrection > 0 ? -0.8 : -0.15) && !this.ground;
+      if (ceiling || n.y > 0.75 || h < 0.05) {
+        this.pos.addScaledVector(n, c.depth + 1e-4);
+        if (n.y < 0) this.vel.y = Math.min(this.vel.y, 0);
+        else this.vel.addScaledVector(n, -Math.min(0, this.vel.dot(n)));
+        continue;
+      }
+      // Anything else is a wall: push out sideways only, so edges never lift or drag the player.
+      n.set(n.x / h, 0, n.z / h);
+      this.pos.addScaledVector(n, Math.min(c.depth / h, RADIUS) + 1e-4);
+      if (!this.ground && (this.base.x || this.base.z)) {
+        this.vel.x += this.base.x; this.vel.z += this.base.z;
+        this.base.x = this.base.z = 0;
+      }
+      let vn = this.vel.dot(n);
+      if (c.body.motion && c.body !== this.ground) vn -= c.body.velocityAt(c.point, 1 / 120, v1).dot(n);
+      if (vn < 0) this.vel.addScaledVector(n, -vn);
+    }
+  }
+
+  /**
+   * Finds the floor with thin rays: the centre first, then a ring that lets toes hang over edges.
+   * Rays report true face normals, which a rounded capsule can't at an edge.
+   */
+  private probe(up: number, down: number): Ground | null {
+    const o = v1.set(this.pos.x, this.pos.y + up, this.pos.z);
+    const c = this.world.raycast(o, DOWN, up + down);
+    if (c && c.normal.y >= WALKABLE) return { y: c.point.y, normal: c.normal, body: c.body, steep: false };
+    let best: Ground | null = null;
+    const r = this.T.footRadius;
+    for (let i = 0; i < 8 && r > 0; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      o.set(this.pos.x + Math.sin(a) * r, this.pos.y + up, this.pos.z + Math.cos(a) * r);
+      const h = this.world.raycast(o, DOWN, up + down);
+      if (h && h.normal.y >= WALKABLE && (!best || h.point.y > best.y)) {
+        best = { y: h.point.y, normal: h.normal, body: h.body, steep: false };
+      }
+    }
+    if (best) return best;
+    return c && c.normal.y > 0.2 ? { y: c.point.y, normal: c.normal, body: c.body, steep: true } : null;
+  }
+}

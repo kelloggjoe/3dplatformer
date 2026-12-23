@@ -1,0 +1,100 @@
+import { Vector3 } from 'three';
+import { CollisionWorld } from './collision';
+import type { Level } from './level';
+import { Player, type GameEvent, type Intent } from './player';
+import type { Tuning } from './tuning';
+
+export const TICK = 1 / 120;
+export const GHOST_EVERY = 6;
+
+/** The whole simulation. No rendering, no DOM, no wall clock: same intents in, same game out. */
+export class Game {
+  world = new CollisionWorld();
+  player: Player;
+  time = 0;
+  events: GameEvent[] = [];
+
+  /** Time trial. `gate` is the next gate to pass; 0 means waiting at the start. */
+  gate = 0;
+  trialTime = 0;
+  running = false;
+  splits: number[] = [];
+  track: number[] = [];
+  finished: { time: number; track: number[]; splits: number[] } | null = null;
+  respawns = 0;
+  private ticks = 0;
+
+  constructor(public level: Level, tuning: Tuning) {
+    this.world.bodies = [level.ground, ...level.movers.map((m) => m.body)];
+    for (const m of level.movers) m.body.place(0);
+    this.player = new Player(this.world, tuning);
+    this.player.springs = level.springs;
+    this.player.events = this.events;
+    this.player.spawn(level.spawn, level.spawnFacing);
+  }
+
+  step(intent: Intent) {
+    this.time += TICK;
+    for (const m of this.level.movers) m.body.advance(this.time);
+    const p = this.player;
+    p.step(TICK, intent);
+    if (p.pos.y < this.level.killY) this.respawn();
+    this.trial(p.prev, p.pos);
+  }
+
+  respawn() {
+    const p = this.player;
+    p.spawn(p.safe);
+    this.respawns++;
+    this.events.push({ type: 'respawn', pos: p.pos.clone(), power: 1 });
+  }
+
+  toStart() {
+    const s = this.level.trialStart;
+    this.player.spawn(s.pos, s.facing);
+    this.running = false;
+    this.gate = 0;
+    this.trialTime = 0;
+    this.events.push({ type: 'respawn', pos: s.pos.clone(), power: 1 });
+  }
+
+  private trial(from: Vector3, to: Vector3) {
+    const gates = this.level.gates;
+    if (this.running) {
+      this.trialTime += TICK;
+      if (this.ticks++ % GHOST_EVERY === 0) this.track.push(to.x, to.y, to.z, this.player.facing);
+    }
+    // Crossing the start line always begins a fresh run.
+    if (crosses(gates[0], from, to)) {
+      this.running = true;
+      this.gate = 1;
+      this.trialTime = 0;
+      this.ticks = 0;
+      this.splits = [];
+      this.track = [];
+      this.events.push({ type: 'start', pos: to.clone(), power: 1 });
+      return;
+    }
+    if (!this.running || !crosses(gates[this.gate], from, to)) return;
+    this.splits.push(this.trialTime);
+    this.gate++;
+    if (this.gate === gates.length) {
+      this.running = false;
+      this.gate = 0;
+      this.finished = { time: this.trialTime, track: this.track, splits: this.splits };
+      this.events.push({ type: 'finish', pos: to.clone(), power: 1 });
+    } else this.events.push({ type: 'gate', pos: to.clone(), power: this.gate / gates.length });
+  }
+}
+
+export interface Gate { pos: Vector3; yaw: number; radius: number }
+
+function crosses(g: Gate, a: Vector3, b: Vector3): boolean {
+  const nx = Math.sin(g.yaw), nz = Math.cos(g.yaw);
+  const da = (a.x - g.pos.x) * nx + (a.z - g.pos.z) * nz;
+  const db = (b.x - g.pos.x) * nx + (b.z - g.pos.z) * nz;
+  if (da > 0 || db <= 0 || db - da > 2) return false;
+  const t = da / (da - db);
+  const x = a.x + (b.x - a.x) * t - g.pos.x, y = a.y + (b.y - a.y) * t + 0.8 - g.pos.y, z = a.z + (b.z - a.z) * t - g.pos.z;
+  return Math.hypot(x, y, z) < g.radius;
+}

@@ -1,0 +1,66 @@
+:root { color-scheme: light; --ink: #17323d; --cream: #fff6e6; --coral: #f0503c; --teal: #2f6f86; --sun: #ffc93c;
+  --t: "Barlow Condensed", "Arial Narrow", sans-serif; --b: Barlow, system-ui, sans-serif; }
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #f6d9b4; color: var(--ink); font: 500 16px/1.4 var(--b); overscroll-behavior: none; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+button { font: 700 18px/1 var(--t); color: var(--ink); background: var(--cream); border: 0; border-radius: 8px; min-height: 44px; padding: 0 16px; cursor: pointer; }
+button:hover { background: #fff; }
+:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
+
+#hud { position: fixed; inset: 0; pointer-events: none; user-select: none; -webkit-user-select: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+#hud button { pointer-events: auto; }
+#corner { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: calc(14px + env(safe-area-inset-right)); display: flex; gap: 8px; }
+#trial { position: absolute; top: calc(12px + env(safe-area-inset-top)); left: calc(16px + env(safe-area-inset-left)); display: flex; align-items: baseline; gap: 12px;
+  font-family: var(--t); font-variant-numeric: tabular-nums; color: var(--ink); }
+#clock { font-size: 56px; line-height: 1; }
+#split { font-size: 26px; font-weight: 700; padding: 2px 8px; border-radius: 6px; }
+#split.up { background: var(--ink); color: var(--cream); } #split.down { background: var(--coral); color: #fff; }
+#call { position: absolute; left: 50%; bottom: 9%; transform: translateX(-50%); text-align: center; font: 700 34px/1 var(--t); color: var(--cream);
+  text-shadow: 0 0 1px var(--ink), 0 2px 0 var(--ink), 0 0 10px #17323d99; opacity: 0; transition: opacity .35s; white-space: nowrap; }
+#call.on { opacity: 1; transition: none; }
+#call small { display: block; font: 600 17px/1.4 var(--b); font-variant-numeric: tabular-nums; }
+#telemetry { position: absolute; left: 16px; bottom: 16px; width: 272px; padding: 12px; border-radius: 10px; background: #17323dee; color: var(--cream); }
+#graph { width: 100%; height: 56px; display: block; }
+#telemetry dl { margin: 8px 0 0; display: grid; grid-template-columns: 70px 1fr; gap: 1px 8px; font-size: 14px; font-variant-numeric: tabular-nums; }
+#telemetry dt { opacity: .7; } #telemetry dd { margin: 0; }
+#touch button { position: absolute; width: 84px; height: 84px; border-radius: 50%; padding: 0; background: #fff6e6c8; touch-action: none; }
+#tJump { right: 24px; bottom: 34px; width: 100px !important; height: 100px !important; background: #f0503cd8 !important; color: #fff; }
+#tDive { right: 132px; bottom: 26px; } #tCrouch { right: 40px; bottom: 146px; }
+
+#menu { position: fixed; inset: 0; overflow: auto; display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 620px); gap: 28px 56px; align-content: center; justify-content: center;
+  padding: calc(28px + env(safe-area-inset-top)) 28px calc(28px + env(safe-area-inset-bottom)); background: linear-gradient(90deg, #17323df5, #17323dd9); color: var(--cream); }
+#menu h1 { font: 700 64px/.95 var(--t); margin: 0 0 14px; }
+#menu p { margin: 0 0 22px; max-width: 36em; font-size: 17px; }
+.go { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+.go button { min-height: 54px; font-size: 22px; padding: 0 22px; background: #ffffff24; color: var(--cream); }
+.go button:hover { background: #ffffff3d; }
+#play { background: var(--coral); color: #fff; padding: 0 38px; } #play:hover { background: #ff6551; }
+#menu table { border-collapse: collapse; width: 100%; font-size: 15px; }
+#menu th { text-align: left; font-weight: 600; } #menu td, #menu th { padding: 5px 12px 5px 0; }
+#menu thead th { opacity: .7; font-weight: 500; }
+kbd { font: 700 15px/1 var(--t); background: var(--cream); color: var(--ink); border-radius: 4px; padding: 3px 7px; display: inline-block; }
+.moves dl { margin: 18px 0 0; padding-top: 16px; border-top: 1px solid #ffffff33; display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 5px 12px; font-size: 15px; }
+.moves dt { font-weight: 600; } .moves dd { margin: 0; opacity: .88; }
+
+#panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(350px, 100%); overflow: auto; background: var(--cream); padding: 16px 18px 28px; overscroll-behavior: contain; }
+#panel header { display: flex; justify-content: space-between; align-items: center; }
+#panel h2 { font: 700 32px/1 var(--t); margin: 0; }
+#panel button { background: var(--ink); color: var(--cream); font-size: 17px; } #panel button:hover { background: var(--teal); }
+#panel p { margin: 8px 0 12px; font-size: 14px; }
+.row { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+#panel .row button { background: #17323d1c; color: var(--ink); padding: 0 12px; } #panel .row button:hover { background: #17323d33; }
+#panel .row button[aria-pressed=true] { background: var(--coral); color: #fff; }
+#panel details { border-top: 1px solid #17323d2e; } #panel summary { font: 700 21px/1 var(--t); padding: 13px 0; cursor: pointer; }
+#panel label { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; font-size: 14px; margin-bottom: 9px; }
+#panel label.check { grid-template-columns: auto 1fr; align-items: center; min-height: 36px; margin: 0; font-size: 15px; }
+#panel label.check input { width: 20px; height: 20px; accent-color: var(--coral); }
+#panel output { font-variant-numeric: tabular-nums; font-weight: 600; } #panel label.changed output { color: #c4321f; }
+#panel input[type=range] { grid-column: 1 / -1; width: 100%; height: 24px; margin: 0; accent-color: var(--coral); }
+
+@media (max-width: 900px) {
+  #menu { grid-template-columns: minmax(0, 620px); align-content: start; gap: 20px; }
+  #menu h1 { font-size: 48px; } #clock { font-size: 42px; } #call { bottom: auto; top: 90px; font-size: 28px; }
+}
+@media (max-width: 480px) { .moves dl { grid-template-columns: 112px minmax(0, 1fr); } #menu td, #menu th { padding-right: 8px; } }
