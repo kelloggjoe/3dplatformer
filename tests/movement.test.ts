@@ -1,4 +1,5 @@
-import { BoxGeometry, Vector3 } from 'three';
+import { BoxGeometry, CylinderGeometry, Vector3, type BufferGeometry } from 'three';
+import type { Body } from '../src/sim/collision';
 import { describe, expect, it } from 'vitest';
 import { Rail } from '../src/sim/rail';
 import { DEFAULTS as T } from '../src/sim/tuning';
@@ -332,6 +333,57 @@ describe('moving platforms', () => {
     const dx = r.p.pos.x - r.world.bodies[1].pos.x;
     r.step(JUMP); r.until(() => r.p.grounded, { jumpHeld: true });
     expect(r.p.pos.x - r.world.bodies[1].pos.x).toBeCloseTo(dx, 1);
+  });
+});
+
+describe('jumping off moving platforms', () => {
+  const PIT = boxGeo(-300, -12, -300, 300, -10, 300);
+  const on = (m: (t: number, b: Body) => void, g: BufferGeometry = new BoxGeometry(6, 1, 6), at = new Vector3(0, 0.02, 0)) => {
+    const r = new Rig([PIT], {}, at); r.mover(g, m); return r;
+  };
+  const ease = (t: number) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+  const spin = (t: number, b: Body) => { b.pos.set(0, -0.5, 0); b.quat.setFromAxisAngle(new Vector3(0, 1, 0), t * 1.1); };
+
+  it.each([
+    ['a shuttle that slows and reverses', (t: number, b: Body) => { b.pos.set(10.8 * ease(0.5 - 0.56 * Math.cos(t * 1.25)), -0.5, 0); }, new BoxGeometry(4.6, 1, 4.6), new Vector3(0, 0.02, 0)],
+    ['a turntable', spin, new CylinderGeometry(4.2, 4.2, 1, 40).toNonIndexed(), new Vector3(3, 0.02, 0)],
+  ])('a standing jump always comes down where it began on %s', (_, m, g, at) => {
+    for (let w = 60; w < 660; w += 20) {
+      const r = on(m, g.clone(), at.clone()), b = r.world.bodies[1];
+      const rel = () => r.p.pos.clone().sub(b.pos).applyQuaternion(b.quat.clone().invert());
+      r.step({}, w); const a = rel();
+      r.step(JUMP); r.until(() => r.p.grounded, { jumpHeld: true });
+      expect(rel().distanceTo(a)).toBeLessThan(0.15);
+    }
+  });
+  it.each([[7], [-7]])('jumping off across the travel of a platform at %s m/s goes where you point', (v) => {
+    const r = on((t, b) => { b.pos.set(v * t, -0.5, 0); });
+    r.step({}, 30).step({ z: 1 }, 34).step({ z: 1, ...JUMP }).step({ z: 1, jumpHeld: true }, 60);
+    expect(Math.abs(r.p.pos.x - r.p.prev.x) * 120).toBeLessThan(0.5);
+    expect((r.p.pos.z - r.p.prev.z) * 120).toBeCloseTo(T.runSpeed, 0);
+  });
+  it('a platform carrying you backward does not hold you back once clear', () => {
+    const r = on((t, b) => { b.pos.set(-7 * t, -0.5, 0); });
+    r.step({}, 30).step({ x: 1 }, 34).step({ x: 1, ...JUMP }).step({ x: 1, jumpHeld: true }, 60);
+    expect((r.p.pos.x - r.p.prev.x) * 120).toBeCloseTo(T.runSpeed, 0);
+  });
+  it('a platform carrying you forward still flings you further', () => {
+    const r = on((t, b) => { b.pos.set(7 * t, -0.5, 0); });
+    r.step({}, 30).step({ x: 1 }, 34).step({ x: 1, ...JUMP }).step({ x: 1, jumpHeld: true }, 40);
+    expect((r.p.pos.x - r.p.prev.x) * 120).toBeGreaterThan(T.runSpeed + 5);
+  });
+  it('lifts help a jump without doubling it, and never weaken one', () => {
+    const rise = (v: number) => { const r = on((t, b) => { b.pos.set(0, -0.5 + v * t, 0); }); r.step({}, 30); const y = r.p.pos.y; r.step(JUMP); r.until(() => r.p.vel.y <= 0, { jumpHeld: true }); return r.p.pos.y - y; };
+    const still = rise(0);
+    expect(rise(5)).toBeGreaterThan(still + 0.4); expect(rise(5)).toBeLessThan(still * 1.45);
+    expect(rise(-5)).toBeGreaterThan(still - 0.1);
+  });
+  it('landing on an oncoming platform keeps you at run speed', () => {
+    const r = new Rig([PIT, boxGeo(-30, -1, -5, 0, 0, 5)], {}, new Vector3(-9, 0.02, 0));
+    r.mover(new BoxGeometry(60, 1, 10), (t, b) => { b.pos.set(45 - 7 * t, -0.5, 0); });
+    r.step({ x: 1 }, 100).step({ x: 1, ...JUMP }); r.until(() => r.p.grounded, { x: 1, jumpHeld: true });
+    expect(r.p.ground).toBe(r.world.bodies[1]);
+    expect(r.p.speed).toBeLessThan(T.runSpeed + 0.1);
   });
 });
 

@@ -26,6 +26,7 @@ export const DEFAULTS = {
   jumpHeight3: 5,
   chainWindow: 0.2,
   slopeLaunch: 0.6,
+  liftLaunch: 0.4,
 
   // Air
   airAccel: 34,
@@ -119,6 +120,7 @@ export const GROUPS: { name: string; items: Meta[] }[] = [
     ['maxFall', 'Terminal speed', 8, 60, 0.5, 'Fastest fall, m/s'],
     ['chainWindow', 'Chain window', 0, 0.6, 0.01, 'Time after landing to chain the next jump'],
     ['slopeLaunch', 'Slope launch', 0, 1, 0.05, 'Uphill speed added to a jump'],
+    ['liftLaunch', 'Lift launch', 0, 1, 0.05, 'Rising platform speed added to a jump'],
   ] },
   { name: 'Air control', items: [
     ['airAccel', 'Acceleration', 0, 120, 1, 'Steering force in the air'],

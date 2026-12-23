@@ -29,6 +29,7 @@ npm run build    # one self-contained dist/index.html, works from file://
 | Gliding by accident | The poncho needs a second press held in the air, so a full jump keeps its weight and a late press still buffers |
 | Missing a rail | Rails catch feet up to 0.9 m off centre and ease them on; the drop shadow lands on rails too |
 | Losing your flow on a mistake | Courses put you back at the last ring, one section at most, with a moment's protection from beams |
+| Moving platforms bending your jumps | Above the platform you jumped from you move with it, so standing jumps land where they began. Once clear, its speed becomes yours and normal air control applies |
 | Free wall climbing | Repeated kicks off the same wall gain less each time |
 | Judging a landing | Drop shadow and ring straight below the player |
 | Camera sickness | Ordinary jumps don't move the view; drift behind the player pauses when you steer the camera |

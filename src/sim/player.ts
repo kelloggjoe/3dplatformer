@@ -127,6 +127,8 @@ export class Player {
   private groundVy = 0;
   /** True on ticks where a platform already moved us, so its velocity isn't applied twice at take-off. */
   private carried = false;
+  /** Moving platform we jumped from, while we're still above it. */
+  private launch: Body | null = null;
   private ducked = false;
   private from = new Vector3();
   private to = new Vector3();
@@ -154,7 +156,7 @@ export class Player {
     this.pos.copy(p); this.prev.copy(p); this.safe.copy(p);
     this.vel.set(0, 0, 0); this.base.set(0, 0, 0);
     this.facing = facing;
-    this.ground = this.attached = null;
+    this.ground = this.attached = this.launch = null;
     this.chain = this.jumpBuf = this.diveBuf = this.coyote = this.wallT = this.flipT = this.lock = this.lassoBuf = this.glideArm = 0;
     this.dived = this.ducked = false;
     this.fall();
@@ -214,6 +216,7 @@ export class Player {
     this.target = this.state === 'swing' ? null : this.findHook(dir, m);
     if (this.lassoBuf > 0 && this.target && this.tryLasso(dt, inp, dir, m)) return;
 
+    this.followLaunch(dt);
     switch (this.state) {
       case 'run': case 'skid': this.run(dt, inp, dir, m); break;
       case 'crouch': this.crouch(dt, inp, dir, m); break;
@@ -414,14 +417,15 @@ export class Player {
   /** Keep world velocity continuous when stepping from one moving body to another. */
   private changeFrame(body: Body, dt: number) {
     if (this.ground?.motion) this.vel.add(this.ground.velocityAt(this.pos, dt, v1).setY(0));
-    if (body.motion) this.vel.sub(body.velocityAt(this.pos, dt, v1).setY(0));
+    this.settleOn(body, dt);
     this.ground = body;
   }
 
   private leaveGround(vy: number, dt = 1 / 120) {
     if (this.ground) this.ground.velocityAt(this.pos, dt, this.base); else this.base.set(0, 0, 0);
-    this.vel.y = vy + this.base.y;
+    this.vel.y = vy + this.base.y * (this.base.y > 0 ? this.T.liftLaunch : 1);
     this.base.y = 0;
+    this.launch = this.ground?.motion ? this.ground : null;
     this.ground = null;
     this.jumpFrom.copy(this.pos);
     this.apexY = this.pos.y;
@@ -433,6 +437,35 @@ export class Player {
     cap0.set(this.pos.x, this.pos.y + STEP + RADIUS, this.pos.z);
     cap1.set(this.pos.x, this.pos.y + HEIGHT - RADIUS, this.pos.z);
     return !this.world.deepest(cap0, cap1, RADIUS - 0.03);
+  }
+
+  /**
+   * Above the platform we jumped from we move with it, so a standing jump comes down where it began even
+   * if the platform slows or turns. Once clear, its speed becomes our own and ordinary air control applies.
+   */
+  private followLaunch(dt: number) {
+    if (this.state !== 'air' && this.state !== 'dive' && this.state !== 'glide' && this.state !== 'poundStart' && this.state !== 'pound') { this.launch = null; return; }
+    if (this.launch && this.above(this.launch)) { this.launch.velocityAt(this.pos, dt, this.base).setY(0); return; }
+    this.launch = null;
+    this.vel.add(this.base);
+    this.base.set(0, 0, 0);
+  }
+
+  private above(b: Body): boolean {
+    for (let i = 0; i < 5; i++) {
+      // The centre, then a little to each side so toes over the edge still count.
+      v1.set(this.pos.x + (i === 1 ? 0.5 : i === 2 ? -0.5 : 0), this.pos.y + STEP, this.pos.z + (i === 3 ? 0.5 : i === 4 ? -0.5 : 0));
+      if (this.world.raycast(v1, DOWN, 14, b)) return true;
+    }
+    return false;
+  }
+
+  /** Meeting an oncoming platform must not throw us along it faster than we were already going. */
+  private settleOn(b: Body, dt: number) {
+    if (!b.motion) return;
+    const cap = Math.max(this.speed, this.T.runSpeed);
+    this.vel.sub(b.velocityAt(this.pos, dt, v1).setY(0));
+    if (this.speed > cap) { const k = cap / this.speed; this.vel.x *= k; this.vel.z *= k; }
   }
 
   private trackSafe(dt: number) {
@@ -837,7 +870,8 @@ export class Player {
     this.pos.y = hit.y;
     this.vel.add(this.base);
     this.base.set(0, 0, 0);
-    if (hit.body.motion) this.vel.sub(hit.body.velocityAt(this.pos, dt, v1));
+    this.launch = null;
+    this.settleOn(hit.body, dt);
     this.ground = hit.body;
     this.attached = null;
     this.lastWall.set(0, 0, 0);
@@ -1303,6 +1337,7 @@ export class Player {
       if (!this.ground && (this.base.x || this.base.z)) {
         this.vel.x += this.base.x; this.vel.z += this.base.z;
         this.base.x = this.base.z = 0;
+        this.launch = null;
       }
       let vn = this.vel.dot(n);
       if (c.body.motion && c.body !== this.ground) vn -= c.body.velocityAt(c.point, 1 / 120, v1).dot(n);
