@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { HubLevel } from '../sim/adventure';
 import { dress, type Skin } from '../sim/hubs/kit';
 import { THRONE } from '../sim/hubs/vulture';
-import { COIN, CREST, N, billboard, canvas, cards, cel, css, emblem, neon } from './paint';
+import { COIN, CREST, N, billboard, canvas, cards, cel, css, emblem, neon, fuse } from './paint';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const rnd = (seed: number) => { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; };
@@ -446,7 +446,7 @@ export class City {
     root.add(new THREE.Mesh(mergeGeometries([new THREE.BoxGeometry(460, 1.4, 5), ...Array.from({ length: 16 }, (_, i) => new THREE.BoxGeometry(1.6, 60, 1.6).translate(-225 + i * 30, -30, 0))])!.translate(0, -17, -66), cel(0x2c2058)));
     const car = cel(0xb8b0c8), stripe = cel(N.suit), pane = new THREE.MeshBasicMaterial({ color: 0xffc878 });
     for (let i = 0; i < 6; i++) { const add = (g: THREE.BufferGeometry, m: THREE.Material) => { g.translate(i * 13.4, 0, 0); this.train.add(new THREE.Mesh(g, m)); }; add(new THREE.BoxGeometry(12.6, 3.6, 3.4), car); add(new THREE.BoxGeometry(12.7, 0.6, 3.5).translate(0, -0.9, 0), stripe); add(new THREE.BoxGeometry(11.4, 1.1, 3.52).translate(0, 0.5, 0), pane); }
-    this.train.position.set(0, -14.4, -66); root.add(this.train);
+    fuse(this.train, true); this.train.position.set(0, -14.4, -66); root.add(this.train);
 
     // ── Traffic overhead ──
     this.ships = new THREE.InstancedMesh(mergeGeometries([new THREE.ConeGeometry(0.8, 4, 5).rotateX(Math.PI / 2), new THREE.BoxGeometry(3.6, 0.2, 1.2).translate(0, 0, -1)].map((g) => { const q = g.toNonIndexed(); return q; }))!, cel(0xc8b8d8, { emissive: 0x402040 }), 14);
@@ -497,6 +497,7 @@ export class City {
     for (const s of [-1, 1]) { add(new THREE.CylinderGeometry(0.9, 0.7, 0.35, 10), gold, s * 2.9, 1.1, 5, T); add(new THREE.ConeGeometry(0.6, 0.45, 7), cel(0x7a7484), s * 2.9, 1.4, 5, T); for (let i = 0; i < 3; i++) { const b = add(new THREE.CylinderGeometry(0.1, 0.1, 0.8, 6), wood, s * 2.9 + Math.sin(i * 2) * 0.5, 1.55, 5 + Math.cos(i * 2) * 0.5, T); b.rotation.set(Math.cos(i * 2) * 0.9, 0, -Math.sin(i * 2) * 0.9); } }
     // Chandeliers, hung from the sky as far as anyone can tell.
     for (const [x, z] of [[-30, -36], [30, -36]]) { const L = new THREE.Group(); L.position.set(x, 26, z); g.add(L); add(new THREE.CylinderGeometry(0.12, 0.12, 26, 5), gold, 0, 14, 0, L); for (const [r, y] of [[4.4, 0], [2.8, 1.8], [1.4, 3.3]]) { add(new THREE.TorusGeometry(r, 0.18, 6, 20).rotateX(Math.PI / 2), gold, 0, y, 0, L); for (let i = 0; i < r * 4; i++) { const a = (i / Math.round(r * 4)) * Math.PI * 2; add(new THREE.OctahedronGeometry(0.42), this.lamps, Math.sin(a) * r, y - 0.55, Math.cos(a) * r, L).castShadow = false; } } }
+    fuse(g, true);
   }
 
   update(t: number, cam: THREE.Vector3) {

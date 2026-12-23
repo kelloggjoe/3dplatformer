@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /** The city's colours. Midnight purples and blues, lit by turquoise, crimson and gold. */
 export const N = {
@@ -181,3 +182,36 @@ export const billboard = (kind: number) => canvas(256, 160, (x) => {
   x.fillStyle = 'rgba(255,240,210,.22)'; for (let i = 0; i < 7; i++) x.fillRect(i * 38, 0, 2, 160);
 });
 export const bill = () => canvas(64, 32, (x) => { x.fillStyle = '#9fcf94'; x.fillRect(0, 0, 64, 32); x.strokeStyle = '#2c6b46'; x.lineWidth = 2.5; x.strokeRect(3, 3, 58, 26); x.beginPath(); x.arc(32, 16, 9, 0, 7); x.stroke(); x.fillStyle = '#2c6b46'; x.fillRect(28, 11, 8, 5); x.fillRect(25, 15, 15, 2.5); });
+
+/** Join the plain meshes under each group that share a material, so a figure made of a hundred bits isn't a hundred draws.
+ *  Whole: flatten everything below, for things that never move. Otherwise only within each joint, leaving `keep` alone. */
+export function fuse(root: THREE.Object3D, whole = false, keep: THREE.Object3D[] = []) {
+  root.updateMatrixWorld(true);
+  const joints: THREE.Object3D[] = [];
+  if (whole) joints.push(root); else root.traverse((o) => { if (!(o as THREE.Mesh).isMesh) joints.push(o); });
+  for (const j of joints) {
+    const back = j.matrixWorld.clone().invert(), lots = new Map<string, THREE.Mesh[]>();
+    const take = (o: THREE.Object3D) => {
+      for (const c of o.children) {
+        const m = c as THREE.Mesh, plain = m.isMesh && !(m as unknown as THREE.InstancedMesh).isInstancedMesh && !Array.isArray(m.material);
+        if (!c.visible || keep.includes(c)) continue;
+        if (plain && !c.children.length) { const k = `${(m.material as THREE.Material).uuid}${m.castShadow}`; lots.set(k, [...(lots.get(k) ?? []), m]); }
+        else if (whole) take(c);
+      }
+    };
+    take(j);
+    for (const lot of lots.values()) {
+      if (lot.length < 2) continue;
+      const g = mergeGeometries(lot.map((m) => {
+        const q = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(), at = back.clone().multiply(m.matrixWorld);
+        for (const n of Object.keys(q.attributes)) if (n !== 'position' && n !== 'normal' && n !== 'uv') q.deleteAttribute(n);
+        q.applyMatrix4(at);
+        if (at.determinant() < 0) for (const a of Object.values(q.attributes) as THREE.BufferAttribute[]) for (let i = 0; i < a.count; i += 3) for (let c = 0; c < a.itemSize; c++) { const t = a.getComponent(i, c); a.setComponent(i, c, a.getComponent(i + 1, c)); a.setComponent(i + 1, c, t); }
+        return q;
+      }));
+      if (!g) continue;
+      const one = new THREE.Mesh(g, lot[0].material); one.castShadow = lot[0].castShadow; one.receiveShadow = lot[0].receiveShadow;
+      lot.forEach((m) => { m.removeFromParent(); m.geometry.dispose(); }); j.add(one);
+    }
+  }
+}

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Prop } from '../sim/adventure';
-import { N, canvas, cel, css } from './paint';
+import { N, canvas, cel, css, fuse } from './paint';
 
 type V3 = [number, number, number];
 const v = (p: V3) => new THREE.Vector3(...p);
@@ -139,7 +139,7 @@ const POSES: Record<string, Pose> = {
 };
 
 export function boss() {
-  const root = new THREE.Group(), lift = new THREE.Group(), tilt = new THREE.Group(), F = figure(); root.add(lift); lift.add(tilt); tilt.add(F.body);
+  const root = new THREE.Group(), lift = new THREE.Group(), tilt = new THREE.Group(), F = figure(); fuse(F.body, false, F.lids); root.add(lift); lift.add(tilt); tilt.add(F.body);
   // Where to land: the seat of his trousers.
   const sore = new THREE.MeshBasicMaterial({ color: N.gold }), aim = new THREE.Group(); aim.position.set(0, -2.42, 0.1); aim.rotation.x = 0.42; F.body.add(aim);
   F.put(aim, new THREE.TorusGeometry(1.05, 0.15, 6, 22).rotateX(Math.PI / 2), sore); F.put(aim, new THREE.CylinderGeometry(0.42, 0.42, 0.14, 12), sore);
@@ -189,12 +189,13 @@ export function boss() {
 
 /** A gold statue of the owner, by order of the owner, pointing at something. */
 export function statue(pitch: number) {
-  const root = new THREE.Group(), gold = cel(0x9a5a14, { emissive: 0x6a2c04, emissiveIntensity: 0.25 }), F = figure(gold);
+  const root = new THREE.Group(), gold = cel(0xe0a02c, { emissive: 0x7a4408, emissiveIntensity: 0.3 }), F = figure(gold);
   F.body.scale.setScalar(0.52); F.body.position.y = 2.55; root.add(F.body);
   for (const o of F.arms) { o.a.rotation.set(0, o.s * 0.2, o.s * -1.15); o.b.rotation.z = o.s * -0.15; for (const f of o.plumes) f.visible = false; }
   // The right arm, straight out at whatever he wants you to look at.
   const r = F.arms[1]; r.a.rotation.set(0, -Math.PI / 2, 0); r.a.position.set(1.2, 1.5, 0.5); r.a.rotation.order = 'YZX'; r.a.rotation.z = pitch; r.b.rotation.z = 0;
   F.head.rotation.x = 0.05; F.jaw.rotation.x = 0.05;
   for (const { l } of F.legs) l.rotation.x = 0;
+  fuse(root, true);
   return { root };
 }
