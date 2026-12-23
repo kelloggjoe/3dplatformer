@@ -3,14 +3,14 @@ import type { Adventure, Boss, Prop } from '../adventure';
 import { TICK } from '../game';
 import type { Hook } from '../player';
 import { type HubKit, NORTH } from './kit';
-import { along, Endless, facing, heading, LANE, whereabouts } from './line';
+import { along, Endless, facing, heading, LANE, PACE, whereabouts } from './line';
 
 const UP = new Vector3(0, 1, 0);
 /** From the middle of one cart to the middle of the next, and where the rings hang. */
 export const PITCH = 12.4, TAIL = 5.8;
 const RING = 5.7;
 /** Metres along the line: where you start, and where the back of the train is. */
-const FROM = 30, HEAD = 74;
+const FROM = 30, HEAD = 98;
 /** Seconds of warning before a barrel lands on a rail. */
 export const AIM = 1.25;
 const INTRO = 4.6, DEPART = 2.4;
@@ -137,8 +137,8 @@ export class Train implements Boss {
     this.t = 0;
     this.out = true;
     this.clear();
-    this.here = FROM; this.tail = HEAD; this.speed = 17;
-    this.next = FROM + 74; this.open = 0; this.n = 0;
+    this.here = FROM; this.tail = HEAD; this.speed = 27;
+    this.next = FROM + 112; this.open = 0; this.n = 0;
     this.mount(a, this.start);
     this.draw(true);
   }
@@ -146,7 +146,7 @@ export class Train implements Boss {
   private mount(a: Adventure, at: Vector3) {
     const p = a.p, u = whereabouts(at).u;
     p.spawn(at, facing(u));
-    p.vel.copy(along(u + 1, 0, 0, new Vector3()).sub(along(u, 0, 0, tmp))).normalize().multiplyScalar(17);
+    p.vel.copy(along(u + 1, 0, 0, new Vector3()).sub(along(u, 0, 0, tmp))).normalize().multiplyScalar(27);
     p.vel.y = Math.min(0, p.vel.y);
   }
   private dice() { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; }
@@ -167,7 +167,7 @@ export class Train implements Boss {
     this.here = Math.max(this.here, w.u);
     this.guide(a, w);
     this.drive(a);
-    a.stage = { yaw: facing(this.here + 9), pitch: 0.24, dist: 10.5 };
+    a.stage = { yaw: facing(this.here + 9), pitch: 0.19, dist: 9.4, fov: 76 };
     this.lay();
     this.meet(a, w);
     if (this.st === 'run' || this.st === 'tear') this.strike(a, w);
@@ -219,7 +219,8 @@ export class Train implements Boss {
     const p = a.p;
     if (p.rail) {
       // Hopping about is for dodging. It shouldn't be the fastest way to travel.
-      if (!this.on) p.vel.setLength(this.st === 'daze' || this.st === 'down' ? 19 : Math.min(p.vel.length(), Math.max(this.pace, 13)));
+      // Changing rails keeps every bit of speed you had.
+      if (!this.on) p.vel.setLength(this.st === 'daze' || this.st === 'down' ? 31 : this.pace);
       this.on = true; this.pace = p.vel.length();
       return;
     }
@@ -228,9 +229,10 @@ export class Train implements Boss {
     const off = Math.max(-1, Math.min(1, Math.round(w.side / LANE))) * LANE - w.side, h = heading(w.u);
     const pull = Math.abs(w.side) > LANE + 0.4 ? 14 : p.vel.y < 0 ? 5 : 0, by = Math.sign(off) * Math.min(Math.abs(off), pull * TICK);
     p.pos.x += Math.cos(h) * by; p.pos.z += Math.sin(h) * by;
-    // And jumping costs no ground.
-    const v = Math.hypot(p.vel.x, p.vel.z);
-    if (v > 3 && v < 16 && p.move !== 'Hurt') { p.vel.x *= 1 + 0.6 * TICK; p.vel.z *= 1 + 0.6 * TICK; }
+    // Jumping costs no ground either, whichever way you're leaning.
+    if (p.move === 'Hurt') { this.pace = 17; return; }
+    const v = p.vel.x * Math.sin(h) - p.vel.z * Math.cos(h), more = Math.max(0, Math.max(this.pace, 24) - v);
+    if (p.state === 'air') { p.vel.x += Math.sin(h) * more; p.vel.z -= Math.cos(h) * more; }
   }
 
   /** It runs a touch slower than you can. Lose ground and it eases off; get close and it won't let you touch it. */
@@ -239,29 +241,29 @@ export class Train implements Boss {
     this.flee = Math.max(0, this.flee - TICK);
     const v = a.p.hook ? this.speed : Math.hypot(a.p.vel.x, a.p.vel.z);
     this.gap = this.tail - this.here;
-    let want = [17.1, 17.3, 17.5][this.phase] + (this.flee > 0 ? 11 : 0);
-    if (this.gap > 46 && this.flee <= 0) want -= Math.min(9, (this.gap - 46) * 0.3);
+    let want = [27.4, 27.7, 28][this.phase] + (this.flee > 0 ? 16 : 0);
+    if (this.gap > 64 && this.flee <= 0) want -= Math.min(14, (this.gap - 64) * 0.35);
     if (this.gap < 9) want = Math.max(want, v + (8 - this.gap) * 1.5);
-    if (this.st === 'tear') want = 15.5;
-    if (this.st === 'down') want = 24;
+    if (this.st === 'tear') want = 25;
+    if (this.st === 'down') want = 39;
     this.speed += (want - this.speed) * (this.gap < 9 ? 0.09 : 0.025);
-    if (this.st === 'down' && this.t < 0.1) this.speed = 22;
+    if (this.st === 'down' && this.t < 0.1) this.speed = 36;
     this.tail += this.speed * TICK;
     if (this.st !== 'tear' && this.tail < this.here + 5.5) this.tail = this.here + 5.5;
   }
 
   /** Lay out what's coming, always further off than anyone can see it. */
   private lay() {
-    while (this.next < this.here + 95) {
+    while (this.next < this.here + 150) {
       const u = this.next, ph = this.phase, r = this.dice(), i = this.n++;
-      this.next += [33, 28, 25][ph] + this.dice() * 4;
-      if (i % 3 === 2) { this.put('bar', u, [-1, 0, 1]); if (r < 0.5) this.put('boost', u + 13, [Math.floor(this.dice() * 3) - 1]); continue; }
+      this.next += [52, 45, 40][ph] + this.dice() * 6;
+      if (i % 3 === 2) { this.put('bar', u, [-1, 0, 1]); if (r < 0.5) this.put('boost', u + 20, [Math.floor(this.dice() * 3) - 1]); continue; }
       // The way through is never more than one hop from the last one.
       const was = this.open, to = was === 0 ? (r < 0.5 ? -1 : 1) : r < 0.7 ? 0 : was;
       this.open = to;
       const shut = [-1, 0, 1].filter((l) => l !== to), two = ph > 0 || i > 3;
       this.put('gate', u, two ? shut : [was === to ? shut[0] : was]);
-      if (this.dice() < 0.45) this.put('boost', u + 9, [to]);
+      if (this.dice() < 0.45) this.put('boost', u + 14, [to]);
     }
   }
   private put(kind: Block['kind'], u: number, lanes: number[]) {
@@ -282,11 +284,11 @@ export class Train implements Boss {
       if (b.done) continue;
       const far = b.u - w.u;
       // Arrows never ask you onto a rail that's about to be hit.
-      const hot = b.kind === 'boost' && far < 32 && this.shots.some((s) => s.t >= 0 && b.lanes.includes(s.lane));
+      const hot = b.kind === 'boost' && far < 50 && this.shots.some((s) => s.t >= 0 && b.lanes.includes(s.lane));
       b.prop.on = (b.live || b.kind === 'boost') && !hot && b.u < this.tail - 2;
       if (far < -14) { b.done = true; b.prop.on = false; continue; }
-      if (b.kind !== 'boost' && !b.live && b.u < this.tail - 3 && far < 44) {
-        if (far < 25 || this.st !== 'run') { b.done = true; continue; }
+      if (b.kind !== 'boost' && !b.live && b.u < this.tail - 3 && far < 72) {
+        if (far < 42 || this.st !== 'run') { b.done = true; continue; }
         b.live = true; b.prop.on = true;
         a.say('pop', b.prop.pos);
       }
@@ -299,7 +301,7 @@ export class Train implements Boss {
       if (!on) continue;
       if (b.kind === 'boost') {
         if (w.up > 1.2 || !p.rail || hot) continue;
-        p.vel.setLength(p.T.railMax); b.done = true; b.prop.on = false;
+        p.vel.setLength(p.T.railMax * PACE); b.done = true; b.prop.on = false;
         a.say('boost', p.pos);
       } else if (b.live && w.up < (b.kind === 'bar' ? 0.75 : 4) && this.st === 'run') {
         b.done = true; b.prop.on = false;
@@ -312,16 +314,16 @@ export class Train implements Boss {
   /** Knocked back down the line, but still over the rails. */
   private knock(a: Adventure) {
     const u = this.here, back = along(u, 0, 0, new Vector3()).sub(along(u + 1, 0, 0, tmp));
-    if (a.hurt(a.p.pos.clone().add(back), 13, 7)) this.flee = Math.max(this.flee, this.gap > 40 ? 0 : 0.8);
+    if (a.hurt(a.p.pos.clone().add(back), 13, 7)) this.flee = Math.max(this.flee, this.gap > 62 ? 0 : 0.8);
   }
 
   /** Barrels lobbed off the back. The rail lights up first and stays lit until they land. */
   private strike(a: Adventure, w: { u: number; side: number; up: number }) {
     const every = [3.4, 2.6, 2.1][this.phase], busy = this.shots.some((s) => s.t >= 0);
     // Never on top of a barrier: one thing to think about at a time.
-    const clear = !this.blocks.some((b) => b.live && !b.done && b.u - w.u > -2 && b.u - w.u < 36);
+    const clear = !this.blocks.some((b) => b.live && !b.done && b.u - w.u > -2 && b.u - w.u < 58);
     if (this.st === 'run' && !busy) this.aim += TICK;
-    if (this.st === 'run' && !busy && this.aim > (this.gap < 26 ? every * 0.6 : every) && clear && this.gap < 40) {
+    if (this.st === 'run' && !busy && this.aim > (this.gap < 40 ? every * 0.6 : every) && clear && this.gap < 64) {
       this.aim = 0;
       const lane = Math.max(-1, Math.min(1, Math.round(w.side / LANE))), n = this.phase === 0 ? 1 : 2;
       const also = lane === 0 ? (this.dice() < 0.5 ? -1 : 1) : -lane;
@@ -350,7 +352,7 @@ export class Train implements Boss {
     a.hearts = Math.min(3, a.hearts + 1);
     for (const s of this.shots) s.t = -1;
     // Swung forward onto the middle rail, faster than before.
-    const u = whereabouts(p.pos).u + 13;
+    const u = whereabouts(p.pos).u + 23;
     p.throwTo(along(u, 0, 0.35, new Vector3()), 1.2, 0.72);
     this.t = 0; this.flee = 2.3; this.aim = -1;
     if (this.hp === 0) { this.st = 'down'; return; }

@@ -1,7 +1,10 @@
 import { Vector3 } from 'three';
 import { at, type Rider } from './rider';
 import { aboard, POND } from '../src/sim/hubs/canyon';
-import { FENCES, HOOPS, RUN } from '../src/sim/hubs/hub1b';
+import { DERBY, FENCES, HOOPS, RUN } from '../src/sim/hubs/hub1b';
+import { type Course, race } from './racer';
+
+export const derby: Course = { way: DERBY, posts: [[62, -2], [104, 2.2], [146, -2.2], [186, 2]], time: 13 };
 
 /** One full run at every hat in hub 1, from the front door. */
 export const hub1: Record<string, (b: Rider) => void> = {
@@ -54,17 +57,18 @@ export const hub1: Record<string, (b: Rider) => void> = {
     b.path([-4, 14]); b.settle(-9.4, 10); b.jumpTo(at(-13, 10));
     b.path([-22, 10]);
     b.go(-38, 10, () => b.p.pos.x < -37, { crouch: true, crouchHeld: true }, 3000);
+    b.settle(-43.4, 10.6); b.jumpTo(at(-47, 13)); b.settle(-47, 13); b.pound(); b.waitFor(() => b.has('well') || b.p.grounded);
     b.take('well');
     b.go(-46, 7, () => b.p.move === 'Spring'); b.go(-37, 8, () => b.p.grounded);
   },
   herd(b) {
     const p = b.p, beasts = b.hub.props.filter((q) => q.kind === 'beast');
-    b.path([6, 34], [10, 44]); b.go(12, 60, () => p.pos.y < -10 && p.grounded); b.settle(14, 60); b.path([22, 60], [22, 66]); b.settle(19.4, 66); b.jumpTo(at(14, 66)); b.jumpTo(at(12, 66));
+    b.path([2, 41], [10, 44]); b.go(12, 60, () => p.pos.y < -10 && p.grounded); b.settle(14, 60); b.path([22, 60], [22, 66]); b.settle(19.4, 66); b.jumpTo(at(14, 66)); b.jumpTo(at(12, 66));
     const dirX = Math.sign(beasts[0].pos.x - beasts[0].prev.x) || 1; void dirX;
     b.settle(10, 66.8);
     // The nearest thing coming that isn't the leader.
     let k = -1; const v = (i: number) => beasts[i].pos.x - beasts[i].prev.x;
-    b.waitFor(() => (k = beasts.findIndex((q, i) => i > 1 && i < 5 && q.pos.z < 72 && Math.abs(v(i)) > 0.03 && (p.pos.x - q.pos.x) * Math.sign(v(i)) > 0.5 && (p.pos.x - q.pos.x) * Math.sign(v(i)) < 3.5)) >= 0);
+    b.waitFor(() => (k = beasts.findIndex((q, i) => i > 3 && q.pos.z < 72 && Math.abs(v(i)) > 0.03 && (p.pos.x - q.pos.x) * Math.sign(v(i)) > 0.5 && (p.pos.x - q.pos.x) * Math.sign(v(i)) < 3.5)) >= 0);
     const chase = (i: number, up: boolean) => {
       for (let n = 0; n < 400; n++) {
         const q = beasts[i], lead = 0.18, x = q.pos.x + (q.pos.x - q.prev.x) * 120 * lead, z = q.pos.z + (q.pos.z - q.prev.z) * 120 * lead;
@@ -79,7 +83,7 @@ export const hub1: Record<string, (b: Rider) => void> = {
   boulder(b) {
     const p = b.p, y = RUN.z;
     b.path([4, 20], [6, -10], [29, -27], [31, -36]); b.go(34, -52, () => p.pos.y < -10 && p.grounded); b.path([24, -52], [34, -84]); b.go(36, y + 14, () => p.state === 'fling'); b.waitFor(() => p.grounded);
-    b.settle(RUN.x + RUN.len + 3, y);
+    b.settle(RUN.x + RUN.len + 4, y); b.settle(RUN.x + RUN.len + 1.6, y, 0.6);
     for (const d of FENCES) { b.runTo(at(RUN.x + d + 2.6, y)); b.jump(RUN.x + d - 6, y); b.land(RUN.x + d - 6, y); }
     b.runTo(at(RUN.x + 4.6, y)); b.go(RUN.x + 3.6, y - 6, () => p.pos.z < y - 5.6);
     b.waitFor(() => !b.hub.movers.find((m) => m.look === 'crack' && Math.abs(m.body.pos.x - RUN.x) < 1)!.body.off ? false : true);
@@ -98,6 +102,16 @@ export const hub1: Record<string, (b: Rider) => void> = {
     for (const [x, y, z] of HOOPS) for (let n = 0; p.pos.y > y; n++) { if (n > 900 || p.grounded && p.pos.y < 10) b.fail('missed a hoop'); const dx = x - p.pos.x - p.vel.x * 0.2, dz = z - p.pos.z - p.vel.z * 0.2, d = Math.hypot(dx, dz); b.tick({ x: dx / Math.max(1, d), z: dz / Math.max(1, d) }); }
     b.go(POND.x, POND.z, () => p.grounded); b.take('dive');
   },
+  derby(b) { b.path([3, 10], [28, 9]); b.pad(33, 9); b.settle(71, -44); b.path([79.5, -52], [80, -64]); const r = race(b, derby); b.log.push(`clock ${JSON.stringify(r)}`); b.take('derby'); if (!b.has('derby')) b.fail('lost: ' + JSON.stringify(r)); },
+  quick(b) {
+    b.path([3, 35], [4, 35]); b.settle(4.2, 35); b.jumpTo(at(6.8, 35)); b.jumpTo(at(10, 35)); b.settle(10, 35);
+    const n0 = b.g.time; roll(b, [[14, 35], [24, 35], [34, 35], [43, 35]]); b.log.push(`clock ${b.a.clock?.left.toFixed(2)} ${(b.g.time - n0).toFixed(2)}`); b.take('quick');
+  },
+  swing(b) {
+    b.path([-5, 38], [-6, 35.6]); b.settle(-6, 35.6); b.jumpTo(at(-8.6, 35.6)); b.jumpTo(at(-11.6, 35.6)); b.settle(-11, 35.6);
+    const h = b.hub.hooks[b.hub.hooks.length - 1].pos; b.runTo(at(-13, 35.6)); b.jump(h.x, h.z); b.swing([h], at(-28.4, 35.6)); b.land(-28.4, 35.6); b.take('swing');
+  },
+  window(b) { b.path([-4, 14], [-10, 4], [-11, -8]); b.runTo(at(-11, -12)); b.jump(-11, -20); for (let i = 0; i < 24; i++) b.tick({ z: -1, jumpHeld: true }); b.tick({ z: -1, dive: true }); b.go(-11, -21.4, () => b.has('window')); },
   bones(b) {
     const p = b.p, e = aboard(34, 0, -16), s = b.hub.springs.reduce((m, q) => (Math.hypot(q.pos.x - e.x, q.pos.z - e.z) < Math.hypot(m.pos.x - e.x, m.pos.z - e.z) ? q : m)).pos, up = aboard(30, 0, 0);
     b.path([-4, 14], [-26, 14], [-39, 21]); b.go(-52, 34, () => p.pos.y < -10 && p.grounded); b.path([-50, 52], [e.x, e.z]);

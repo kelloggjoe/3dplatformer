@@ -1,6 +1,6 @@
 # Adventure: design plan
 
-Three hubs, twelve golden hats each. Any five hats open that hub's boss arena, which you can see from the moment you arrive. Hats can be taken in any order.
+Three hubs, with sixteen, thirteen and twelve golden hats. Any five hats open that hub's boss arena, which you can see from the moment you arrive. Hats can be taken in any order.
 
 ## Rules every hat follows
 
@@ -38,11 +38,15 @@ A town on a mesa in the bottom of a canyon. Every place is one hop off the main 
 | The Big Wheel | Timing a moving hook | One fixed ring over a net, two over the canyon, then ride a windmill blade over the top |
 | Shoo, Fly | Bounces that grow with the chain | Three drones on solid ground, a crossing, then a spiral only a live chain can climb |
 | Pound for Pound | Planning a route through town | One stake starts the clock, four more wait on roofs, ledges and across a gap |
-| *The Dry Well* (secret) | Exploring | Drop down the well, crawl out under the town |
+| *The Dry Well* (secret) | Ground pound | Drop down the well: one crate at the bottom is cracked, and only a pound opens it |
 | *Spurs Required* (secret, needs boots) | Coming back | A rail runs off the tower to a hat you can see from the start |
-| Stampede | Moving stepping stones | One steer passes a ledge, then hop forward along the herd as the gaps change |
-| Rolling Stone | Being chased | Fences down a steep cutting with a boulder behind you, and one pocket to dodge into |
-| Jackalope | Reading a runner | It bolts for the far burrow, and tires |
+| Stampede | Moving stepping stones | Five steers in a row along the herd, faster than you run, and each one bucks if you stay |
+| Rolling Stone | Being chased | A red button at the top lets the boulder go. Fences down a steep cutting, and one pocket to dodge into |
+| Jackalope | Cutting off a runner | It zigzags and turns away when you cut it off, four times. A dive reaches further than a run |
+| Under the Wire | Teaches the tumbleweed roll | A shutter drops, and only a roll gets under it |
+| Learning the Ropes | Teaches the lasso | One hook between two stands |
+| Nobody Home | Teaches the dive | Dive through the boards |
+| Tumbleweed Derby | Tumbleweed race | A corkscrew round a mast against a tumbleweed |
 | High Dive | Steering a fall | Three hoops between a board and a pond |
 | *Old Bones* (secret) | Never stopping | A backbone that drops behind you |
 
@@ -61,9 +65,10 @@ A railway plaza built out over a harbour, with the outlaw train waiting at the e
 | High Water | Escape upward | Step on the plate in the glass tower and it floods: a zigzag of ledges, wall jumps up the middle, one last hop to the hat. The room plays side on, so left and right are all you need. The water waits for you to reach the first ledge, and if it catches you it puts you back on the last one |
 | Beat the Spark | Everything in a row against a visible rival | A fuse burns across your path: rail, rings, drones, walls, roll, and a ground pound to stamp it out |
 | *Tapped Out* (secret) | Breaking in | One water tank has a cracked lid. Ground pound it |
-| *Updraft* (secret, needs poncho) | Rail into glide | Up a column of wind, onto a rail that hangs in the air, off its end and across to a second column |
-| Man Overboard | Sinking footing | Boats that go down once you land |
-| Stop Signal | Stopping, for once | Walk on green, freeze on red |
+| *Updraft* (secret, needs poncho) | Rail into glide | Up a column of wind and along a rail that hangs in the air. The hat opens only for riding it |
+| Man Overboard | Sinking footing | Five boats, far apart, and every one has to be touched in one go |
+| Downhill Express | Tumbleweed race | Three hundred metres of flyover against a tumbleweed, with bollards |
+| Handle With Care | Ground pound | One cracked crate in a yard of whole ones |
 | Harbour Bells | Memory | Three notes, then four, then six, played with ground pounds |
 | Heavy Lifting | Changing lifts | Containers on a crane that pass each other |
 | *Storm Drain* (secret) | Reading a rhythm in a tunnel | Run between surges, wait in the alcoves |
@@ -87,9 +92,9 @@ A casino city at night inside a turning colony wheel, joined by wind. The Vultur
 | *Under the Table* (secret) | Trusting the wind | A plank off the south edge, a vent far below it, and a card table hung under the street |
 | *Three Point Landing* (secret) | Reading the world | Three gold statues of the Vulture all point at the same chip |
 | Triple Seven | Timing a pound | Three reels at three speeds, three buttons |
-| Red and Black | The jump itself changes the world | Squares swap colour each time you leave the ground |
-| Lights Out | Stealth | Searchlights sweep an alley and a yard |
-| Loaded Dice | Balance | Stay on top of a die as it tips, five times |
+| Red and Black | The jump itself changes the world | Smaller cards that slide, swap colour each time you leave the ground, and drop if you wait |
+| High Roller | Tumbleweed race, hard | Narrow, with trip wires to hop and a stretch with no kerbs |
+| Loaded Dice | Balance | A die shivers, then rolls. Hop as it goes and land on the new face, five times |
 | Neon Cowboy | Climbing something alive | Hand to belt to hand to hat brim, as he waves |
 
 **Boss, the Vulture.** Sits on his throne over a poker table the size of a plaza until you land on it. Shoves you with gusts full of banknotes, then dives. From the second round he also drags a croupier's rake down a marked lane: jump it or step out. A missed dive leaves him upside down with the seat of his trousers in the air and opens a vent. Ride it, glide over him, ground pound the gold ring. After each hit more of the table falls away, and the rails and walls become the way to the vent.

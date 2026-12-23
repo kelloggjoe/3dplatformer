@@ -3,6 +3,8 @@ import { Rail } from '../rail';
 
 /** The coast line north: it winds, it dips, and it never ends. Far enough out that the town is long gone. */
 export const START = new Vector3(0, 14, -1500);
+/** How much faster than any other rail. This is a race. */
+export const PACE = 1.6;
 /** Between one rail and the next. */
 export const LANE = 3.6;
 
@@ -33,7 +35,7 @@ export class Endless extends Rail {
   constructor(readonly side: number) {
     super([along(0, side), along(4, side)]);
     (this as { length: number }).length = 1e9;
-    this.oneWay = true;
+    this.oneWay = true; this.pace = PACE;
     this.hidden = true;
   }
   at(s: number, pos: Vector3, tangent: Vector3) {

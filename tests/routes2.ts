@@ -1,10 +1,13 @@
 import { Vector3 } from 'three';
 import type { Rail } from '../src/sim/rail';
-import { shutter } from '../src/sim/hubs/hub2';
-import { ALCOVES, BELLS, DRAIN, KEEPER, PILE, SKIFFS, surge, YARD } from '../src/sim/hubs/hub2b';
+import { shutter, WIRE } from '../src/sim/hubs/hub2';
+import { ALCOVES, BELLS, DRAIN, EXPRESS, KEEPER, PILE, SKIFFS, surge } from '../src/sim/hubs/hub2b';
 import { at, type Rider } from './rider';
 import { roll } from './routes1';
 import { climbWater } from './water';
+import { type Course, race } from './racer';
+
+export const express: Course = { way: EXPRESS, posts: [[84, 1.8], [126, -1.8], [164, 1.8], [204, -1.6], [240, 1.6]], time: 15.5 };
 
 /** Local axes: forward and right from a heading. */
 export const frame = (x: number, z: number, h: number) => {
@@ -34,7 +37,7 @@ export const hub2: Record<string, (b: Rider) => void> = {
     const r = b.hub.rails, p = b.p;
     b.path([4, 28], [12, 17], [30, 20]);
     b.runTo(at(37.4, 20)); b.jump(45, 20); b.board(r[0]);
-    rideBeam(b, r[0], r[0].length * 0.6);
+    rideBeam(b, r[0], r[0].length * WIRE);
     b.rideOff(r[0]); b.land(82, 20);
     b.settle(84, 24);
     const A = frame(84, 27, 0), B = frame(77, 113, WEST);
@@ -84,7 +87,7 @@ export const hub2: Record<string, (b: Rider) => void> = {
   spark(b) {
     const r = b.hub.rails.find((q) => Math.abs(q.pts[0].x + 46.6) < 0.1)!, h = b.hub.hooks;
     b.path([-4, 32], [-8, 14], [-28, -10], [-34, -22], [-43.4, -22]);
-    b.jump(-52, -22); b.board(r); rideBeam(b, r, r.length * 0.55); b.rideOff(r); b.land(-95, -22);
+    b.jump(-52, -22); b.board(r); rideBeam(b, r, r.length * WIRE); b.rideOff(r); b.land(-95, -22);
     b.runTo(at(-100.6, -22)); b.jump(h[0].pos.x, h[0].pos.z); b.swing([h[0].pos, h[1].pos], at(-136, -22)); b.land(-134, -22);
     const x = -136; b.runTo(at(x, -26)); b.runTo(at(x, -28.1));
     b.drones(b.hub.drones.map((d) => d.home), at(x, -65)); b.settle(x + 1, -65);
@@ -103,16 +106,13 @@ export const hub2: Record<string, (b: Rider) => void> = {
   },
   skiffs(b) {
     b.path([4, 44], [0.4, 48], [0.4, 78]); b.settle(8.4, 76.6);
-    for (const [x, z] of [...SKIFFS, [PILE.x, PILE.z]]) b.jumpTo(at(x, z));
+    b.settle(5, 76); b.runTo(at(9, 77)); let was: [number, number] = [9, 77];
+    // Off the near side of each at a run: there's no other way to cover it.
+    for (const [x, z] of [...SKIFFS, [PILE.x, PILE.z]] as [number, number][]) { const l = Math.hypot(x - was[0], z - was[1]), e = at(was[0] + ((x - was[0]) / l) * 0.9, was[1] + ((z - was[1]) / l) * 0.9); if (was[0] > 9) b.runTo(e); b.jumpTo(at(x, z)); was = [x, z]; }
     b.take('skiffs');
   },
-  signal(b) {
-    const p = b.p, eye = b.hub.props.find((q) => q.kind === 'signal')!, z = YARD.z;
-    b.path([20, 30], [28, 20], [36, 12]); b.go(48, 10, () => p.pos.y < -10 && p.grounded); b.path([46, 2], [50.5, -4], [50.5, -30], [58, -40], [58, z]); b.settle(50, z);
-    for (const [x, q] of [[43, 1.6], [37, 1.2], [31, -1.9], [21, 2], [13, -1.8], [6, 0]] as const) for (let n = 0; p.pos.x > x + 0.2; n++) { if (n > 6000) b.fail('never got a green'); b.tick(eye.a === 0 ? b.toward(x, z + q) : {}); }
-    b.go(5, z, () => b.has('signal') || p.pos.x < 5.2);
-    if (!b.has('signal')) b.fail('no hat');
-  },
+  express(b) { const p = b.p; b.path([20, 30], [28, 20], [36, 12]); b.go(48, 10, () => p.pos.y < -10 && p.grounded); b.path([46, 2], [50.5, -4], [50.5, -36]); b.pad(56, -42); const r = race(b, express); b.log.push(`clock ${JSON.stringify(r)}`); b.take('express'); if (!b.has('express')) b.fail('lost: ' + JSON.stringify(r)); },
+  care(b) { const p = b.p; b.path([20, 30], [28, 20], [36, 12]); b.go(48, 10, () => p.pos.y < -10 && p.grounded); b.path([46, 2], [50.5, -4], [50.5, -41], [41, -40]); b.settle(41.4, -37.6); b.jumpTo(at(41.6, -33.4)); b.settle(41.6, -33.4); b.pound(); b.take('care'); },
   bells(b) {
     const p = b.p;
     b.path([-24, 30], [-30, 24]); b.go(-40, 24, () => p.pos.y < -10 && p.grounded); b.settle(KEEPER.x + 1, KEEPER.z); b.settle(KEEPER.x, KEEPER.z);
@@ -142,12 +142,12 @@ export const hub2: Record<string, (b: Rider) => void> = {
     const p = b.p; b.path([-8, 35], [-40, 35]); b.runTo(at(-41.4, 35));
     b.jump(-44, 35); vent(b, -44, 35, 13.4);
     const sky = b.hub.rails.find((q) => Math.abs(q.pts[0].x + 51) < 0.1)!;
-    b.go(-53, 40.4, () => p.rail === sky, { jumpHeld: true }, 600);
+    b.go(-55, 39, () => p.rail === sky, { jumpHeld: true }, 600);
     b.ride(sky, sky.length - 1.2);
-    b.tick({ z: 1, jump: true, jumpHeld: true });
-    b.go(-73, 114, () => p.vel.y < 0.5, { jumpHeld: true }); (b as unknown as { held: boolean }).held = false; b.tick({ z: 1 }); b.tick({ z: 1 });
-    b.jump(-73, 114); b.go(-73, 114, () => Math.hypot(p.pos.x + 73, p.pos.z - 114) < 2, { jumpHeld: true }, 900);
-    vent(b, -73, 114, 12.4); b.take('updraft');
+    b.tick({ x: -0.8, z: 0.5, jump: true, jumpHeld: true });
+    b.go(-138, 77, () => p.vel.y < 0.5, { jumpHeld: true }); (b as unknown as { held: boolean }).held = false; b.tick({ x: -1 }); b.tick({ x: -1 });
+    b.jump(-138, 77); b.go(-138, 77, () => Math.hypot(p.pos.x + 138, p.pos.z - 77) < 2, { jumpHeld: true }, 900);
+    vent(b, -138, 77, 14); b.take('updraft');
   },
 };
 /** Rise on a vent with the poncho open. */

@@ -125,7 +125,7 @@ export class Adventure extends Game {
   /** Something the camera should drift round to face. */
   gaze: Vector3 | null = null;
   /** A fixed angle to watch from, straight through whatever is in the way. */
-  stage: { yaw: number; pitch: number; dist: number; x?: number } | null = null;
+  stage: { yaw: number; pitch: number; dist: number; x?: number; fov?: number } | null = null;
   /** Seen from the side, moving only left and right: the stick can't push you off the line. */
   flat = false;
   /** Straight into the fight, without the boss's entrance. */

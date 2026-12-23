@@ -1,7 +1,8 @@
-import { BoxGeometry, Quaternion, Vector3 } from 'three';
+import { BoxGeometry, Quaternion } from 'three';
 import { EAST, type HubKit, NORTH, SOUTH, V, WEST } from './kit';
+import { tumble } from './tumble';
 
-const TICK = 1 / 120, mod = (x: number, n: number) => ((x % n) + n) % n, ease = (v: number) => v * v * (3 - 2 * v);
+const TICK = 1 / 120, mod = (x: number, n: number) => ((x % n) + n) % n;
 /** The back streets, under everything he built. */
 export const LOW = -28;
 /** What there is to stand on down there: x0, z0, x1, z1. */
@@ -23,11 +24,17 @@ export const DRUMS: [number, number, number, number][] = [[0, 2, 15, -4.6], [-12
 export const REELS = [0, 1, 2].map((i) => V(-6 + i * 7, LOW, 106.5)), SEVEN = 4, BEATS = [0.62, 0.52, 0.44];
 export const reel = (t: number, i: number) => Math.floor(mod(t / BEATS[i] + i * 1.7, 5));
 /** Red and Black: x, z, height, and colour. 2 is always there. */
-export const FELT: [number, number, number, 0 | 1 | 2][] = [[-22.5, 80, 0, 1], [-28.5, 77, 0.8, 0], [-34, 81, 1.6, 2], [-40, 77.5, 2.4, 0], [-40, 82.5, 3.2, 1], [-46, 80, 4, 2], [-46, 74.6, 5, 1]];
-export const LAMPS = [{ a: V(-30, 0, -26), b: V(-23.5, 0, -31), w: 1.5 }, { a: V(-23.5, 0, -44), b: V(-31, 0, -38), w: 1.8 }, { a: V(-31, 0, -51), b: V(-23.5, 0, -51), w: 2.1 }, { a: V(-28, 0, -59), b: V(-28, 0, -69), w: 1.7 }, { a: V(-38, 0, -70), b: V(-38, 0, -62), w: 2 }, { a: V(-55, 0, -64), b: V(-46, 0, -69), w: 1.8 }];
-export const lampAt = (t: number, i: number, out: Vector3) => { const l = LAMPS[i]; return out.lerpVectors(l.a, l.b, 0.5 - 0.5 * Math.cos(t * l.w + i * 1.3)).setY(LOW); }, BEAM = 2.3;
+export const CARD = 3, FELT: [x: number, z: number, height: number, colour: 0 | 1 | 2, slide?: number][] = [[-22, 80, 0, 1], [-28, 76.6, 0.6, 0], [-33.6, 80.4, 1.2, 1], [-39.4, 77, 1.8, 0], [-45, 80.6, 2.4, 2], [-50.4, 84.4, 3.2, 1, 1.6], [-44.6, 86, 4.2, 0], [-38.6, 83.4, 5.2, 1], [-33, 86, 6.2, 0, 1.6], [-28.6, 81.2, 7.2, 1], [-34, 76.4, 8.2, 0], [-40.6, 73.8, 9, 1]];
+/** How far a sliding card is from the middle of its run. */
+export const drift = (t: number, i: number) => (FELT[i][4] ?? 0) * Math.sin(t * 1.5 + i);
+/** Seconds a coloured card will carry anybody. */
+export const HOLD = 1.5;
+export const ROLLER: [number, number, number][] = [[-82, 30, -80], [-98, 28, -82], [-116, 25, -74], [-128, 22, -56], [-126, 19.4, -36], [-130, 16.8, -16], [-141, 14.2, 2], [-139, 11.4, 24], [-128, 8.8, 42], [-129, 5.6, 64], [-142, 2.6, 80], [-146, -0.4, 102], [-136, -3.4, 120], [-120, -5.4, 134]];
+/** Slow to start and gentle to land. */
+const topple = (u: number) => u * u * (3 - 2 * u);
+const LET_GO = 0.16, CATCH = 0.72;
 /** The die: where it starts, how big, how many turns, and how long each takes. */
-export const DIE = { x: -65, z: 76, size: 5, turns: 5, rest: 1.15, roll: 0.62 };
+export const DIE = { x: -65, z: 76, size: 5, turns: 5, rest: 1.2, roll: 0.72 };
 /** The sign: middle of the figure, facing west. */
 export const NEON = V(27.6, LOW, 44);
 export const arm = (t: number, i: number) => { const u = 0.5 - 0.5 * Math.cos(t * 0.85 + i * Math.PI); return i ? [4.2 + Math.sin(u * 2.6) * 2.4, 2.6 + u * 7.6] : [-4.2 - Math.sin(u * 2.6) * 2.4, 9.6 + u * 8.4]; };
@@ -85,52 +92,49 @@ export function backstreets(k: HubKit) {
   // ───────────── Red and Black ─────────────
   {
     let red = true;
-    const cards = FELT.map(([x, z, y, c], i) => { const q = k.prop('felt', V(x, LOW + y, z), 1); q.c = c; const m = k.mover(new BoxGeometry(3.6, 0.6, 3.6).translate(0, -0.3, 0), (_, b) => { b.pos.set(x, LOW + y, z); }, 'none'); return { q, m, c, i }; });
-    const hat = k.hat({ id: 'felt', name: 'Red and Black', hint: 'There is a hole in the road south of town. The way over it changes its mind every time you jump.', solve: 'Red squares and black squares swap each time you jump, so jump off one and the next will be there when you land. The gold ones never go: hop on the spot there if you need the other colour.' },
-      V(-50.4, LOW + 7.4, 72.2), V(-15.5, LOW, 80));
-    k.jar(hat, 4); const stood = new Set<number>();
-    k.paint('deco'); box(-53, LOW - 6, 70, -48.6, LOW + 6.2, 74.4);
+    const cards = FELT.map(([x, z, y, c], i) => { const q = k.prop('felt', V(x, LOW + y, z), CARD); q.c = c; const card = { q, c, i, sat: 0, gone: 0, m: k.mover(new BoxGeometry(CARD, 0.6, CARD).translate(0, -0.3, 0), (t, b) => { b.pos.set(x + drift(t, i), LOW + y - (card?.sat > HOLD * 0.5 ? Math.abs(Math.sin(t * 45)) * 0.07 : 0), z); q.pos.copy(b.pos); }, 'none') }; return card; });
+    const hat = k.hat({ id: 'felt', name: 'Red and Black', hint: 'There is a hole in the road south of town. The way over it changes its mind every time you jump.', solve: 'Red squares and black squares swap each time you jump, so jump off one and the next will be there when you land. Don\'t linger: a coloured card drops after a second or so. The gold one never goes: hop on the spot there if you need the other colour. After the gold one the way doubles back and climbs, and two of the cards slide.' },
+      V(-49, LOW + 11.2, 72.2), V(-15.5, LOW, 80));
+    k.jar(hat, 9); const stood = new Set<number>();
+    k.paint('deco'); box(-51.4, LOW - 6, 70, -46.8, LOW + 10, 74.4);
     k.scripts.push((a) => {
-      const p = a.p.pos, here = p.x > -56 && p.x < -12 && p.z > 68 && p.z < 90 && p.y < LOW + 14;
+      const p = a.p.pos, here = p.x > -56 && p.x < -12 && p.z > 68 && p.z < 92 && p.y < LOW + 20;
       if (here) { for (const e of a.now) if (e.type === 'jump') { red = !red; a.say('tick', p, red ? 1 : 0); } if (a.p.grounded && p.x > -18 && p.y < LOW + 0.5) red = true; }
       if (a.p.grounded) { const i = cards.findIndex((q) => q.m === a.p.ground); if (i >= 0) stood.add(i); else if (p.y < LOW + 1) stood.clear(); }
       a.earn(hat, stood.size);
-      for (const { q, m, c } of cards) { const on = c === 2 || (c === 0) === red; m.off = !on; q.a += ((on ? 1 : 0) - q.a) * 0.25; }
+      for (const w of cards) {
+        const { q, m, c } = w, on = c === 2 || (c === 0) === red;
+        if (c !== 2) { if (a.p.grounded && a.p.ground === m) { w.sat += TICK; if (w.sat > HOLD) { w.sat = 0; w.gone = 1.4; a.say('crumble', q.pos); } } else w.sat = Math.max(0, w.sat - TICK * 2); w.gone = Math.max(0, w.gone - TICK); }
+        m.off = !on || w.gone > 0; q.a += ((m.off ? 0 : 1) - q.a) * 0.25; q.b = w.sat / HOLD;
+      }
     });
   }
 
-  // ───────────── Lights Out ─────────────
+  // ───────────── High Roller ─────────────
   {
-    k.paint('steel'); box(-68.8, LOW, -72, -66.4, LOW + 14, -58);
-    const hat = k.hat({ id: 'lights', name: 'Lights Out', hint: 'Behind the ballroom they do not like visitors. Somebody is always sweeping the alley with a light.', solve: 'From the launch pad behind the tower, go north up the alley and round behind the ballroom. Wait for each searchlight to swing away, then run through where it was.' },
-      V(-63, LOW + 1.2, -66.4), V(-27, LOW, -20));
-    k.jar(hat, 5); const past = new Set<number>();
-    const spots = LAMPS.map((_, i) => k.prop('beam', lampAt(0, i, V(0, 0, 0)), BEAM)), q = V(0, 0, 0); let seen = 0;
-    k.scripts.push((a) => {
-      const p = a.p.pos, done = a.has(hat); let lit = false;
-      spots.forEach((s, i) => { lampAt(a.time, i, q); s.pos.copy(q); s.on = !done; if (!done && Math.hypot(p.x - q.x, p.z - q.z) < BEAM && p.y < LOW + 6) lit = true; });
-      // It counts if you came the way they're watching.
-      if (a.p.grounded && p.y < LOW + 2) { spots.forEach((s, i) => { if (Math.hypot(p.x - (LAMPS[i].a.x + LAMPS[i].b.x) / 2, p.z - (LAMPS[i].a.z + LAMPS[i].b.z) / 2) < 6) past.add(i); }); if (p.z > -16) past.clear(); a.earn(hat, past.size); }
-      if (lit && !seen) a.say('tick', p, 2);
-      seen = lit ? seen + TICK : Math.max(0, seen - TICK * 0.5);
-      for (const s of spots) s.a = lit ? 1 : 0;
-      if (seen > 0.16) { seen = 0; past.clear(); a.earn(hat, 0); a.p.safe.set(-27, LOW, -19); a.p.facing = NORTH; a.zap(); }
-    });
+    tumble(k, { id: 'roller', name: 'High Roller', hint: 'A road of red carpet starts in the air behind the ballroom and goes right round the west side of town. It has holes in it.', solve: 'Take the pad on the west edge of the ballroom roof. Step on the red button, wait for the third light and roll. Jump the wires and the two gaps, land with crouch held, and press dive to be rolling again straight away. There is no time to spare.',
+      way: ROLLER.map((q) => V(...q)), half: 3.4, time: 14.6, runs: [[0, 84, 0.9], [95, 166, 0], [178, 999, 0.9]], posts: [[52, -1.4], [70, 1.4], [194, 1.4], [208, -1.4]], wires: [34, 124, 226], road: 'carpet', deck: 'steel', legs: 'deco', foot: () => LOW - 30,
+      home: [V(-14, 0.2, 26), 60, 6.4], again: [70, 7, V(-64, 0.2, -46)] });
+    launcher(V(-74, 0, -50), V(-72, 30.2, -78), 9, 3, WEST);
+    k.prop('trail', V(0, 0, 0)).path = Array.from({ length: 7 }, (_, i) => { const t = i / 6; return V(-74 + 2 * t, 1 + 30 * t + 4 * 9 * t * (1 - t), -50 - 28 * t); });
   }
 
   // ───────────── Loaded Dice ─────────────
   {
     const D = DIE, h = D.size / 2, T = D.rest + D.roll, back = V(0, 0, 0), q = new Quaternion(), step = new Quaternion(), axis = V(0, 0, 1), arm0 = V(0, 0, 0);
-    let clock = -1, base0 = 0, dir = -1, tip = false; const base = new Quaternion();
+    let clock = -1, base0 = 0, dir = -1, over = 0, hit = -1; const base = new Quaternion();
     const m = k.mover(new BoxGeometry(D.size, D.size, D.size), (_, b) => {
       if (clock >= 0) clock += TICK;
-      const n = Math.floor(Math.max(0, clock) / T), u = clock < 0 ? 0 : Math.max(0, (clock - n * T - D.rest) / D.roll), a = -dir * ease(Math.min(1, u)) * Math.PI / 2;
+      const n = Math.floor(Math.max(0, clock) / T), u = clock < 0 ? 0 : Math.max(0, (clock - n * T - D.rest) / D.roll), a = -dir * topple(Math.min(1, u)) * Math.PI / 2;
       // Over its leading edge, a quarter turn at a time.
       const cx = D.x + (base0 + n * dir) * D.size; arm0.set(-dir * h, h, 0).applyAxisAngle(axis, a);
       q.copy(base); for (let i = 0; i < n; i++) q.premultiply(step.setFromAxisAngle(axis, -dir * Math.PI / 2)); q.premultiply(step.setFromAxisAngle(axis, a));
       prop.pos.set(cx + dir * h + arm0.x, LOW - 1 + arm0.y, D.z);
-      // What you stand on only slides: a spinning floor would fling whoever jumps off it. It isn't there while the die is on its corner.
-      b.pos.set(prop.pos.x, LOW - 1 + h, D.z); tip = u > 0.16 && u < 0.8; b.off = tip; prop.path![0].set(q.x, q.y, q.z); prop.b = q.w; prop.a = clock < 0 ? 0 : 1;
+      // Solid while it's sitting. While it's going over there's nothing to stand on: be in the air, or be thrown.
+      over = u; b.off = u > LET_GO && u < CATCH; b.pos.set(cx + (u >= CATCH ? dir * D.size : 0), LOW - 1 + h, D.z);
+      // It shivers, harder and harder, before it goes.
+      const left = u ? 0 : D.rest - (clock - n * T); if (clock >= 0 && left < 0.6) prop.pos.x += Math.sin(clock * 70) * 0.07 * (1 - left / 0.6);
+      prop.path![0].set(q.x, q.y, q.z); prop.b = q.w; prop.a = clock < 0 ? 0 : 1;
       if (n >= D.turns) { base.copy(q); base0 += dir * D.turns; dir = -dir; clock = -1; }
     }, 'none');
     const prop = k.prop('die', V(D.x, LOW, D.z), D.size); prop.path = [back]; prop.b = 1;
@@ -146,9 +150,15 @@ export function backstreets(k: HubKit) {
       if (on && clock > 0) rode.add(base0 + dir * Math.floor(clock / T)); else if (p.grounded && !on && p.pos.y < LOW + 1) rode.clear();
       a.earn(hat, rode.size);
       if (on && clock < 0) { clock = 0; a.say('tick', m.pos, 0); }
-      // Still sitting there when it goes over: off you come.
-      if (tip && !p.grounded && p.vel.y <= 0.1 && Math.abs(p.pos.x - prop.pos.x) < h + 0.6 && Math.abs(p.pos.z - D.z) < h && Math.abs(p.pos.y - (LOW - 1 + D.size)) < 0.5) { p.knock(2, p.pos.z > D.z ? 9 : -9, 7); a.say('bonk', p.pos); }
-      if (clock > 0) { const u = mod(clock, T); if (u >= D.rest && u - TICK < D.rest) a.say('crumble', m.pos); }
+      const n = Math.floor(Math.max(0, clock) / T);
+      if (over > LET_GO && hit !== n) {
+        // Caught by it: on top and not jumping, or in the way of the corner.
+        arm0.set(p.pos.x, p.pos.y + 0.5, p.pos.z).sub(prop.pos).applyQuaternion(q.clone().invert());
+        const low = p.pos.y < LOW + 1.2 ? 0.45 : 0.1;
+        if (p.vel.y < 1 && (over < 0.3 && p.pos.y < LOW + D.size - 1 + 0.12 || over < 0.6) && Math.max(Math.abs(arm0.x), Math.abs(arm0.y), Math.abs(arm0.z)) < h + low) { hit = n; p.knock(dir * 11, 0, 7); a.say('bonk', p.pos); }
+      }
+      if (clock < 0) hit = -1;
+      if (clock > 0) { const u = mod(clock, T); for (const s of [0.6, 0.4, 0.2]) if (u < D.rest - s && u + TICK >= D.rest - s) a.say('tick', m.pos, 1); if (u >= D.rest && u - TICK < D.rest) a.say('crumble', m.pos); }
       // Left it at the far end: it comes home by itself.
       if (clock < 0 && base0 !== 0 && p.pos.x > -62 && p.grounded) clock = 0;
     });

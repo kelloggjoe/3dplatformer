@@ -12,6 +12,7 @@ import { DEFAULTS, type Tuning } from './sim/tuning';
 import { StoryUI } from './ui/story';
 import { buildPanel, load, save, SETTINGS, type Settings } from './ui/panel';
 import { OrbitCamera } from './view/camera';
+import { prompts } from './view/tumble';
 import { Character } from './view/character';
 import type { Film } from './view/film';
 import { makeFilm } from './view/films';
@@ -56,7 +57,7 @@ let film: Film | null = null, struck: Film | null = null, reel = '';
 let back = 1;
 /** 0..1, how far into a conversation the camera is. */
 let chat = 0;
-let scrape = 0, acc = 0, last = performance.now(), dust = 0, wasAir = false;
+let scrape = 0, gust = 0, acc = 0, last = performance.now(), dust = 0, wasAir = false;
 
 // The best run, replayed alongside you.
 const ghost = new Group();
@@ -249,7 +250,7 @@ let fadeAt = 0;
 function fade(to: number, secs: number) { const f = $('fade'); f.style.transition = secs ? `opacity ${secs}s linear` : 'none'; f.style.opacity = String(to); fadeAt = to; }
 
 function goHub(i: number, arrive = false) {
-  leaving = false;
+  leaving = false; cheer = null; near = 0; hero.cheer(0, -1, drawn, 0);
   shots = [];
   $('banner').classList.remove('on');
   const a = new Adventure(buildHub(i), tuning, progress);
@@ -303,6 +304,24 @@ function cut() {
 }
 function strike() { film?.dispose(); struck?.dispose(); film = struck = null; }
 
+// ── Got one ──
+/** Everything stops while he shows you. The jingle is this long. */
+const CHEER = 2.35;
+let cheer: { t: number; what: number } | null = null, near = 0; const cheerCam = { way: new Vector3(0, 0, 1), arm: 3 };
+function celebrate(at: Vector3, what: number) {
+  $('banner').classList.remove('on');
+  cheer = { t: 0, what }; input.drain(); fx.burst(at, 22, 7, 0.16); fx.ring(at, 3);
+  // Toward where you're already looking from, so the camera only ever has to come closer.
+  const p = game.player.pos, way = cheerCam.way.subVectors(camera.cam.position, p).setY(0); if (way.length() < 0.3) way.set(0, 0, 1); way.normalize().setY(0.1).normalize();
+  const hit = game.world.raycast(new Vector3(p.x, p.y + 1.2, p.z), way, 4.4); cheerCam.arm = hit ? Math.max(1.4, hit.t - 0.3) : 4;
+}
+/** After the ordinary camera has had its say. */
+function closeUp(real: number, cam: PerspectiveCamera) {
+  near = Math.min(1, Math.max(0, near + (cheer ? real / 0.42 : -real / 0.4))); if (!near) return;
+  const e = near * near * (3 - 2 * near), eye = new Vector3(drawn.x, drawn.y + 1.25, drawn.z), dir = cam.getWorldDirection(new Vector3()).multiplyScalar(6).add(cam.position);
+  cam.position.lerp(eye.clone().addScaledVector(cheerCam.way, cheerCam.arm), e); cam.lookAt(dir.lerp(eye, e));
+}
+
 /** Over the shoulder while somebody's talking. */
 let side = 1, whom: Vector3 | null = null;
 const tcam = { pos: new Vector3(), look: new Vector3() };
@@ -334,12 +353,12 @@ function storyBeat(e: GameEvent, a: Adventure) {
   const p = a.p;
   switch (e.type) {
     case 'hat': {
-      hero.onMove('Pound jump'); fx.burst(e.pos, 22, 7, 0.16); fx.ring(e.pos, 3); hitStop = 0.4; input.rumble(0.5, 0.8, 260);
+      celebrate(e.pos, 0); input.rumble(0.5, 0.8, 260);
       ui.bump();
       keep();
       break;
     }
-    case 'patch': hero.onMove('Triple jump'); fx.burst(e.pos, 26, 8, 0.16); hitStop = 0.4; dress(); keep(); break;
+    case 'patch': celebrate(e.pos, 1 + a.hub.index); dress(); keep(); break;
     case 'pinned': hero.kick(7); fx.burst(e.pos.clone().setY(e.pos.y + 0.8), 22, 6, 0.14); dress(); keep(); break;
     case 'talk': input.rumble(0.3, 0.4, 90); break;
     case 'reveal': {
@@ -527,7 +546,7 @@ function frame(now: number) {
 function draw() { view.renderer.render(film && !film.outside ? film.set : view.scene, camera.cam); }
 
 function update(real: number) {
-  const look = input.poll(real);
+  const look = input.poll(real); prompts.device = input.device;
   let p = game.player;
   const a = story();
   if (film && a) {
@@ -541,12 +560,13 @@ function update(real: number) {
   }
   view.bare = false;
   const shot = shots[0];
-  if (shot && playing) {
+  if (shot && playing && !cheer) {
     shot.t += real;
     if (shot.t > shot.hold || (shot.t > 0.25 && input.skip())) { shots.shift(); if (!shots.length) { camera.snap(p.pos, camera.yaw); hero.reset(p); } }
   }
   hitStop = Math.max(0, hitStop - real);
-  const frozen = !!shot && !shot.live;
+  if (cheer && playing) { cheer.t += real; if (cheer.t > CHEER || (cheer.t > 0.6 && input.skip())) { cheer = null; input.drain(); hero.reset(p); hero.cheer(0, -1, drawn, 0); } }
+  const frozen = !!shot && !shot.live || !!cheer;
   const dt = playing && !frozen ? real * settings.timeScale * (hitStop > 0 ? 0.06 : 1) : 0;
   if (playing && frozen) a?.idle(real);
   if (playing) {
@@ -560,14 +580,14 @@ function update(real: number) {
   const alpha = acc / TICK;
   drawn.lerpVectors(p.prev, p.pos, alpha);
 
-  hero.update(dt, p, drawn);
+  if (cheer) hero.cheer(playing ? real : 0, cheer.t, drawn, Math.atan2(cheerCam.way.x, cheerCam.way.z), cheer.what); else hero.update(dt, p, drawn);
   camera.watch = a && a.mode === 'fight' ? a.hub.boss.focus : null;
   camera.alert = !!a?.hub.boss.alert; camera.roams = !!a?.hub.boss.roams; camera.tall = !!a?.hub.boss.tall;
   camera.peer = a ? a.peer : 0;
   camera.gaze = a ? a.gaze : null;
   camera.stage = a ? a.stage : null;
   camera.update(playing ? dt : real, p, drawn, game.world);
-  if (shots.length && playing) {
+  if (shots.length && playing && !cheer) {
     const q = shots[0], k = Math.min(1, q.t / q.hold), e = k * k * (3 - 2 * k);
     camera.cam.position.copy(q.from).lerp(q.to ?? q.from.clone().lerp(q.look, 0.08), e);
     camera.cam.lookAt(q.look);
@@ -577,8 +597,8 @@ function update(real: number) {
     swing(lens.pos, c.position.clone(), drawn, e, c.position); c.lookAt(lens.look.clone().lerp(dir, e)); c.fov = lens.fov + (c.fov - lens.fov) * e; c.updateProjectionMatrix();
     if (struck && struck.clear(1 - back * 3)) { struck.dispose(); struck = null; }
   }
-  talking(real, a, camera.cam);
-  hero.setOpacity(chat > 0.5 || back < 1 ? 1 : Math.min(1, Math.max(0.15, (camera.arm - 0.9) / 1.6)));
+  talking(real, a, camera.cam); closeUp(playing ? real : 0, camera.cam);
+  hero.setOpacity(chat > 0.5 || near > 0 || back < 1 ? 1 : Math.min(1, Math.max(0.15, (camera.arm - 0.9) / 1.6)));
   view.update(dt, alpha, game, drawn, camera.cam, hero.hands[0]);
 
   // Continuous dust for anything that scrapes.
@@ -601,10 +621,10 @@ function update(real: number) {
     const r = () => Math.random() - 0.5;
     fx.puff(drawn, new Vector3(-p.vel.x * 0.25 + r() * 4, 2 + Math.random() * 3, -p.vel.z * 0.25 + r() * 4), 0.055, 0.28, true);
     scrape += dt;
-    if (scrape > 0.09) { scrape = 0; sound.play('scrape', '', p.vel.length() / tuning.railMax); }
+    if (scrape > 0.09) { scrape = 0; sound.play('scrape', '', Math.min(1.2, p.vel.length() / tuning.railMax)); if (a?.stage?.fov && (gust = (gust + 1) % 3) === 0) sound.play('rush', '', Math.min(1.4, p.vel.length() / 30)); }
   }
   const fast = Math.min(1, Math.max(0, (Math.hypot(p.vel.x + p.base.x, p.vel.z + p.base.z) - tuning.runSpeed * 1.08) / 4));
-  fx.update(dt, new Vector3(drawn.x, drawn.y + 0.75, drawn.z), fast, camera.cam);
+  fx.update(cheer && playing ? real : dt, new Vector3(drawn.x, drawn.y + 0.75, drawn.z), fast, camera.cam);
 
   // Ghost
   const best = rival();
@@ -643,12 +663,12 @@ function hud() {
   const how = input.device === 'touch' ? '' : input.device === 'gamepad' ? 'A' : 'Space'; if (how !== reel) { reel = how; $('skipKey').textContent = how; $('skipKey').hidden = !how; }
   ui.talk(k);
 }
-if (rules.free) $('menuText').textContent = 'Three hubs, twelve golden hats in each. Every hub and boss is open: start anywhere.';
+if (rules.free) $('menuText').textContent = 'Three hubs, a dozen or more golden hats in each. Every hub and boss is open: start anywhere.';
 if (input.device === 'touch') $('menuText').textContent += ' Left thumb moves, right thumb looks.';
 showBest();
 requestAnimationFrame(frame);
 
 // A handle for automated playtests and console tinkering.
-const handle = { camera, input, tuning, settings, hero, progress, setPlaying, startCourse, goHub, update, skipShots: () => { shots = []; cut(); back = 1; struck?.dispose(); struck = null; }, roll, cut, draw };
-Object.defineProperties(handle, { game: { get: () => game }, view: { get: () => view }, fx: { get: () => fx }, fading: { get: () => fadeAt }, shots: { get: () => shots.length }, film: { get: () => film } });
+const handle = { camera, input, tuning, settings, hero, progress, setPlaying, startCourse, goHub, update, skipShots: () => { shots = []; cheer = null; near = 0; hero.cheer(0, -1, drawn, 0); cut(); back = 1; struck?.dispose(); struck = null; }, roll, cut, draw };
+Object.defineProperties(handle, { game: { get: () => game }, view: { get: () => view }, fx: { get: () => fx }, fading: { get: () => fadeAt }, shots: { get: () => shots.length }, cheering: { get: () => !!cheer }, film: { get: () => film } });
 Object.assign(window, { gym: handle });

@@ -7,6 +7,8 @@ import { EAST, type Frame, HubKit, NORTH, sector, SOUTH, V, WEST } from './kit';
 import { Train } from './train';
 import { docks, QUAY, SEA } from './hub2b';
 
+/** How far along the two rails that begin with a wire across them, as a share of the whole. */
+export const WIRE = 0.72;
 const mod = (x: number, n: number) => ((x % n) + n) % n;
 
 /** What stands about on the plaza, drawn by the view: x0, z0, x1, z1, height. */
@@ -43,8 +45,9 @@ export function buildHub2(): HubLevel {
   {
     box(32, -4, 14, 38, 0, 26);
     const a = k.frame(38, 0, 20, EAST);
-    const first = a.rail([2.6, 0, 0.9], [12, 0, 1.2], [22, -3, 0.6], [32, 0, -0.6], [38, 0, -1]);
-    railBeam(k, first, first.length * 0.6);
+    const first = a.rail([2.6, 0, 0.9], [8, -1.8, 1.2], [14, 0, 1], [22, 0, 0.3], [30, 0, -0.4], [38, 0, -1]);
+    // Wiggles first, wires after: whatever you have to jump is on a dead straight stretch.
+    railBeam(k, first, first.length * WIRE);
     a.plat(46, 0, -2, 14, 14);
     const b = k.frame(84, -2, 27, SOUTH), W = 4.5;
     lanes(b, 78, W);
@@ -195,8 +198,8 @@ export function buildHub2(): HubLevel {
   {
     box(-44, -4, -27, -32, 0, -17);
     const a = k.frame(-44, 0, -22, WEST);
-    const r = a.rail([2.6, 0, 0.9], [12, 0, 1.2], [22, 4, 0.8], [32, -3, 0], [44, 0, -0.6]);
-    railBeam(k, r, r.length * 0.55);
+    const r = a.rail([2.6, 0, 0.9], [8, 2.4, 1.3], [15, -2.4, 1.3], [22, 0, 0.9], [29, 0, 0.4], [36, 0, -0.1], [44, 0, -0.6]);
+    railBeam(k, r, r.length * WIRE);
     a.plat(51, 0, -1.4, 12, 9);
     const l = a.to(57, 0, -1.4);
     l.hook(8, 0, 7.2); l.hook(20, 1.5, 7.7);
@@ -261,13 +264,17 @@ export function buildHub2(): HubLevel {
     k.paint('deck'); box(-46, -4, 30, -38, 0, 40);
     k.vent(-44, 0, 35, 2.3, 15, 12);
     // Off the top of the wind onto a rail that hangs in the air, down it, and off the end with the poncho open.
-    const sky = new Rail([V(-51, 11.5, 39), V(-60, 9.4, 45), V(-69, 7, 55), V(-73, 6.4, 67), V(-73, 7.6, 76)]);
+    const sky = new Rail([V(-51, 11.5, 38), V(-64, 9.2, 41), V(-80, 7.2, 46), V(-95, 6.4, 53), V(-104, 7.6, 58)]);
     sky.oneWay = true; k.rails.push(sky);
-    pillar(-73, -3, 114, 5.6, 7, 14);
-    k.vent(-73, -3, 114, 2.6, 18, 13);
-    launcher(V(-69.2, -3, 114), V(-42, 0.1, 32), 14, 3, NORTH);
-    k.hat({ id: 'updraft', name: 'Updraft', secret: true, needs: 'poncho', hint: 'A hat floats high over the south-west corner, past the end of a rail that starts in mid-air.', solve: 'After beating the train, open the poncho over the vent on the south-west corner, ride it up and glide onto the rail that hangs in the air. Jump off the end, open the poncho and make for the second column. It lifts you to the hat.' },
-      V(-73, 15.6, 114), V(-41, 0, 35));
+    // Too far from anything for a poncho, except the end of that rail.
+    const c = V(-138, -3, 77);
+    pillar(c.x, c.y, c.z, 5.6, 7, 14);
+    k.vent(c.x, c.y, c.z, 2.6, 18, 13);
+    launcher(c.clone().add(V(3.8, 0, -1.2)), V(-42, 0.1, 32), 16, 3.8, NORTH);
+    const hat = k.hat({ id: 'updraft', name: 'Updraft', secret: true, needs: 'poncho', hint: 'A hat floats far out over the sea to the south-west, past the end of a rail that starts in mid-air.', solve: 'After beating the train, open the poncho over the vent on the south-west corner, ride it up and glide onto the rail that hangs in the air. Jump off the end, open the poncho and make for the second column. It lifts you to the hat.' },
+      c.clone().setY(15.6), V(-41, 0, 35));
+    k.jar(hat, 1); let rode = false;
+    k.scripts.push((a) => { if (a.p.rail === sky && a.p.railS > sky.length * 0.8) rode = true; else if (a.p.grounded && a.p.pos.x > -120) rode = false; a.earn(hat, rode ? 1 : 0); });
   }
 
   docks(k);

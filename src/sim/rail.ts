@@ -12,6 +12,8 @@ export class Rail {
   hidden = false;
   /** Always ridden from start to end, whichever way you land on it. */
   oneWay = false;
+  /** How much faster than usual this one runs. */
+  pace = 1;
   /** Where a jump off the end is meant to come down. */
   next: Rail | null = null;
 

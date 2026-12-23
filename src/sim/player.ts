@@ -145,7 +145,8 @@ export class Player {
   private cuttable = false;
   private cut = false;
   private control = 1;
-  private dived = false;
+  /** Dives since the ground: one of your own, and one more out of a ground pound. Without the limit the two alternate for ever and you hang in the air. */
+  private dived = 0;
   private groundVy = 0;
   /** True on ticks where a platform already moved us, so its velocity isn't applied twice at take-off. */
   private carried = false;
@@ -186,7 +187,7 @@ export class Player {
     this.facing = facing;
     this.ground = this.attached = this.launch = null;
     this.chain = this.jumpBuf = this.diveBuf = this.coyote = this.wallT = this.flipT = this.lock = this.lassoBuf = this.glideArm = 0;
-    this.dived = this.ducked = false;
+    this.dived = 0; this.ducked = false;
     this.fall();
   }
 
@@ -470,7 +471,7 @@ export class Player {
       this.vel.addScaledVector(n, -(this.vel.x * n.x + this.vel.z * n.z));
       this.vel.y = clamp(this.vel.y, T.wallRunLift, T.wallRunLift + 1.5);
       this.base.set(0, 0, 0);
-      this.chain = 0; this.dived = false;
+      this.chain = 0; this.dived = 0;
       this.move = 'Wall run';
       this.set('wallrun');
       this.emit('wallrun', 1, 'Wall run');
@@ -887,7 +888,7 @@ export class Player {
     this.gScale = gScale;
     this.cuttable = cuttable;
     this.cut = false;
-    this.dived = false;
+    this.dived = 0;
     this.jumpBuf = this.coyote = this.wallT = this.flipT = this.chainT = this.crouchBuf = this.glideArm = 0;
     this.hopRail = null;
     this.airTime = 0;
@@ -909,7 +910,7 @@ export class Player {
     this.gScale = 1; this.cuttable = false; this.cut = false; this.control = 1;
     this.airTime = 0;
     if (!keepChain) this.chain = 0;
-    this.dived = false;
+    this.dived = 0;
     this.jumpFrom.copy(this.pos);
     this.apexY = this.pos.y;
     this.set('air');
@@ -928,7 +929,7 @@ export class Player {
     this.diveBuf = this.coyote = 0;
     this.set('dive');
     this.stateTime = 0;
-    this.dived = true;
+    this.dived++;
     this.emit('dive', 1, 'Dive');
     this.air(dt, inp, dir, m);
   }
@@ -1056,13 +1057,13 @@ export class Player {
       const dir = along < 0 && !r.oneWay ? -1 : 1;
       // Catching the last step of a rail would only throw you off again.
       if (!r.closed && (dir > 0 ? r.length - s < 0.6 : s < 0.6)) continue;
-      const sp = clamp(Math.max(this.speed, this.T.railSpeed * 0.75), 0, this.T.railMax);
+      const sp = clamp(Math.max(this.speed, this.T.railSpeed * 0.75 * r.pace), 0, this.T.railMax * r.pace);
       this.railOff.subVectors(this.pos, p);
       this.railS = s;
       this.railDir = dir;
       this.vel.copy(t).multiplyScalar(dir * sp);
       this.chain = 0;
-      this.dived = false;
+      this.dived = 0;
       this.glideArm = 0;
       this.lastWall.set(0, 0, 0);
       this.ranOn.set(0, 0, 0);
@@ -1087,8 +1088,8 @@ export class Player {
     // Hills do the work; the stick leans you a little faster or slower, and you never stall.
     const lean = m > 0 ? (dir.x * t.x + dir.z * t.z) * m : 0;
     sp += -t.y * T.railGravity * dt;
-    sp += (T.railSpeed * (1 + lean * 0.25) - sp) * (1 - Math.exp(-0.7 * dt));
-    sp = clamp(sp, T.railSpeed * 0.5, T.railMax);
+    sp += (T.railSpeed * r.pace * (1 + lean * 0.25) - sp) * (1 - Math.exp(-0.7 * dt));
+    sp = clamp(sp, T.railSpeed * 0.5 * r.pace, T.railMax * r.pace);
     this.railS += sp * this.railDir * dt;
     const done = !r.closed && (this.railS <= 0 || this.railS >= r.length);
     r.at(this.railS, p, t);
@@ -1243,7 +1244,7 @@ export class Player {
     this.airTime += dt;
     // Pressed a moment before impact with crouch held, dive is meant for the roll out of it.
     const early = this.heldCrouch && this.state === 'pound' && this.world.raycast(v2.copy(this.pos).setY(this.pos.y + 0.2), DOWN, 0.2 + T.poundSpeed * 0.08);
-    if (this.diveBuf > 0 && !early) return this.dive(dt, IDLE, dir, m);
+    if (this.diveBuf > 0 && !early && this.dived < 2) return this.dive(dt, IDLE, dir, m);
     this.vel.x = this.vel.z = this.base.x = this.base.z = 0;
     if (this.state === 'poundStart') {
       this.vel.y = 0;
@@ -1442,7 +1443,7 @@ export class Player {
     want.addScaledVector(r, -want.dot(r)).normalize();
     this.vel.copy(want).multiplyScalar(clamp(Math.hypot(sp, this.vel.y * 0.6), 6, 15));
     this.chain = 0;
-    this.dived = false;
+    this.dived = 0;
     this.lastWall.set(0, 0, 0);
     this.set('swing');
     this.hook = h;
@@ -1570,7 +1571,7 @@ export class Player {
     this.pos.y = y;
     this.to.copy(l.stand);
     this.awayT = 0;
-    this.dived = false;
+    this.dived = 0;
     this.lastWall.set(0, 0, 0);
     this.set('ledge');
     this.emit('ledge');

@@ -35,7 +35,7 @@ export class OrbitCamera {
   gaze: Vector3 | null = null;
   /** A fixed angle, seen straight through whatever is in the way. */
   /** `x` keeps the frame on the middle of a room instead of on the player. */
-  stage: { yaw: number; pitch: number; dist: number; x?: number } | null = null;
+  stage: { yaw: number; pitch: number; dist: number; x?: number; fov?: number } | null = null;
   private fixed = 0;
   private down = 0;
   private wide = 0;
@@ -201,7 +201,7 @@ export class OrbitCamera {
     const s = this.trauma ** 2 * this.shakeScale, t = this.time * 38;
     this.cam.rotateZ(Math.sin(t * 1.1) * 0.02 * s);
     this.cam.rotateX(Math.sin(t * 1.7 + 1) * 0.018 * s);
-    const fov = 58 + fast * 13;
+    const fov = this.stage?.fov ? this.stage.fov + clamp((speed - 26) / 14, -0.5, 1) * 12 : 58 + fast * 13;
     if (Math.abs(fov - this.cam.fov) > 0.01) this.cam.fov = damp(this.cam.fov, fov, 5, dt);
     this.cam.updateProjectionMatrix();
   }

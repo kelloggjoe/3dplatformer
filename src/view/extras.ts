@@ -25,7 +25,7 @@ export const EXTRA: Record<string, (q: Prop) => Drawn> = {
     fuse(head);
     const legs = [[-0.7, 1.2], [0.7, 1.2], [-0.7, -1.5], [0.7, -1.5]].map(([x, z]) => { const l = new THREE.Group(); l.position.set(x, 1.05, z); put(l, C(0.24, 0.16, 1.1, 6), dark, [0, -0.5, 0]); body.add(l); return l; });
     fuse(body, false, [head, ...legs]);
-    return { root, sync: (_, t) => { const w = t * 9 + q.a * 1.7; head.rotation.x = Math.sin(w) * 0.12; body.rotation.x = Math.sin(w) * 0.03; legs.forEach((l, i) => { l.rotation.x = Math.sin(w + [0, 0.7, 3.2, 3.9][i]) * 0.75; }); } };
+    return { root, sync: (p, t) => { const w = t * 9 + q.a * 1.7; body.position.y = Math.abs(Math.sin(t * 24)) * 0.28 * p.b; body.rotation.z = Math.sin(t * 38) * 0.09 * p.b; head.rotation.x = Math.sin(w) * 0.12; body.rotation.x = Math.sin(w) * 0.03 + Math.sin(t * 24) * 0.1 * p.b; legs.forEach((l, i) => { l.rotation.x = Math.sin(w + [0, 0.7, 3.2, 3.9][i]) * 0.75; }); } };
   },
   boulder(q) {
     const root = new THREE.Group(), g = new THREE.IcosahedronGeometry(q.size, 2), p = g.getAttribute('position');
@@ -97,17 +97,6 @@ export const EXTRA: Record<string, (q: Prop) => Drawn> = {
     fuse(root); const drips = put(root, new THREE.RingGeometry(1.9, 2.2, 28).rotateX(-Math.PI / 2), ringMat(0xe8fff4, 0.5)); drips.castShadow = false;
     return { root, sync: (p, t) => { const lvl = SEA + 0.08 - p.pos.y; drips.position.y = lvl; drips.scale.setScalar(1 + (t * 0.6 + p.yaw) % 1 * 0.35); root.rotation.z = Math.sin(t * 1.1 + p.yaw * 3) * 0.03; } };
   },
-  /** An eye on a post. Open and green, half shut and amber, red and looking right at you. */
-  signal() {
-    const root = new THREE.Group(), post = cel(0x4c5563), cream = cel(0xe5dfce), dark = cel(0x241c30), lamp = cel(0x54d08a, { emissive: 0x2a9a58 }), lid = cel(0xb54435);
-    put(root, C(0.35, 0.5, 9, 8), post, [0, 4.5, 0]); put(root, B(0.8, 0.5, 4.4), cream, [0, 6.6, 0]); for (const s of [-1, 1]) put(root, new THREE.SphereGeometry(0.45, 10, 8), lamp, [0.2, 6.6, s * 2]);
-    const head = new THREE.Group(); head.position.set(0.2, 9.4, 0); head.rotation.y = 0; root.add(head); put(head, new THREE.CylinderGeometry(2, 2, 1, 24).rotateZ(Math.PI / 2), cream); put(head, new THREE.CylinderGeometry(1.65, 1.65, 0.2, 24).rotateZ(Math.PI / 2), dark, [0.5, 0, 0]); const iris = put(head, new THREE.SphereGeometry(1.15, 18, 12).scale(0.4, 1, 1), lamp, [0.55, 0, 0]); put(iris, new THREE.SphereGeometry(0.45, 10, 8).scale(0.5, 1, 1), dark, [0.36, 0, 0]);
-    const lids = [1, -1].map((s) => { const g = new THREE.Group(); put(g, new THREE.CylinderGeometry(1.8, 1.8, 0.5, 20, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(s > 0 ? Math.PI : 0), lid, [0.72, 0, 0]); head.add(g); return g; });
-    // What it sees.
-    const beam = put(root, new THREE.PlaneGeometry(48, 8).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff3a2a, transparent: true, opacity: 0.2, depthWrite: false }), [25, 0.06, 0]); beam.castShadow = false;
-    let open = 1;
-    return { root, sync: (p, t, dt) => { root.rotation.y = 0; const red = p.a > 1.5, amb = p.a > 0.5 && !red; lamp.color.set(red ? 0xff4030 : amb ? 0xffb830 : 0x54d08a); lamp.emissive.set(red ? 0xc01810 : amb ? 0xb06a00 : 0x1a7a40); open += ((red ? 1 : amb ? 0.55 : 0.12) - open) * Math.min(1, dt * 14); lids.forEach((l, i) => { l.position.y = (i ? -1 : 1) * open * 1.55; l.scale.y = 1 - open * 0.75; }); iris.rotation.z = Math.sin(t * 2) * 0.1; (beam.material as THREE.MeshBasicMaterial).opacity = red ? 0.26 : amb ? 0.1 * (Math.sin(t * 30) > 0 ? 1 : 0.3) : 0; head.position.x = 0.2 + (red ? Math.sin(t * 50) * 0.03 : 0); } };
-  },
   /** The line you go back to. */
   chalk(q) { const root = new THREE.Group(); for (let i = 0; i < 8; i++) for (const j of [0, 1]) if ((i + j) % 2) put(root, new THREE.PlaneGeometry(0.6, q.size / 4).rotateX(-Math.PI / 2), cel(0xe5dfce), [j * 0.6, 0.03, -q.size + (i + 0.5) * (q.size / 4)]).castShadow = false; return { root }; },
   /** Each has its own colour, shape on top and note. */
@@ -169,12 +158,12 @@ export const EXTRA: Record<string, (q: Prop) => Drawn> = {
   },
   /** A square of the table. The one that isn't there leaves its outline behind. */
   felt(q) {
-    const root = new THREE.Group(), color = [0xd81e48, 0x2c2450, 0xffc04a][q.c], full = new THREE.Group(), ghost = new THREE.Group(), edge = cel(0xffe9c4), glow = q.c === 1 ? 0x24e6d2 : q.c ? 0xffc04a : 0xff5a7a; root.add(full, ghost);
+    const root = new THREE.Group(), color = [0xd81e48, 0x2c2450, 0xffc04a][q.c], full = new THREE.Group(), ghost = new THREE.Group(), edge = cel(0xffe9c4), glow = q.c === 1 ? 0x24e6d2 : q.c ? 0xffc04a : 0xff5a7a; root.add(full, ghost); root.scale.setScalar(q.size / 3.6);
     put(full, B(3.6, 0.6, 3.6), edge, [0, -0.32, 0]); put(full, B(3.3, 0.1, 3.3), cel(color, { emissive: color, emissiveIntensity: 0.25 }), [0, -0.03, 0]);
     const mark = new THREE.Shape(); if (q.c === 1) { mark.moveTo(0, 1); mark.bezierCurveTo(0.2, 0.5, 1, 0.2, 0.95, -0.3); mark.bezierCurveTo(0.9, -0.8, 0.3, -0.7, 0.12, -0.4); mark.lineTo(0.3, -1); mark.lineTo(-0.3, -1); mark.lineTo(-0.12, -0.4); mark.bezierCurveTo(-0.3, -0.7, -0.9, -0.8, -0.95, -0.3); mark.bezierCurveTo(-1, 0.2, -0.2, 0.5, 0, 1); } else if (q.c === 0) { mark.moveTo(0, -1); mark.bezierCurveTo(-0.3, -0.5, -1.1, -0.1, -1, 0.45); mark.bezierCurveTo(-0.9, 1, -0.2, 0.95, 0, 0.45); mark.bezierCurveTo(0.2, 0.95, 0.9, 1, 1, 0.45); mark.bezierCurveTo(1.1, -0.1, 0.3, -0.5, 0, -1); } else { mark.moveTo(0, 1.1); mark.lineTo(0.8, 0); mark.lineTo(0, -1.1); mark.lineTo(-0.8, 0); }
     const m = put(full, new THREE.ShapeGeometry(mark).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: q.c === 1 ? 0xd8e8ff : q.c ? 0x7a3a00 : 0xffe9c4 }), [0, 0.03, 0]); m.castShadow = false;
     const line = new THREE.MeshBasicMaterial({ color: glow, transparent: true, opacity: 0.7 }); for (const [w, d, x, z] of [[3.6, 0.1, 0, 1.75], [3.6, 0.1, 0, -1.75], [0.1, 3.6, 1.75, 0], [0.1, 3.6, -1.75, 0]]) put(ghost, B(w, 0.1, d), line, [x, -0.05, z]).castShadow = false; const gm = put(ghost, m.geometry, line, [0, -0.02, 0]); gm.scale.setScalar(0.7); gm.castShadow = false;
-    return { root, sync: (p, t) => { full.visible = p.a > 0.25; full.scale.setScalar(0.5 + p.a * 0.5); ghost.visible = p.a < 0.6; line.opacity = 0.45 + Math.sin(t * 5) * 0.15; } };
+    return { root, sync: (p, t) => { full.visible = p.a > 0.25; full.scale.setScalar(0.5 + p.a * 0.5); m.visible = p.b < 0.4 || Math.sin(t * 30) > 0; ghost.visible = p.a < 0.6; line.opacity = 0.45 + Math.sin(t * 5) * 0.15; } };
   },
   /** A searchlight's pool on the ground, and the beam down to it. */
   beam(q) {

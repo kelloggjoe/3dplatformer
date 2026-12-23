@@ -67,11 +67,11 @@ export function pearson() {
   // Notes of guilt, flying off him.
   const sweat = Array.from({ length: 4 }, (_, i) => put(root, ball(6, 5), new THREE.MeshBasicMaterial({ color: 0xa8e4f0 }), [0, 0, 0], [0.04, 0.07, 0.04], [0, 0, i]));
 
-  const now = { r: [0.1, -0.5, -1.0, 0.2], l: [0, 0.1, -0.1, 0], lean: 0, nod: 0, turn: 0, wide: 0, specs: 0, up: 0, jaw: 0 };
+  const now = { tuck: 1, r: [0.55, -0.16, -1.2, 0], l: [0, 0.1, -0.1, 0], lean: 0, nod: 0, turn: 0, wide: 0, specs: 0, up: 0, jaw: 0 };
   return { root, sync: (p: Prop, t: number, dt: number) => {
     const m = p.pose ?? 'jingle', u = p.a, k = 1 - Math.exp(-dt * (m === 'startle' ? 26 : 9)), go = m === 'jingle' && u % 5 < 3.4, shake = go ? Math.sin(t * 34) : 0, talk = m !== 'jingle' && u < 3.2;
     // Shoulder swing, shoulder lift, elbow, elbow turn.
-    let r = [0.1, -0.52, -0.95, 0.35], l = [0.06, 0.12, -0.15, 0], lean = 0.12, nod = 0.1, turn = 0, wide = 0, sp = 0, up = 0;
+    let r = [0.55, -0.16, -1.2, 0], l = [0.06, 0.12, -0.15, 0], lean = 0.12, nod = 0.1, turn = 0, wide = 0, sp = 0, up = 0;
     if (m === 'jingle') { turn = !go ? Math.sin((u % 5 - 3.4) * 4) * 0.9 : 0; nod = go ? 0.24 : -0.05; }
     else if (m === 'startle') { const j = Math.max(0, 1 - u * 2.2); r = [-2.6, -0.5, -0.5, 0]; l = [-2.6, 0.5, -0.5, 0]; lean = -0.22; nod = -0.15; wide = 1; sp = 1; up = Math.sin(Math.min(1, u * 2.8) * Math.PI) * 0.55; if (!j) { r = [-1.5, -0.35, -1.1, 0]; l = [-1.5, 0.35, -1.1, 0]; } }
     else if (m === 'shifty') { r = [0.35, -0.3, -0.5, 0.6]; l = [0.5, 0.35, -0.9, -0.8]; turn = Math.sin(u * 2.6) * 0.7; sp = 0.55; lean = -0.03; }
@@ -80,9 +80,9 @@ export function pearson() {
     else if (m === 'drop') { r = [0.5, -0.3, -0.3, 0]; l = [0.1, 0.2, -0.2, 0]; nod = u < 0.5 ? 0.1 : 0.62; wide = 1; sp = 1; lean = 0.05; }
     else if (m === 'huff') { r = [-0.75, 0.42, -1.75, 0]; l = [-0.75, -0.42, -1.75, 0]; nod = -0.12; turn = -0.25 + Math.sin(u * 5) * 0.12; lean = -0.08; }
     for (let i = 0; i < 4; i++) { now.r[i] += (r[i] - now.r[i]) * k; now.l[i] += (l[i] - now.l[i]) * k; }
-    now.lean += (lean - now.lean) * k; now.nod += (nod - now.nod) * k; now.turn += (turn - now.turn) * k; now.wide += (wide - now.wide) * k; now.specs += (sp - now.specs) * k; now.up = up;
+    now.tuck += ((m === 'jingle' ? 1 : 0) - now.tuck) * k; now.lean += (lean - now.lean) * k; now.nod += (nod - now.nod) * k; now.turn += (turn - now.turn) * k; now.wide += (wide - now.wide) * k; now.specs += (sp - now.specs) * k; now.up = up;
     // Elbow going like a paint mixer.
-    [now.r, now.l].forEach((q, i) => { const { a, b } = arms[i]; a.rotation.set(q[0] + (i ? 0 : shake * 0.16), 0, q[1] + (i ? 0 : shake * 0.05)); b.rotation.set(q[2] + (i ? 0 : -shake * 0.22), q[3], 0); a.position.y = 1.84 + (i ? 0 : shake * 0.025); });
+    [now.r, now.l].forEach((q, i) => { const { a, b } = arms[i]; a.rotation.set(q[0] + (i ? 0 : shake * 0.16), 0, q[1] + (i ? 0 : shake * 0.05)); b.rotation.set(q[2] + (i ? 0 : -shake * 0.2), q[3], i ? 0 : now.tuck * 0.32); a.position.y = 1.84 + (i ? 0 : shake * 0.025); });
     arms[0].hoof.visible = m !== 'jingle'; pocket.position.y = 0.98 + shake * 0.045; pocket.rotation.x = shake * 0.1; pocket.scale.x = go ? 1.5 : 1.1;
     body.position.y = now.up + shake * 0.012 + Math.sin(t * 2) * 0.008; body.rotation.x = now.lean * 0.5; body.rotation.z = shake * 0.012; skirt.rotation.x = -now.lean * 0.3; skirt.scale.x = 1 + now.up * 0.3;
     neck.rotation.set(now.lean * 0.5, now.turn * 0.4, 0); head.rotation.set(now.nod, now.turn * 0.6, m === 'huff' ? 0.12 : shake * 0.01); jaw.rotation.x = 0.03 + (m === 'startle' ? 0.55 * Math.max(0, 1 - u) : 0) + (talk ? Math.max(0, Math.sin(t * 17)) * 0.32 : 0);

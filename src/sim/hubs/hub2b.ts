@@ -1,26 +1,27 @@
 import { BoxGeometry } from 'three';
 import { EAST, type HubKit, NORTH, SOUTH, V, WEST } from './kit';
+import { tumble } from './tumble';
 
 const TICK = 1 / 120, mod = (x: number, n: number) => ((x % n) + n) % n;
 /** The water, and the stone the old harbour is built from. */
 export const SEA = -16, QUAY = -11;
 /** Warehouses and stacks on the quay: x0, z0, x1, z1, top. */
 export const SHEDS: [number, number, number, number, number, 'flats' | 'cargo'][] = [
-  [-62, 100, -34, 112, -5, 'flats'], [-26, 101, -2, 110, -6.4, 'flats'], [53, 30, 62, 46, 1.5, 'flats'], [-62, -18, -54, 0, -4, 'flats'], [53, -24, 62, -6, -3, 'flats'], [-24, -60, -8, -57, -5, 'flats'],
+  [-62, 100, -34, 112, -5, 'flats'], [-26, 101, -2, 110, -6.4, 'flats'], [53, 30, 62, 46, 1.5, 'flats'], [-62, -18, -54, 0, -4, 'flats'], [53, -24, 62, -6, -3, 'flats'], 
   [34, 58, 40, 60.6, -8.4, 'cargo'], [41, 57.4, 47, 60, -8.4, 'cargo'], [37, 58, 43, 60.6, -5.8, 'cargo'], [-26, 70, -23.4, 76, -8.4, 'cargo'], [-60, 44, -54, 46.6, -8.4, 'cargo'], [50, 0, 56, 2.6, -8.4, 'cargo'], [50, 3, 56, 5.6, -8.4, 'cargo'], [52, 0.8, 58, 3.4, -5.8, 'cargo'], [22, -34, 28, -31.4, -8.4, 'cargo'],
 ];
 /** The storm drain: middle, half width, mouth and far end; and its alcoves (z, side). */
 export const DRAIN = { x: -8, half: 2.5, mouth: 52, end: -14, gap: 5.6, speed: 15 }, ALCOVES: [number, number][] = [[42, 1], [30, -1], [18, 1], [6, -1], [-6, 1]];
 export const surge = (t: number, i: number) => DRAIN.end - 6 + mod(t * DRAIN.speed + i * DRAIN.speed * DRAIN.gap, DRAIN.speed * DRAIN.gap * 2);
-/** Stop Signal: seconds of green, then red. */
-export const GREENS = [2.1, 1.5, 1.1, 1.8, 0.9, 1.4], RED = 1.3, YARD = { x0: 52, x1: 4, z: -47, half: 4 };
-export const SKIFFS: [number, number][] = [[14, 77], [20.4, 81], [27, 78], [32.6, 82.6], [36, 88.6], [42.4, 91]];
+export const SKIFFS: [number, number][] = [[17, 78], [22, 85.2], [30.2, 82], [35.6, 89], [43.6, 93]];
 export const PILE = V(46.4, -12.4, 86);
 export const BELLS = [0, 1, 2, 3].map((i) => V(-52 + Math.sin(-0.9 + i * 0.6) * 9, QUAY, 26 - Math.cos(-0.9 + i * 0.6) * 9)), KEEPER = V(-52, QUAY, 26);
 
 /** What stands about on the quay: lamps (x, z, which way they lean), and barrels by the three. */
 export const POSTS = [[-60, 12, 0], [-60, 38, 0], [-60, 70, 0], [-44, -6, 3.14], [-6, 66, 0], [6, 88, 3.14], [30, 56, 1.57], [58, 66, 3.14], [60, 20, 3.14], [60, -32, 3.14], [36, -30, 1.57], [0, -30, -1.57], [-20, -44, 0], [-34, 58, 0], [-13, 55, 0]], BARRELS = [[-59, 57], [-37, 56], [-1.6, 98], [24, 54], [58.6, 52], [59, -20], [38, -57], [-22, -30], [-41, 14], [-34.6, -12], [34, 28]];
 export const BOLLARDS: [number, number][] = []; for (let z = -12; z < 98; z += 11) BOLLARDS.push([-61, z]); for (let z = -55; z < 98; z += 11) BOLLARDS.push([61, z]); for (let x = -18; x < 60; x += 11) BOLLARDS.push([x, -59]); for (let x = 14; x < 56; x += 10) BOLLARDS.push([x, 69.2], [x, 101]); for (const z of [73, 83, 93]) BOLLARDS.push([9.2, z]);
+
+export const EXPRESS: [number, number, number][] = [[84, 20, -52], [98, 19, -58], [116, 17.4, -72], [126, 15.4, -94], [118, 13.2, -116], [98, 11, -127], [76, 9, -122], [60, 7, -106], [46, 5, -89], [28, 2.8, -79], [8, 0.6, -77], [-10, -1.8, -78], [-22, -4, -73], [-26, -5.9, -61], [-18, -7.8, -51], [-5, -9.2, -46.4], [6, -10.3, -45], [13, -10.5, -45]];
 
 /** Down on the dockside: the ground under Sunport, five more hats, and the ways back up. */
 export function docks(k: HubKit) {
@@ -71,43 +72,30 @@ export function docks(k: HubKit) {
       k.scripts.push((a) => {
         const now = a.p.grounded && a.p.ground === m; if (now && !on) { a.say('splash', m.pos, 0.4); wetFeet.add(i); } on = now;
         // Every one of them leaks.
-        wet = Math.max(0, Math.min(3.4, wet + (now ? 1.7 : -1.1) * TICK));
+        wet = Math.max(0, Math.min(3.4, wet + (now ? 2.3 : -1.1) * TICK));
       });
     }
     k.paint('quay'); k.pillar(PILE.x, PILE.y, PILE.z, 2.6, 8, 12);
-    const hat = k.hat({ id: 'skiffs', name: 'Man Overboard', hint: 'In the old basin on the south dock, every boat has a hole in it.', solve: 'Take the ramp behind the start down to the docks. Hop from boat to boat to the post in the middle: each one starts to sink the moment you land, so never stop.' },
+    const hat = k.hat({ id: 'skiffs', name: 'Man Overboard', hint: 'In the old basin on the south dock, every boat has a hole in it.', solve: 'Take the ramp behind the start down to the docks. Hop from boat to boat to the post in the middle. They are a long way apart, so jump again the moment you land and dive if you need to: each one starts to sink the moment you land. The glass only lifts if you touched all five.' },
       PILE.clone().add(V(0, 1.3, 0)), V(8, lo, 74));
-    k.jar(hat, 4); k.scripts.push((a) => { if (a.p.grounded && a.p.pos.y > lo - 0.5) wetFeet.clear(); a.earn(hat, wetFeet.size); });
+    k.jar(hat, SKIFFS.length); k.scripts.push((a) => { if (a.p.grounded && a.p.pos.y > lo - 0.5) wetFeet.clear(); a.earn(hat, wetFeet.size); });
     launcher(PILE.clone().add(V(1.5, 0, 0)), V(6.4, lo + 0.2, 76), 6, 2, NORTH);
   }
 
-  // ───────────── Stop Signal ─────────────
+  // ───────────── Downhill Express ─────────────
   {
-    const { x0, x1, z, half } = YARD;
-    k.paint('cargo'); for (let x = x1 - 2; x < x0 - 6; x += 8) for (const s of [-1, 1]) box(x, lo, s > 0 ? z + half : z - half - 2.6, x + 7.7, lo + 6.4, s > 0 ? z + half + 2.6 : z - half);
-    box(x1 - 4.6, lo, z - half - 2.6, x1 - 2, lo + 6.4, z + half + 2.6);
-    // Things to go round.
-    for (const [x, s] of [[40, -2], [31, 1.9], [21, -1.6], [13, 2]]) box(x - 1.2, lo, z + s - 1.8, x + 1.2, lo + 3, z + s + 1.8);
-    const eye = k.prop('signal', V(x1 - 1.6, lo, z), 1, EAST), line = k.prop('chalk', V(x0 - 5, lo, z), half);
-    const hat = k.hat({ id: 'signal', name: 'Stop Signal', hint: 'North of the plaza, down in the freight yard, a signal is watching the track. It does not like trespassers.', solve: 'Walk up the track towards the signal while it is green. When it turns amber, stop. If it sees you move on red you go back to the line.' },
-      V(x1 + 1.4, lo + 1.2, z), V(x0, lo, z));
-    // Over the line at the far end and all the way along: three marks to pass. Over the top doesn't count.
-    k.jar(hat, 3); let marks = 0;
-    let t = 0, i = 0, live = false;
-    k.scripts.push((a) => {
-      const p = a.p.pos, inside = p.x < x0 - 5 && p.x > x1 - 2 && Math.abs(p.z - z) < half + 0.3 && p.y < lo + 6;
-      line.a = inside ? 1 : 0;
-      if (a.has(hat)) { eye.a = 0; return; }
-      if (inside && !live && p.x > x0 - 10) { live = true; t = 0; i = 0; } else if (!inside && live) live = false;
-      if (!live) marks = 0; else if (marks < 3 && p.x < [36, 23, 10][marks]) marks++;
-      a.earn(hat, marks);
-      t += TICK; const g = GREENS[i % GREENS.length];
-      if (t > g + 0.5 + RED) { t = 0; i++; if (live) a.say('tick', eye.pos, 0); }
-      const was = eye.a; eye.a = t < g ? 0 : t < g + 0.5 ? 1 : 2;
-      if (live && eye.a !== was && eye.a) a.say('tick', eye.pos, eye.a);
-      if (inside && t > g + 0.62 && Math.hypot(a.p.vel.x, a.p.vel.z) > 1.4) { a.p.safe.set(x0 - 2.5, lo, z); a.p.facing = WEST; a.zap(); live = false; }
-    });
-    launcher(V(x1 - 0.4, lo, z + 2.6), V(0, 0.2, -33), 8, 2, SOUTH);
+    tumble(k, { id: 'express', name: 'Downhill Express', hint: 'A road hangs over the sea north-east of the plaza and comes down on the north quay. Somebody round is waiting at the top.', solve: 'Drop to the quay north-east of the plaza and take the pad by the water up to the start. Step on the red button, wait for the third light, then hold crouch and press dive to roll. Keep pressing dive and keep off the curbs all the way round to the quay.',
+      way: EXPRESS.map((q) => V(...q)), half: 4.4, time: 15.5, posts: [[84, 1.8], [126, -1.8], [164, 1.8], [204, -1.6], [240, 1.6]], road: 'flyover', deck: 'deck', legs: 'pier', foot: (x, z) => (z > -60 && x < 62 && x > -24 ? QUAY - 0.5 : SEA - 3),
+      home: [V(6, 0.2, -18), 10, 2.6], again: [34, 4.4] });
+    launcher(V(56, lo, -42), V(74, 20.2, -47), 9, 2.8, EAST);
+    k.prop('trail', V(0, 0, 0)).path = Array.from({ length: 8 }, (_, i) => { const t = i / 7; return V(56 + 18 * t, lo + 1 + 31 * t + 4 * 9 * t * (1 - t), -42 - 5 * t); });
+  }
+
+  // ───────────── Handle With Care ─────────────
+  {
+    const hat = k.hat({ id: 'care', name: 'Handle With Care', hint: 'On the north quay somebody has stacked crates by the wall. One of them didn\'t travel well.', solve: 'Jump on top of the cracked crate and ground pound it.' }, V(41.6, lo + 1.3, -33.4), V(41, lo, -40));
+    for (const [x, z, y, r, s] of [[38.6, -33, 0, 0.1, 2.6], [44.6, -32.6, 0, -0.12, 2.6], [47.6, -34, 0, 0.3, 2.2], [38.9, -32.8, 2.6, 0.35, 2], [44.4, -36.6, 0, 0.6, 1.8]]) k.crate(V(x, lo + y, z), s, undefined, r);
+    k.crate(V(41.6, lo, -33.4), 2.4, hat, -0.06);
   }
 
   // ───────────── Harbour Bells ─────────────

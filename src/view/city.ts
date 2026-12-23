@@ -1,4 +1,4 @@
-import { BINS, BLOCKS, CARS, DRUMS, LOTS, LOW, POSTS, WALLS } from '../sim/hubs/hub3b';
+import { BINS, BLOCKS, CARS, DRUMS, LOTS, LOW, POSTS, ROLLER, WALLS } from '../sim/hubs/hub3b';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { HubLevel } from '../sim/adventure';
@@ -22,9 +22,9 @@ const SIGNS: Sign[] = [
   { art: 'revolver', at: V(-33, 27, -84), yaw: 0.3, w: 23, tint: N.turq, sick: true },
   { art: 'boot', at: V(74, 30, 98), yaw: -2.5, w: 24, tint: N.crimson },
   { art: 'cards', at: V(77, 25, 22), yaw: -1.75, w: 21, tint: N.gold },
-  { art: 'martini', at: V(-104, 30, -66), yaw: 1.05, w: 25, tint: N.turq },
+  { art: 'martini', at: V(-130, 36, -94), yaw: 0.95, w: 28, tint: N.turq },
   { art: 'horseshoe', at: V(-46, 24, 88), yaw: 2.65, w: 23, tint: N.blue, sick: true },
-  { art: 'slots', at: V(-122, 28, 26), yaw: 1.5, w: 26, tint: N.gold },
+  { art: 'slots', at: V(-156, 34, 26), yaw: 1.5, w: 31, tint: N.gold },
   { art: 'cards', at: V(182, 30, -40), yaw: -1.5, w: 26, tint: N.crimson },
   { art: 'slots', at: V(120, 34, -116), yaw: -0.5, w: 26, tint: N.violet },
   // Over his own front gate.
@@ -428,13 +428,14 @@ export class City implements Stage {
     // Under each roof the building it belongs to, stopping short of anywhere you can glide.
     const drum = (x: number, z: number, r: number, top: number, sides = 14) => { const g = new THREE.CylinderGeometry(r, r, top + 80, sides).toNonIndexed(); g.deleteAttribute('uv'); g.computeVertexNormals(); g.translate(x, (top - 80) / 2, z); towers.push(g); skins.push('deco'); };
     drum(0, 2, 15, -4.6); drum(-12.4, 21, 7.6, -4.6); drum(12.4, 21, 7.6, -4.6); drum(-72, 34, 15, -3.6, 10); drum(-54, -42, 19, -3.6, 12); drum(c.x, c.z, 7.6, c.y - 3.9, 16); drum(c.x, c.z, 11, -14, 16);
-    for (const [q, t] of [[SIGNS[1], 48], [SIGNS[2], 40], [SIGNS[3], 44], [SIGNS[4], 37], [SIGNS[5], 44], [SIGNS[6], 37], [SIGNS[7], 43], [SIGNS[8], 45], [SIGNS[9], 49]] as const) {
+    for (const [q, t] of [[SIGNS[1], 48], [SIGNS[2], 40], [SIGNS[3], 44], [SIGNS[4], 37], [SIGNS[5], 51], [SIGNS[6], 37], [SIGNS[7], 51], [SIGNS[8], 45], [SIGNS[9], 49]] as const) {
       // Each big sign hangs on a stepped tower of its own.
       const b = q.at.clone().add(V(Math.sin(q.yaw), 0, Math.cos(q.yaw)).multiplyScalar(-9)), s = q.w * 0.72;
       const at = (g: THREE.BufferGeometry) => { g = g.toNonIndexed(); g.deleteAttribute('uv'); g.rotateY(q.yaw); g.translate(b.x, 0, b.z); towers.push(g); skins.push('deco'); };
       at(new THREE.BoxGeometry(s, t + 80, 16).translate(0, (t - 80) / 2, 0)); at(new THREE.BoxGeometry(s * 0.66, 10, 11).translate(0, t + 5, 0)); at(new THREE.BoxGeometry(s * 0.32, 12, 6).translate(0, t + 15, 0));
     }
     const busy = [V(0, 0, 14), V(-17, 0, 2), V(50, 0, 25), V(90, 0, 40), V(128, 0, 54), V(-72, 0, 34), V(-54, 0, -42), V(60, 0, -4), V(110, 0, -4), V(140, 0, -30), V(155, 0, -70), V(110, 0, -74), V(70, 0, -55), V(38, 0, 86), V(12, 0, 146), V(0, 0, 48), V(0, 0, -60), V(0, 0, -116), V(40, 0, -116), V(-40, 0, -116), V(20, 0, 118)];
+    const ROAD = new THREE.CatmullRomCurve3(ROLLER.map((q) => V(...q)), false, 'centripetal').getSpacedPoints(90);
     for (let i = 0; i < 900 && towers.length < 190; i++) {
       const a = rand() * Math.PI * 2, r = 60 + rand() * 170, x = Math.sin(a) * r, z = -10 + Math.cos(a) * r;
       const clear = Math.min(...busy.map((b) => Math.hypot(b.x - x, b.z - z)));
@@ -446,11 +447,13 @@ export class City implements Stage {
       if (t > LOW - 8 && [...LOTS, ...WALLS].some(([x0, z0, x1, z1]) => x + w / 2 > x0 && x - w / 2 < x1 && z + d / 2 > z0 && z - d / 2 < z1)) continue;
       // Leave the view up the Strip open.
       if (!near && z < -60 && Math.abs(x) < 46) continue;
-      tower(x, z, t, w, d, rand() > 0.45 ? 'deco' : 'steel'); if (!near && rand() > 0.5) tower(x, z, t + 7, w * 0.6, d * 0.6, 'deco', t - 1);
+      // Nor across the race road, wherever it comes down past the roofs.
+      const skin = rand() > 0.45 ? 'deco' : 'steel', cap = !near && rand() > 0.5; if (t > -40 && ROAD.some((q) => Math.abs(q.x - x) < w / 2 + 7 && Math.abs(q.z - z) < d / 2 + 7 && t + 8 > q.y - 3)) continue;
+      tower(x, z, t, w, d, skin); if (cap) tower(x, z, t + 7, w * 0.6, d * 0.6, 'deco', t - 1);
     }
     // A low run of rooftops beyond his windows, under the big sign, and a station for the line to disappear into.
     for (let i = 0; i < 17; i++) tower(-112 + i * 14 + rand() * 4, -188 - rand() * 8, -6 + rand() * 13, 10 + rand() * 5, 9, i % 3 ? 'deco' : 'steel');
-    tower(54, -80, 26, 22, 20, 'deco'); tower(-112, -78, 24, 20, 18, 'deco');
+    tower(54, -80, 26, 22, 20, 'deco');
     const all = mergeGeometries(towers)!; dress(all, towers.map((g, i) => ({ g, skin: skins[i] })));
     root.add(new THREE.Mesh(all, wall));
 

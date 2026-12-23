@@ -411,3 +411,11 @@ describe('robustness', () => {
     }
   });
 });
+
+describe('pound and dive', () => {
+  it('cannot be swapped for ever to hang in the air', () => {
+    const r = mk(); r.step(JUMP, 20);
+    let i = 0, up = 0; for (; i < 600 && !(i > 20 && r.p.grounded); i++) { r.step(i % 28 === 0 ? { crouch: true, crouchHeld: true } : i % 28 === 14 ? { dive: true } : {}, 1); up = Math.max(up, r.p.pos.y); }
+    expect(i).toBeLessThan(400); expect(up).toBeLessThan(6);
+  });
+});

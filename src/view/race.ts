@@ -81,12 +81,19 @@ export function line(hub: HubLevel) {
   // Gantries: legs either side, signals over the top. They're what tells you how fast you're going.
   const gantry = join([...[-1, 1].flatMap((s) => [box(0.5, 13, 0.6).translate(s * 8.5, 4.6, 0), box(0.24, 3, 0.3).rotateZ(s * 0.8).translate(s * 7.5, 10, 0)]), box(17.6, 0.7, 0.6).translate(0, 11, 0), box(17.6, 0.2, 0.3).translate(0, 12, 0), ...[-7.5, -5, -2.5, 0, 2.5, 5, 7.5].map((x) => box(0.2, 1, 0.2).translate(x, 11.5, 0))]);
   const stand = (_: number, u: number) => { along(u, 0, 0, D.position); D.rotation.set(0, facing(u), 0); };
-  runs.push(many(gantry, iron, 40, 20, 20, 220, stand, true));
-  runs.push(many(join([-LANE, 0, LANE].map((x) => box(0.9, 1.5, 0.5).translate(x, 10, -0.1))), dark, 40, 20, 20, 220, stand));
-  runs.push(many(join([-LANE, 0, LANE].map((x) => new THREE.CircleGeometry(0.3, 10).rotateY(Math.PI).translate(x, 10.2, -0.4))), lamp, 40, 20, 20, 220, stand));
-  runs.push(many(join([can(0.09, 0.14, 5, 6).translate(0, 2, 0), box(1.3, 0.12, 0.12).translate(0.5, 4.5, 0)]), dark, 20, 10, 20, 160, (i, u) => { along(u, i % 2 ? 8 : -8, 0, D.position); D.rotation.set(0, facing(u) + (i % 2 ? 0 : Math.PI), 0); }));
-  runs.push(many(new THREE.SphereGeometry(0.3, 8, 6), lamp, 20, 10, 20, 160, (i, u) => { along(u, i % 2 ? 6.9 : -6.9, 4.3, D.position); D.rotation.set(0, 0, 0); }));
+  runs.push(many(gantry, iron, 24, 12, 20, 220, stand, true));
+  runs.push(many(join([-LANE, 0, LANE].map((x) => box(0.9, 1.5, 0.5).translate(x, 10, -0.1))), dark, 24, 12, 20, 220, stand));
+  runs.push(many(join([-LANE, 0, LANE].map((x) => new THREE.CircleGeometry(0.3, 10).rotateY(Math.PI).translate(x, 10.2, -0.4))), lamp, 24, 12, 20, 220, stand));
+  runs.push(many(join([can(0.09, 0.14, 5, 6).translate(0, 2, 0), box(1.3, 0.12, 0.12).translate(0.5, 4.5, 0)]), dark, 12, 6, 20, 160, (i, u) => { along(u, i % 2 ? 8 : -8, 0, D.position); D.rotation.set(0, facing(u) + (i % 2 ? 0 : Math.PI), 0); }));
+  runs.push(many(new THREE.SphereGeometry(0.3, 8, 6), lamp, 12, 6, 20, 160, (i, u) => { along(u, i % 2 ? 6.9 : -6.9, 4.3, D.position); D.rotation.set(0, 0, 0); }));
 
+  // Air going past. Thicker the faster it goes.
+  const NS = 54, rush = new THREE.InstancedMesh(box(0.045, 0.045, 1), new THREE.MeshBasicMaterial({ color: 0xfff4dc, transparent: true, opacity: 0.5, depthWrite: false }), NS); rush.frustumCulled = false; root.add(rush);
+  let went = 0, quick = 0; const blow = (here: number, dt: number) => {
+    if (dt > 0) { const v = (here - went) / dt; quick += (Math.min(1, Math.max(0, v < 90 ? (v - 18) / 20 : 0)) - quick) * Math.min(1, dt * 5); went = here; }
+    for (let i = 0; i < NS; i++) { const a = i * 2.4, r = 5.4 + (i * 7 % 11) * 0.55, u = here - 6 + ((((i * 13.7 - here * 1.5) % 74) + 74) % 74); along(u, Math.cos(a) * r, 3.4 + Math.sin(a) * r * 0.8, D.position); D.rotation.set(0, facing(u), 0); const on = i / NS < quick * 1.05; D.scale.set(on ? 1 : 0, on ? 1 : 0, on ? 3 + quick * 7 : 0); D.updateMatrix(); rush.setMatrixAt(i, D.matrix); }
+    rush.instanceMatrix.needsUpdate = true;
+  };
   const mat = surface(), town = Array.from({ length: 8 }, (_, i) => { const m = quarter(9001 + i * 377, mat); root.add(m); return m; });
 
   // The rail about to be hit: lit from the train right back to your heels.
@@ -100,8 +107,8 @@ export function line(hub: HubLevel) {
   put(ring, new THREE.TorusGeometry(0.85, 0.2, 8, 22), rim); put(ring, new THREE.TorusGeometry(0.85, 0.13, 8, 22), metal, 0, 0, -0.12); put(ring, box(0.14, 0.7, 0.14), rim, 0, 1.15, 0);
   const pulse = put(ring, new THREE.RingGeometry(1.15, 1.32, 28), halo, 0, 0, -0.2); pulse.castShadow = false; pulse.renderOrder = 4; root.add(ring);
 
-  return { root, sync: (p: Prop, t: number) => {
-    const here = p.a;
+  return { root, sync: (p: Prop, t: number, dt: number) => {
+    const here = p.a; blow(here, dt);
     ring.visible = T.st !== 'down' && T.st !== 'enter'; ring.position.lerpVectors(T.hook.prev, T.hook.pos, 0.5); ring.rotation.set(Math.sin(t * 5) * 0.12, facing(T.tail), Math.sin(t * 3.4) * 0.1, 'YXZ');
     const near = !T.hook.off, k = near ? (t * 2.4) % 1 : 0; pulse.visible = near; pulse.scale.setScalar(1.9 - k * 0.9); halo.opacity = k; metal.color.setHex(near ? (Math.sin(t * 20) > 0 ? 0xffffff : 0x5affb0) : 0xffc53a);
     for (const f of runs) f(here);

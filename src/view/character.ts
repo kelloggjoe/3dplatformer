@@ -1,8 +1,8 @@
-import { BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, Group, Mesh, MeshStandardMaterial, Object3D, RepeatWrapping, SRGBColorSpace, TorusGeometry, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, RepeatWrapping, SRGBColorSpace, TorusGeometry, Vector3 } from 'three';
 import cloth from '../../assets/character/poncho.png?inline';
 import model from './character-model.json';
 import { patchArt } from './antlers';
-import { badge } from './props';
+import { badge, hatGeometry } from './props';
 import type { Player } from '../sim/player';
 
 const TAU = Math.PI * 2;
@@ -199,6 +199,32 @@ export class Character {
     else if (move === 'Spring') this.tumble('y', 1, 0.7);
     else if (move === 'Ground pound') this.tumble('x', 1, 0.2);
     else if (move === 'Wall jump') this.tumble('y', 1, 0.36);
+  }
+
+  /** What he's holding up, and the light behind it. */
+  private prize = new Group();
+  private rays = new Mesh(new BufferGeometry(), new MeshBasicMaterial({ color: 0xffd968, transparent: true, opacity: 0.5, depthWrite: false, side: DoubleSide }));
+  private trophies: Object3D[] = [];
+  private trophy(what: number) {
+    if (!this.trophies.length) {
+      const gold = new MeshStandardMaterial({ color: 0xffc21f, roughness: 0.25, metalness: 0.25, emissive: 0xff9d00, emissiveIntensity: 0.4 }), band = new MeshStandardMaterial({ color: 0xf0503c, roughness: 0.6 }), hat = new Group();
+      for (const g of hatGeometry()) hat.add(new Mesh(g, gold)); const b = new Mesh(new TorusGeometry(0.352, 0.03, 8, 28).rotateX(Math.PI / 2), band); b.position.y = 0.09; hat.add(b); hat.rotation.x = 0.3;
+      this.trophies = [hat, badge(0), badge(1), badge(2)]; this.prize.add(...this.trophies);
+      const p: number[] = []; for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU, r = i % 2 ? 2.1 : 2.7; p.push(0, 0, 0, Math.sin(a - 0.1) * r, Math.cos(a - 0.1) * r, 0, Math.sin(a + 0.1) * r, Math.cos(a + 0.1) * r, 0); }
+      this.rays.geometry.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); this.rays.frustumCulled = false; this.root.add(this.prize, this.rays);
+    }
+    this.trophies.forEach((o, i) => { o.visible = i === what; });
+  }
+  /** Everything stops, he turns to you and holds it up. `what` is 0 for a hat, 1 to 3 for a patch. `t` in seconds, or below 0 to put it away. */
+  cheer(dt: number, t: number, at: Vector3, yaw: number, what = 0) {
+    if (t < 0) { this.prize.visible = this.rays.visible = false; return; }
+    this.trophy(what);
+    // Down, round, and up on his toes.
+    const dip = Math.sin(clamp(t / 0.3, 0, 1) * Math.PI), up = clamp((t - 0.24) / 0.24, 0, 1), e = 1 + 1.9 * (up - 1) ** 3 + 0.9 * (up - 1) ** 2, turn = (1 - clamp(t / 0.46, 0, 1)) ** 2 * TAU, hop = Math.sin(clamp((t - 0.24) / 0.4, 0, 1) * Math.PI) * 0.45, beat = t > 1.2 ? Math.max(0, Math.sin((t - 1.2) * 9)) * Math.exp(-(t - 1.2) * 2.6) : 0;
+    this.act({ at: [at.x, at.y + hop, at.z], yaw: yaw + turn, tilt: [-0.1 * e, 0, 0.09 * e], head: [-0.12 * e, 0, -0.14 * e], drop: -0.26 * dip - beat * 0.05, squash: 1 + e * 0.05 - dip * 0.12 + beat * 0.05,
+      H: [[-0.36 - 0.02 * e, -0.05 + 0.95 * e, 0.12], [0.42 + 0.03 * e, -0.02 + 0.03 * e, 0.06]], F: [[-0.16, -0.68, 0.02], [0.16 + 0.06 * e, -0.68 + 0.2 * e, 0.02 - 0.16 * e]], wind: 2 }, dt);
+    const s = Math.max(0.001, e); this.prize.visible = true; this.prize.position.set(-0.4, 1.72 + (e - 1) * 0.3 + beat * 0.12, 0.14); this.prize.scale.setScalar((what ? 0.6 : 0.72) * (0.35 + 0.65 * s)); this.prize.rotation.set(0, Math.sin(t * 2.2) * 0.35, 0.1);
+    this.rays.visible = up > 0; this.rays.position.set(-0.4, 1.85, -0.75); this.rays.rotation.z = t * 0.6; this.rays.scale.setScalar(s * 0.8);
   }
 
   /** On film: put exactly where the script says. */

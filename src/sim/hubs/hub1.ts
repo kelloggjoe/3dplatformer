@@ -5,11 +5,12 @@ import type { HubLevel } from '../adventure';
 import { Bull } from './bull';
 import { canyon } from './hub1b';
 import { EAST, HubKit, NORTH, tube, V, WEST } from './kit';
+import { lessons } from './lessons';
 
 /** Corral, fuel stop, a truck on its side: x0, z0, x1, z1, height. All of it off the beaten track. */
 export const LITTER: [number, number, number, number, number][] = [
   [-47, 31, -31, 31.4, 1.5], [-31.4, 31.4, -31, 46, 1.5], [-41.4, 37, -38, 39, 1.9], [-37.4, 41, -35.4, 44, 1.9],
-  [41.6, 38, 43.2, 39.2, 2.5], [44.6, 36.2, 46.2, 37.4, 2.5], [-13.6, -31.6, -8.6, -28.8, 2.1],
+  [41.6, 40, 43.2, 41.2, 2.5], [38.6, 41.6, 40.2, 42.8, 2.5], [-13.6, -31.6, -8.6, -28.8, 2.1],
   // Poles, and a cactus or two.
   ...[[-9.4, 17.4], [8.4, 13.4], [9.4, -5.6], [-14.4, -1.6], [27.5, -8], [27.5, 11], [26.5, 31], [-44.6, 27], [37.4, 45.6], [47.4, 30], [-42.6, -31], [43.6, -30]].map(([x, z]): [number, number, number, number, number] => [x - 0.16, z - 0.16, x + 0.16, z + 0.16, 4.6]),
 ];
@@ -116,7 +117,7 @@ export function buildHub1(): HubLevel {
       if (want < shut) shut = Math.max(want, shut - 0.03); else shut = Math.min(want, shut + 0.02);
     });
     launcher(V(72, 1, 80), V(70, 18, -45), 10, 2.4, 0);
-    launcher(V(58, 1, 70), V(33, 0.2, 32), 6, 1.4, -2.2);
+    launcher(V(58, 1, 70), V(32, 0.2, 28), 6, 1.4, -2.2);
   }
 
   // ───────────── The Big Wheel ─────────────
@@ -199,8 +200,9 @@ export function buildHub1(): HubLevel {
     box(-36, -15.5, 8, -26, -14, 12); box(-36, -14, 8, -26, -11, 9); box(-36, -14, 11, -26, -11, 12); box(-36, -12.85, 9, -26, -11, 11);
     box(-50, -15.5, 4, -36, -14, 16);
     spring(-46, -14, 7, 17);
-    k.hat({ id: 'well', name: 'The Dry Well', secret: true, hint: 'There has been no water in that well for years. So what is down there?', solve: 'Jump into the well by the store, crouch through the crawl space and walk out onto the balcony under the town. The spring takes you home.' },
-      V(-47, -12.8, 13), V(-47, -14, 10));
+    k.hat({ id: 'well', name: 'The Dry Well', secret: true, hint: 'There has been no water in that well for years. So what is down there?', solve: 'Jump into the well by the store, crouch through the crawl space and walk out onto the balcony under the town. One crate there is falling apart: jump on top and ground pound it. The spring takes you home.' },
+      V(-47, -12.7, 13), V(-47, -14, 9.4));
+    k.crate(V(-47, -14, 13), 2.4, k.hats[k.hats.length - 1]); k.crate(V(-43.6, -14, 13.9), 2, undefined, 0.3); k.crate(V(-48.6, -14, 5.6), 2, undefined, -0.2);
   }
 
   // ───────────── Spurs Required (secret, boots) ─────────────
@@ -241,6 +243,7 @@ export function buildHub1(): HubLevel {
   for (const x of [-1, 1]) box(x > 0 ? 4.5 : -6.5, -4, -40.5, x > 0 ? 6.5 : -4.5, 9, -38.5);
   k.scripts.push((a) => { out.off = a.open; gate.a = a.door; gate.b = a.found; closed += ((a.mode === 'fight' ? 1 : 0) - closed) * 0.06; });
 
+  lessons(k);
   canyon(k, c);
 
   const way = k.rail([0, 9, -104], [0, 9.6, -110], [0, 13, -122], [6, 17, -150], [26, 20, -200], [60, 26, -260], [100, 40, -340]);

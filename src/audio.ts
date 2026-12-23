@@ -85,7 +85,17 @@ export class Sound {
       case 'respawn': this.tone(520, 260, 0.2, 0.12); break;
       case 'start': this.tone(660, 660, 0.12, 0.2); this.tone(990, 990, 0.2, 0.2, 'triangle', 0.09); break;
       case 'gate': { const f = 520 * 2 ** (power * 0.9); this.tone(f, f, 0.12, 0.2); this.tone(f * 1.5, f * 1.5, 0.18, 0.14, 'triangle', 0.06); break; }
-      case 'hat': [659, 784, 988, 1319, 1568].forEach((f, i) => this.tone(f, f, 0.34, 0.2, 'triangle', i * 0.075)); break;
+      case 'hat': {
+        // A scoop up to it, a gallop, and home: brass on top, bass under, a shimmer to finish.
+        this.tone(330, 660, 0.12, 0.18, 'triangle');
+        const lead: [number, number, number][] = [[523, 0.16, 0.13], [523, 0.31, 0.09], [523, 0.41, 0.09], [698, 0.52, 0.2], [880, 0.74, 0.2], [784, 0.96, 0.12], [880, 1.08, 0.12], [1047, 1.2, 0.8]];
+        for (const [f, at, len] of lead) { this.tone(f, f, len + 0.08, 0.2, 'triangle', at); this.tone(f * 1.003, f, len, 0.06, 'sawtooth', at); this.tone(f * 0.75, f * 0.75, len, 0.09, 'triangle', at); }
+        for (const [f, at] of [[131, 0.16], [175, 0.52], [175, 0.74], [196, 0.96], [131, 1.2], [262, 1.2]]) this.tone(f, f * 0.99, 0.28, 0.24, 'triangle', at);
+        for (const f of [523, 659, 784]) this.tone(f, f, 0.9, 0.07, 'triangle', 1.2);
+        for (let i = 0; i < 6; i++) this.tone(2093 * [1, 1.26, 1.5, 2, 1.5, 2][i], 2093 * [1, 1.26, 1.5, 2, 1.5, 2][i], 0.3, 0.04, 'sine', 1.24 + i * 0.07);
+        break;
+      }
+      case 'rush': this.noise(700 + power * 900, 420, 0.3, 0.16 + power * 0.22, 0.6); break;
       case 'patch': [440, 554, 659, 880, 1109, 1319].forEach((f, i) => this.tone(f, f, 0.4, 0.17, 'triangle', i * 0.09)); break;
       case 'gear': case 'win': [392, 523, 659, 784, 1047].forEach((f, i) => { this.tone(f, f, 0.5, 0.2, 'triangle', i * 0.11); this.tone(f / 2, f / 2, 0.5, 0.12, 'sine', i * 0.11); }); break;
       case 'reveal': case 'open': [523, 784, 1047].forEach((f, i) => this.tone(f, f * 1.01, 0.4, 0.18, 'triangle', i * 0.12)); break;

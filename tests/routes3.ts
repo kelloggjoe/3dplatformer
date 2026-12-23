@@ -1,9 +1,11 @@
-import { BEAM, DIE, FELT, LAMPS, lampAt, LOW, NEON, reel, REELS, SEVEN } from '../src/sim/hubs/hub3b';
-import { Vector3 } from 'three';
+import { DIE, FELT, drift, LOW, NEON, reel, REELS, ROLLER, SEVEN } from '../src/sim/hubs/hub3b';
 import type { Rider } from './rider';
 import { at } from './rider';
 import { blowing, FANS, holed, FIELD, rock, SPIRE, SPOT } from '../src/sim/hubs/hub3';
 import { frame, vent, zigzag } from './routes2';
+import { type Course, race } from './racer';
+
+export const roller: Course = { way: ROLLER, posts: [[52, -1.4], [70, 1.4], [194, 1.4], [208, -1.4]], wires: [34, 124, 226], gaps: [[84, 95], [166, 178]], time: 14.6 };
 
 const EAST = Math.PI / 2, WEST = -EAST;
 const WIND = at(-4.6, 7);
@@ -30,29 +32,21 @@ export const hub3: Record<string, (b: Rider) => void> = {
     const p = b.p;
     b.path([16, 24], [20.6, 19]); b.go(22.8, 17.4, () => p.state === 'fling'); b.waitFor(() => p.grounded);
     b.path([8, 70], [-8, 80]); b.settle(-15.6, 80);
-    FELT.forEach(([x, z, , c], i) => { const was = i ? FELT[i - 1][3] : 0; if (was === 2) { const cards = b.hub.props.filter((q) => q.kind === 'felt'); b.settle(FELT[i - 1][0], FELT[i - 1][1]); if (cards[i].a > 0.5) { b.jump(p.pos.x, p.pos.z); b.waitFor(() => p.grounded); b.held0(); b.stop(); } } b.jumpTo(at(x, z)); void c; });
-    b.jumpTo(at(-50.4, 72.2)); b.take('felt');
+    const cards = b.hub.props.filter((q) => q.kind === 'felt');
+    FELT.forEach(([x, z, , ], i) => {
+      if (i && FELT[i - 1][3] === 2) { b.settle(FELT[i - 1][0], FELT[i - 1][1]); if (cards[i].a > 0.5) { b.jump(p.pos.x, p.pos.z); b.waitFor(() => p.grounded); b.held0(); b.stop(); } }
+      // Aim for where a sliding one will be.
+      b.jumpTo(at(x + drift(b.g.time + 0.75, i), z)); if (p.pos.y < LOW + FELT[i][2] - 0.5) b.fail('missed card ' + i);
+    });
+    b.jumpTo(at(-49, 72.2)); b.take('felt');
   },
-  lights(b) {
-    const p = b.p, q = new Vector3(), way: [number, number][] = [[-27, -24], [-23, -37], [-33.6, -44], [-23, -56], [-23, -69.2], [-34, -61.4], [-42.4, -61.8], [-52, -63], [-60, -65.4], [-63, -66.4]];
-    b.path([16, 24], [20.6, 19]); b.go(22.8, 17.4, () => p.state === 'fling'); b.waitFor(() => p.grounded); b.path([8, 56], [-14, 42], [-21, 22], [-26, 0]); b.settle(-27, -18);
-    // Never step anywhere a light will be in the time it takes to cross.
-    const safe = (x: number, z: number, t: number, m = 0.5) => LAMPS.every((_, i) => { lampAt(b.g.time + t, i, q); return Math.hypot(q.x - x, q.z - z) > BEAM + m; });
-    for (const [x, z] of way) for (let n = 0; Math.hypot(x - p.pos.x, z - p.pos.z) > 0.8; n++) {
-      if (n > 1500) b.fail('no way past the lights to ' + x + ',' + z);
-      const d = Math.hypot(x - p.pos.x, z - p.pos.z), ux = (x - p.pos.x) / d, uz = (z - p.pos.z) / d; let ok = true;
-      for (let s = 0.1; s < d / 8 + 0.5; s += 0.08) { const k = Math.min(d, s * 8.4); if (!safe(p.pos.x + ux * k, p.pos.z + uz * k, s)) { ok = false; break; } }
-      if (ok) for (let k = 0; k < 400 && Math.hypot(x - p.pos.x, z - p.pos.z) > 0.8; k++) b.tick(b.toward(x, z)); else b.tick({});
-      if (b.g.falls) b.fail('seen');
-    }
-    b.take('lights');
-  },
+  roller(b) { b.path([-9, 24], [-19, 16]); b.pad(-22.6, 12); b.settle(-70, -48); b.pad(-74, -50); const r = race(b, roller); b.log.push(`clock ${JSON.stringify(r)}`); b.take('roller'); if (!b.has('roller')) b.fail('lost: ' + JSON.stringify(r)); },
   die(b) {
     const p = b.p, D = DIE, die = b.hub.props.find((q) => q.kind === 'die')!;
     b.path([-16, 20], [-22.6, 13]); b.go(-31, 4, () => p.pos.y < -20 && p.grounded); b.path([-28, 22], [-34, 24], [-34, 60], [-57, 60], [-57, 69]); b.go(-58, D.z, () => p.move === 'Spring'); b.go(D.x, D.z, () => p.grounded, { jumpHeld: true });
     for (let i = 0; i < D.turns; i++) {
       b.settle(die.pos.x, D.z, 0.5); const x0 = die.pos.x;
-      b.waitFor(() => Math.abs(die.pos.x - x0) > 0.02); b.jump(p.pos.x - 5, D.z);
+      b.waitFor(() => Math.abs(die.pos.x - x0) > 0.12); b.jump(p.pos.x - 5, D.z);
       for (let n = 0; n < 8 || !p.grounded; n++) { const x = x0 - D.size; b.tick({ x: Math.max(-1, Math.min(1, (x - p.pos.x - p.vel.x * 0.15) * 0.7)), jumpHeld: true }); }
       b.held0();
     }

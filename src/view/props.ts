@@ -6,6 +6,7 @@ import { champion, keg } from './bull';
 import { car, thief } from './outlaw';
 import { block, line } from './race';
 import { EXTRA } from './extras';
+import { TUMBLE } from './tumble';
 import { bill } from './paint';
 import { boss, statue } from './vulture';
 
@@ -78,7 +79,7 @@ const laneMat = () => new THREE.ShaderMaterial({
 });
 
 const KINDS: Record<string, (q: Prop, hub: HubLevel) => Drawn> = {
-  ...EXTRA,
+  ...EXTRA, ...TUMBLE,
   hat(q) {
     const seen = new THREE.Vector3();
     const root = new THREE.Group(), spin = new THREE.Group(), gold = mat(0xffc21f, { roughness: 0.25, metalness: 0.25, emissive: 0xff9d00, emissiveIntensity: 0.35 }), band = mat(CORAL);
@@ -96,7 +97,7 @@ const KINDS: Record<string, (q: Prop, hub: HubLevel) => Drawn> = {
       parts.forEach((m, i) => { m.material = had ? ghost : i < 2 ? gold : band; m.castShadow = !had; });
       // Secrets don't give themselves away.
       // Looking straight down one it's only a smear across the view.
-      root.getWorldPosition(seen); beam.visible = !had && !q.b && !(cam && cam.position.y > seen.y + 3 && Math.hypot(cam.position.x - seen.x, cam.position.z - seen.z) < 7);
+      root.getWorldPosition(seen); spin.visible = !had || !cam || cam.position.distanceTo(seen) > 6; beam.visible = !had && !q.b && !(cam && cam.position.y > seen.y + 3 && Math.hypot(cam.position.x - seen.x, cam.position.z - seen.z) < 7);
     } };
   },
   patch(q, hub) {

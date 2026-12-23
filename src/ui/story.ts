@@ -99,7 +99,7 @@ export class StoryUI {
   }
 
   finish(p: Progress) {
-    const total = p.hats.length, n = p.patches.filter(Boolean).length + p.met.filter(Boolean).length;
+    const total = IDS.reduce((s, _, i) => s + count(p, i), 0), n = p.patches.filter(Boolean).length + p.met.filter(Boolean).length;
     $('endHats').textContent = `${total} of ${TOTAL}`;
     $('endPatches').textContent = `${n} of 6`;
     $('endTime').textContent = clockText(p.time);
@@ -110,9 +110,9 @@ export class StoryUI {
 
 /** Which hats belong to which hub, so the menu can count without building one. */
 export const IDS = [
-  ['tower', 'closing', 'wheel', 'fly', 'pound', 'well', 'spurs', 'herd', 'boulder', 'hare', 'dive', 'bones'],
-  ['lanes', 'shutters', 'rustler', 'water', 'spark', 'tank', 'updraft', 'skiffs', 'signal', 'bells', 'crane', 'drain'],
-  ['flight', 'faithful', 'drop', 'stars', 'tour', 'under', 'point', 'sevens', 'felt', 'lights', 'die', 'neon'],
+  ['tower', 'closing', 'wheel', 'fly', 'pound', 'well', 'spurs', 'herd', 'boulder', 'hare', 'dive', 'bones', 'quick', 'swing', 'window', 'derby'],
+  ['lanes', 'shutters', 'rustler', 'water', 'spark', 'tank', 'updraft', 'skiffs', 'express', 'care', 'bells', 'crane', 'drain'],
+  ['flight', 'faithful', 'drop', 'stars', 'tour', 'under', 'point', 'sevens', 'felt', 'roller', 'die', 'neon'],
 ];
 const TOTAL = IDS.flat().length;
 export const count = (p: Progress, i: number) => p.hats.filter((h) => IDS[i].includes(h)).length;
