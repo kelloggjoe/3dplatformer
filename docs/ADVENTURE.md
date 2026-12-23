@@ -55,21 +55,21 @@ A rail yard hung in a canyon, with the outlaw train circling its own loop the wh
 **Boss, the Outlaw Train.** Ride the inner loop to catch the train, hop to its side, and run along the lit panels past the guns to spring the locks. A gold ring swings out: lasso it and tear the part off. Three parts. Round one is one lock and no guns. Round two adds guns that fire in step, one burst and one pause, round three breaks the rail loop and splits the locks between two cars. Standing about on the island draws shells, and the roof blows steam.
 Exit: a vent opens, the poncho opens, and you drift away.
 
-## Hub 3: High Lonesome
+## Hub 3: The Lonesome Strip
 
-Islands around a spire, stacked high, joined by wind.
+A casino city at night inside a turning colony wheel, joined by wind. The Vulture owns all of it, and his face is on everything, so you know who the boss is long before you meet him.
 
 | Hat | Idea | Teach, test, twist |
 |---|---|---|
 | First Flight | Gliding | One vent over solid ground, a chain of vents, then a small moving target |
-| Old Faithful | Waiting for the right moment | Geysers around a crater blow in turn: be on the next one when it goes. Each one you ride wakes the next |
+| Old Faithful | Waiting for the right moment | Vents around a giant roulette wheel blow in turn: be on the next one when it goes. Each one you ride wakes the next |
 | The Long Drop | Going down | Fall through a shaft past burning floors that turn, hanging under the poncho until the hole comes round. The last two floors turn opposite ways |
 | Feet Off the Floor | Planning in the air | Six stars, one flight, no landing |
-| Storm Chaser | Riding something that moves | A dust devil carries you. Stay in it on a straight run, get off and take the walls while it goes through a cliff, then the rings and drones, then ride it under low wires |
-| *Under the Table* (secret) | Trusting the wind | Beneath the main island, a vent you can only find by dropping off the edge |
-| *Three Point Landing* (secret) | Reading the world | Three stone cowboys all point at the same spot |
+| Storm Chaser | Riding something that moves | A twister full of stolen cash carries you. Stay in it on a straight run, get off and take the walls while it goes through a tower, then the rings and drones, then ride it under low wires |
+| *Under the Table* (secret) | Trusting the wind | A plank off the south edge, a vent far below it, and a card table hung under the street |
+| *Three Point Landing* (secret) | Reading the world | Three gold statues of the Vulture all point at the same chip |
 
-**Boss, the Buzzard.** Circles, shoves you with gusts, then dives. From the second round it also sweeps low along a marked lane: jump it or step out. A missed dive leaves the beak stuck and opens a vent. Ride it, glide over the bird, ground pound its back. After each hit more floor falls away, and rails and walls become the way to the vent.
+**Boss, the Vulture.** Sits on his throne over a poker table the size of a plaza until you land on it. Shoves you with gusts full of banknotes, then dives. From the second round he also drags a croupier's rake down a marked lane: jump it or step out. A missed dive leaves him upside down with the seat of his trousers in the air and opens a vent. Ride it, glide over him, ground pound the gold ring. After each hit more of the table falls away, and the rails and walls become the way to the vent.
 Exit: the end.
 
 ## Patches
@@ -81,6 +81,10 @@ One cloth patch per hub, apart from the hats and much harder to reach. A found p
 | Windmill | Ride a blade to the very top and leap onto the mill itself |
 | Wagon wheel | Off the loop line, along the outside of the glass tower and round behind it |
 | Feather | Straight south from the top of the big wind, a glide that only just reaches |
+
+## How hub 3 is drawn
+
+Hubs 1 and 2 are still grey boxes. Hub 3 is dressed without touching what you collide with: `HubKit.paint()` records what each block is made of, and one shader in `src/view/city.ts` paints it (street, felt, chips, cards, dice, wood, deco stone, steel, carpet, roulette). Lit edges mark every floor you can stand on. Roofs far below stay dim and hazy so nobody takes them for a landing. The Vulture is built and posed in `src/view/vulture.ts`; signs and posters come from `src/view/paint.ts`.
 
 ## Boss rules
 

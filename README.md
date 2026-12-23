@@ -1,6 +1,6 @@
 # Space-cowboy 3D platformer
 
-A greybox 3D platformer that runs in a browser with keyboard and mouse, gamepad or touch. Three ways to play: the adventure (three hubs, 21 golden hats, three bosses; plan in [docs/ADVENTURE.md](docs/ADVENTURE.md)), four timed obstacle courses, and the movement gym the controls were built in.
+A space cowboy 3D platformer that runs in a browser with keyboard and mouse, gamepad or touch. Three ways to play: the adventure (three hubs, 21 golden hats, three bosses; plan in [docs/ADVENTURE.md](docs/ADVENTURE.md)), four timed obstacle courses, and the movement gym the controls were built in.
 
 ```bash
 npm install
