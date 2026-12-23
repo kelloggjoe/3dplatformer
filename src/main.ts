@@ -2,11 +2,14 @@ import { CapsuleGeometry, Group, Mesh, MeshBasicMaterial, SphereGeometry, Vector
 import './ui/style.css';
 import { Sound } from './audio';
 import { Input } from './input';
+import { Adventure, fresh, type Progress } from './sim/adventure';
 import { Game, GHOST_EVERY, TICK } from './sim/game';
+import { buildHub, HUB_COUNT } from './sim/hubs';
 import ghosts from './sim/ghosts.json';
 import { buildLevel } from './sim/level';
-import type { GameEvent } from './sim/player';
+import { IDLE, type GameEvent } from './sim/player';
 import { DEFAULTS, type Tuning } from './sim/tuning';
+import { HUB_NAMES, PATCH_NAMES, StoryUI, count } from './ui/story';
 import { buildPanel, load, save, SETTINGS, type Settings } from './ui/panel';
 import { OrbitCamera } from './view/camera';
 import { Character } from './view/character';
@@ -19,8 +22,12 @@ const tuning: Tuning = { ...DEFAULTS, ...load<Partial<Tuning>>('tuning', {}) };
 const settings: Settings = { ...SETTINGS, ...load<Partial<Settings>>('settings', {}), timeScale: 1 };
 interface Best { time: number; splits: number[]; track: number[] }
 
-const game = new Game(buildLevel(), tuning);
-const courses = game.level.courses;
+/** The practice yard is always there; story hubs are built as you reach them. */
+const gym = new Game(buildLevel(), tuning);
+const courses = gym.level.courses;
+const progress: Progress = { ...fresh(), ...load<Partial<Progress>>('story', {}) };
+let game: Game = gym;
+const story = () => (game instanceof Adventure ? game : null);
 const key = (i: number) => (i ? `best-${courses[i].id}` : 'best');
 const bests = courses.map((_, i) => load<Best | null>(key(i), null));
 /** Until you've set a time, a recorded clean run sets the pace. Stored as steps in centimetres. */
@@ -33,14 +40,15 @@ const pace = courses.map((c): Best | null => {
 const rival = () => bests[game.course] ?? pace[game.course];
 const MEDALS = ['Gold', 'Silver', 'Bronze'];
 const medal = (i: number, t: number) => MEDALS[courses[i].medals!.findIndex((m) => t <= m)] ?? '';
-const view = new SceneView(canvas, game.level);
-const fx = new Effects(view.scene);
 const hero = new Character();
-view.scene.add(hero.root);
+let view: SceneView, fx: Effects, fonts = false;
 const camera = new OrbitCamera();
 const input = new Input(canvas);
 const sound = new Sound();
-document.fonts?.load('700 40px "Barlow Condensed"').catch(() => {}).finally(() => view.addSigns());
+document.fonts?.load('700 40px "Barlow Condensed"').catch(() => {}).finally(() => { fonts = true; view?.addSigns(); });
+
+const ui = new StoryUI();
+let scrape = 0, acc = 0, last = performance.now(), dust = 0, wasAir = false;
 
 // The best run, replayed alongside you.
 const ghost = new Group();
@@ -50,7 +58,20 @@ const ghost = new Group();
   b.position.y = 0.6; h.position.y = 1.25;
   ghost.add(b, h);
   ghost.visible = false;
-  view.scene.add(ghost);
+}
+
+/** Swap to another world: its own simulation and scene, the same renderer, hero and camera. */
+function enter(next: Game) {
+  const old = view as SceneView | undefined;
+  old?.scene.remove(hero.root, ghost);
+  old?.dispose();
+  game = next;
+  view = new SceneView(canvas, next.level, old?.renderer);
+  if (fonts) view.addSigns();
+  fx = new Effects(view.scene);
+  fx.showArcs = settings.arcs;
+  view.scene.add(hero.root, ghost);
+  acc = 0;
 }
 
 // ───────────────────────────── Menu, pause and pointer lock ─────────────────────────────
@@ -72,14 +93,24 @@ function setPlaying(on: boolean) {
     (document.activeElement as HTMLElement)?.blur();
   } else {
     unlock();
-    $('menuTitle').textContent = everPlayed ? 'Paused' : 'Movement gym';
-    $('play').textContent = everPlayed ? 'Resume' : 'Play';
+    $('menuTitle').textContent = everPlayed ? 'Paused' : 'Masked Drifter';
+    $('menuText').hidden = everPlayed;
+    $('play').textContent = everPlayed ? 'Resume' : progress.time ? 'Continue' : 'Play';
+    keep();
     $('play').focus({ preventScroll: true });
   }
   showBest();
 }
 function showBest() {
-  $('gymBtn').hidden = game.course === 0;
+  const a = story();
+  $('homeBtn').hidden = !a || !everPlayed;
+  $('hatPane').hidden = !a || !everPlayed;
+  if (a) ui.list(a);
+  // Paused in a hub the hat list comes first; anywhere else, the controls and courses.
+  ($('controls') as HTMLDetailsElement).open = !a || !everPlayed;
+  if (!a) ($('practice') as HTMLDetailsElement).open = true;
+  ui.hubs(progress, a ? a.hub.index : -1, (i) => { setPlaying(true); if (story()?.hub.index !== i) goHub(i); });
+  $('wipe').hidden = !progress.time;
   $('courses').replaceChildren(...courses.map((c, i) => {
     const b = document.createElement('button'), add = (tag: string, text: string, cls = '') => { const s = document.createElement(tag); s.textContent = text; s.className = cls; b.append(s); };
     b.type = 'button';
@@ -87,12 +118,12 @@ function showBest() {
     add('b', c.name);
     add('span', t ? `${m ? m + ' ' : ''}${t.toFixed(2)} s` : `Gold ${c.medals![0]} s`, m ? `medal ${m.toLowerCase()}` : 'medal');
     add('small', c.blurb);
-    b.onclick = () => { setPlaying(true); startCourse(i); };
+    b.onclick = () => { setPlaying(true); if (game !== gym) enter(gym); if (i) startCourse(i); else toGym(); };
     return b;
   }));
 }
-function startCourse(i: number) { game.toStart(i); game.finished = null; $('split').textContent = ''; resetView(game.level.courses[i].start.facing); call(courses[i].name, i ? 'Through the ring to start' : '', 2); }
-function toGym() { game.course = 0; game.running = false; game.gate = 0; game.finished = null; game.player.spawn(game.level.spawn, game.level.spawnFacing); resetView(Math.PI); }
+function startCourse(i: number) { if (game !== gym) enter(gym); game.toStart(i); game.finished = null; $('split').textContent = ''; resetView(game.level.courses[i].start.facing); call(courses[i].name, i ? 'Through the ring to start' : '', 2); }
+function toGym() { if (game !== gym) enter(gym); game.course = 0; game.running = false; game.gate = 0; game.finished = null; game.player.spawn(game.level.spawn, game.level.spawnFacing); resetView(Math.PI); }
 
 /** Pointer lock is a bonus: if the browser refuses, dragging the mouse turns the camera instead. */
 function lock() {
@@ -126,12 +157,27 @@ input.onCommand = (c) => {
     setPlaying(!playing);
   } else if (c === 'start') setPlaying(true);
   else if (c === 'tune') toggleTune();
+  else if (c === 'restart' && story()) { if (playing) (story()!.mode === 'fight' ? story()!.begin() : story()!.home()); }
   else if (c === 'restart') { if (!game.course) toGym(); else if (game.running) game.respawn(); else startCourse(game.course); }
-  else if (c === 'trial' && playing) startCourse(game.course);
+  else if (c === 'trial' && playing && !story()) startCourse(game.course);
   else if (c === 'recenter') camera.recenter();
 };
 $('play').onclick = () => setPlaying(true);
-$('gymBtn').onclick = () => { setPlaying(true); toGym(); };
+$('homeBtn').onclick = () => { setPlaying(true); story()?.home(); };
+let sure = false;
+$('wipe').onclick = () => {
+  if (!sure) { sure = true; $('wipe').textContent = 'Really erase every hat?'; return; }
+  sure = false;
+  $('wipe').textContent = 'Start over';
+  Object.assign(progress, fresh());
+  keep();
+  everPlayed = false;
+  hero.wear(progress.patches);
+  enter(new Adventure(buildHub(0), tuning, progress));
+  resetView(game.level.spawnFacing);
+  setPlaying(false);
+};
+$('endBtn').onclick = () => { $('end').hidden = true; setPlaying(true); };
 $('pauseBtn').onclick = () => setPlaying(false);
 $('tuneBtn').onclick = () => toggleTune();
 addEventListener('blur', () => { if (playing && panel.hidden && input.device !== 'gamepad') setPlaying(false); });
@@ -153,7 +199,7 @@ function applySettings() {
   camera.distance = settings.distance;
   camera.shakeScale = settings.shake ? 1 : 0;
   sound.volume = settings.volume;
-  fx.showArcs = settings.arcs;
+  if (fx) fx.showArcs = settings.arcs;
   $('telemetry').hidden = !settings.telemetry;
 }
 buildPanel(panel, tuning, settings, applySettings, () => toggleTune(false));
@@ -164,7 +210,102 @@ function resetView(yaw?: number) {
   hero.reset(game.player);
   fx.clearTrail();
 }
-resetView(Math.PI);
+
+// ───────────────────────────── The adventure ─────────────────────────────
+
+function keep() { if (progress.time > 0) save('story', progress); }
+setInterval(() => { if (playing && story()) keep(); }, 5000);
+
+/** A short look at something, then back to the player. `live` keeps the world moving. */
+interface Shot { from: Vector3; look: Vector3; to?: Vector3; hold: number; live?: boolean; t: number }
+let shots: Shot[] = [], hitStop = 0, lastBeat = 0, leaving = false;
+const shoot = (...s: Omit<Shot, 't'>[]) => { if (!shots.length) input.drain(); shots.push(...s.map((q) => ({ ...q, t: 0 }))); };
+let fadeAt = 0;
+/** Fade to the given strength over `secs`. */
+function fade(to: number, secs: number) { const f = $('fade'); f.style.transition = secs ? `opacity ${secs}s linear` : 'none'; f.style.opacity = String(to); fadeAt = to; }
+
+function goHub(i: number, arrive = false) {
+  leaving = false;
+  shots = [];
+  $('banner').classList.remove('on');
+  const a = new Adventure(buildHub(i), tuning, progress);
+  enter(a);
+  hero.wear(progress.patches);
+  resetView(a.hub.spawnFacing);
+  camera.zoom = a.hub.arena.zoom;
+  fade(1, 0); requestAnimationFrame(() => fade(0, 0.6));
+  if (arrive) {
+    const t = a.hub.tour;
+    t.forEach(([from, look], k) => shoot({ from, look, to: from.clone().lerp(look, 0.12), hold: k === t.length - 1 ? 1.6 : 2.2, live: true }));
+  }
+  ui.banner(a.hub.name, count(progress, i) ? `${a.found} of 7 hats` : 'Seven golden hats. Any five open the way to the boss', arrive ? 5.5 : 3.5);
+}
+
+function theEnd() {
+  setPlaying(false);
+  menu.hidden = true;
+  $('end').hidden = false;
+  ui.finish(progress);
+  $('endBtn').focus({ preventScroll: true });
+}
+
+function storyBeat(e: GameEvent, a: Adventure) {
+  const p = a.p;
+  switch (e.type) {
+    case 'hat': {
+      hero.onMove('Pound jump'); fx.burst(e.pos, 22, 7, 0.16); fx.ring(e.pos, 3); hitStop = 0.4; input.rumble(0.5, 0.8, 260);
+      const n = a.found;
+      ui.banner(e.label!, n === 7 ? 'Every hat in this hub' : `${n} of 7 golden hats`, 3.6, 'got');
+      keep();
+      break;
+    }
+    case 'patch': hero.onMove('Triple jump'); fx.burst(e.pos, 26, 8, 0.16); hitStop = 0.4; hero.wear(progress.patches); ui.banner(PATCH_NAMES[e.power], 'Sewn onto your hat', 4.5, 'got'); keep(); break;
+    case 'reveal': {
+      fx.burst(e.pos, 14, 5, 0.15);
+      const off = e.pos.clone().sub(p.pos).setY(0); if (off.length() < 1) off.set(0, 0, -1); off.setLength(7);
+      if (e.pos.distanceTo(p.pos) > 9) shoot({ from: e.pos.clone().sub(off).setY(e.pos.y + 3.5), look: e.pos, hold: 1.5 });
+      break;
+    }
+    case 'open': {
+      const g = a.hub.gate;
+      setTimeout(() => ui.banner(`The ${a.hub.arena.name} is open`, 'Go when you are ready', 3.6), 2600);
+      shoot({ from: g.look, look: g.pos, hold: 2.6 });
+      break;
+    }
+    case 'bell': fx.burst(e.pos, 12, 5, 0.15); input.rumble(0.6, 0.6, 120); break;
+    case 'tick': case 'warn': if (e.label) call(e.label, '', 1.6); break;
+    case 'begin':
+      if (!a.losses && a.fightTime < 0.02) shoot({ from: e.pos.clone().lerp(p.pos, 0.55).setY(e.pos.y + 2.2).add(new Vector3(3, 0, 0)), look: e.pos.clone().setY(e.pos.y - 0.6), hold: 1.7, live: true });
+      ui.banner(e.label!, a.hub.boss.tip, 5);
+      break;
+    case 'hurt': hero.onMove('Hurt'); camera.shake(0.7); hitStop = 0.09; fx.burst(e.pos.clone().setY(e.pos.y + 0.8), 14, 6, 0.13); input.rumble(0.9, 0.7, 220); flash(); break;
+    case 'lose': resetView(a.hub.boss.facing); ui.banner('Knocked out', a.hub.boss.tip, 3.6); fade(1, 0); requestAnimationFrame(() => fade(0, 0.5)); break;
+    case 'windup': break;
+    case 'charge': camera.shake(0.2); break;
+    case 'boom': fx.burst(e.pos.clone().setY(e.pos.y + 1), 40, 12, 0.4); fx.ring(e.pos, 7); camera.shake(1); hitStop = 0.12; input.rumble(1, 1, 300); break;
+    case 'bossHit': call(e.power ? `${e.power} more` : '', '', 1.6); break;
+    case 'bossStun': camera.shake(0.55); fx.burst(e.pos, 14, 6, 0.2); break;
+    case 'crumble': camera.shake(0.4); break;
+    case 'poof': fx.burst(e.pos.clone().setY(e.pos.y + 1), 40, 9, 0.35); break;
+    case 'win': ui.banner(`${e.label} is beaten`, `Pick up the ${a.hub.gear.name.toLowerCase()}`, 5); keep(); break;
+    case 'gear': hero.onMove('Triple jump'); fx.burst(e.pos, 26, 8, 0.16); hitStop = 0.5; ui.banner(e.label!, a.hub.gear.how, 6, 'got'); keep(); break;
+    case 'leave': {
+      if (leaving) break;
+      leaving = true;
+      const i = a.hub.index;
+      ui.banner(i < 2 ? HUB_NAMES[i + 1] : '', '', 2);
+      keep();
+      fade(1, 1.6);
+      setTimeout(() => { if (game !== a) return; if (i === 2) { theEnd(); goHub(2); } else if (i + 1 < HUB_COUNT) goHub(i + 1, true); else { goHub(i); ui.banner('To be continued', 'The next hub is still being built', 5); } }, 1700);
+      break;
+    }
+  }
+}
+function flash() { const f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
+
+enter(new Adventure(buildHub(Math.min(progress.hub, HUB_COUNT - 1)), tuning, progress));
+hero.wear(progress.patches);
+resetView(game.level.spawnFacing);
 
 // ───────────────────────────── Feedback ─────────────────────────────
 
@@ -189,6 +330,8 @@ function showSplit(i: number) {
 function react(e: GameEvent) {
   const p = game.player;
   sound.play(e.type, e.move, e.power);
+  const a = story();
+  if (a) storyBeat(e, a);
   switch (e.type) {
     case 'jump': case 'spring':
       hero.onMove(e.move!);
@@ -219,7 +362,7 @@ function react(e: GameEvent) {
     case 'wallTouch': fx.burst(e.pos.clone().setY(e.pos.y + 0.6), 4, 1.4, 0.11); break;
     case 'ledge': hero.kick(3); input.rumble(0.15, 0.4, 60); break;
     case 'zap': fx.burst(e.pos.clone().setY(e.pos.y + 0.7), 16, 6, 0.12); camera.shake(0.5); input.rumble(0.8, 0.4, 140); break;
-    case 'respawn': resetView(); break;
+    case 'respawn': resetView(a ? p.facing : undefined); if (a) { fade(0.9, 0); requestAnimationFrame(() => fade(0, 0.35)); } break;
     case 'start': { const b = bests[game.course], q = pace[game.course]; call('Go', b ? `Best ${b.time.toFixed(2)} s` : q ? `Race the ghost, ${q.time.toFixed(1)} s` : 'Follow the rings'); break; }
     case 'gate': showSplit(game.splits.length - 1); input.rumble(0, 0.4, 60); break;
     case 'finish': {
@@ -274,18 +417,18 @@ addEventListener('resize', resize);
 resize();
 
 const drawn = new Vector3();
-let scrape = 0, acc = 0, last = performance.now(), dust = 0, wasAir = false;
 
 function tick() {
   const p = game.player;
-  game.step(input.intent(camera.yaw));
+  game.step(shots.length ? { ...IDLE } : input.intent(camera.yaw));
   if (p.stepPop) hero.addPop(p.stepPop);
   if (settings.arcs) {
     const air = !p.grounded && p.state !== 'ledge' && p.state !== 'mantle';
     if (air) fx.plot(p.pos, p.vel.y, tuning.apexSpeed, !wasAir);
     wasAir = air;
   }
-  for (const e of game.events.splice(0)) react(e);
+  const now = game;
+  for (const e of game.events.splice(0)) { react(e); if (game !== now) return; }
 }
 
 function frame(now: number) {
@@ -298,12 +441,22 @@ function frame(now: number) {
 
 function update(real: number) {
   const look = input.poll(real);
-  const p = game.player;
-  const dt = playing ? real * settings.timeScale : 0;
+  let p = game.player;
+  const a = story();
+  const shot = shots[0];
+  if (shot && playing) {
+    shot.t += real;
+    if (shot.t > shot.hold || (shot.t > 0.25 && input.skip())) { shots.shift(); if (!shots.length) { camera.snap(p.pos, camera.yaw); hero.reset(p); } }
+  }
+  hitStop = Math.max(0, hitStop - real);
+  const frozen = !!shot && !shot.live;
+  const dt = playing && !frozen ? real * settings.timeScale * (hitStop > 0 ? 0.06 : 1) : 0;
+  if (playing && frozen) a?.idle(real);
   if (playing) {
     camera.rotate(look.x, look.y);
     acc += dt;
     while (acc >= TICK) { acc -= TICK; tick(); }
+    p = game.player;
   } else if (!everPlayed) {
     camera.yaw += real * 0.12;
   }
@@ -311,7 +464,13 @@ function update(real: number) {
   drawn.lerpVectors(p.prev, p.pos, alpha);
 
   hero.update(dt, p, drawn);
+  camera.watch = a && a.mode === 'fight' ? a.hub.boss.focus : null;
   camera.update(playing ? dt : real, p, drawn, game.world);
+  if (shots.length && playing) {
+    const q = shots[0], k = Math.min(1, q.t / q.hold), e = k * k * (3 - 2 * k);
+    camera.cam.position.copy(q.from).lerp(q.to ?? q.from.clone().lerp(q.look, 0.08), e);
+    camera.cam.lookAt(q.look);
+  }
   hero.setOpacity(Math.min(1, Math.max(0.15, (camera.arm - 0.9) / 1.6)));
   view.update(dt, alpha, game, drawn, camera.cam, hero.hands[0]);
 
@@ -353,6 +512,10 @@ function update(real: number) {
   }
 
   // HUD
+  if (a?.clock && playing) {
+    const left = a.clock.left, beat = left < 5 ? 0.25 : left < 10 ? 0.5 : 1, n = Math.floor(left / beat);
+    if (n !== lastBeat) { lastBeat = n; sound.play('clock', '', left < 5 ? 0 : 1); }
+  }
   // Name the button beside the hook until the lasso has been used a few times.
   const hint = playing && !!p.target && lassoUses < 4 && input.device !== 'touch';
   $('hint').hidden = !hint;
@@ -364,6 +527,8 @@ function update(real: number) {
   $('ring').textContent = game.running ? `Ring ${game.gate} of ${game.gates.length - 1}${game.falls ? `, ${game.falls} ${game.falls === 1 ? 'fall' : 'falls'}` : ''}` : '';
   splitT -= real; if (splitT <= 0) { $('split').textContent = ''; $('split').className = ''; }
   callT -= real; if (callT <= 0) $('call').classList.remove('on');
+  ui.update(real, a, playing && !shots.length);
+  $('hud').classList.toggle('cine', shots.length > 0);
   $('touch').hidden = input.device !== 'touch' || !playing;
   if (settings.telemetry && playing) telemetry();
 }
@@ -372,4 +537,6 @@ showBest();
 requestAnimationFrame(frame);
 
 // A handle for automated playtests and console tinkering.
-Object.assign(window, { gym: { game, camera, input, tuning, settings, view, setPlaying, startCourse, update } });
+const handle = { camera, input, tuning, settings, hero, progress, setPlaying, startCourse, goHub, update, skipShots: () => { shots = []; } };
+Object.defineProperties(handle, { game: { get: () => game }, view: { get: () => view }, fx: { get: () => fx }, fading: { get: () => fadeAt }, shots: { get: () => shots.length } });
+Object.assign(window, { gym: handle });

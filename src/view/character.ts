@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, Group, Mesh, MeshStandardMaterial, Object3D, RepeatWrapping, SRGBColorSpace, TextureLoader, TorusGeometry, Vector3 } from 'three';
 import cloth from '../../assets/character/poncho.png?inline';
 import model from './character-model.json';
+import { badge } from './props';
 import type { Player } from '../sim/player';
 
 const TAU = Math.PI * 2;
@@ -32,6 +33,7 @@ export class Character {
   private body = new Group();
   hands: Object3D[] = [];
   private head: Object3D;
+  private patches: Object3D[];
   private nod = 0;
   private glance = 0;
   private stand = new Vector3();
@@ -72,6 +74,18 @@ export class Character {
     };
     add('body');
     this.head = add('head');
+    // Room on the crown for a patch from each hub: one behind, one on either side.
+    this.patches = [0, 1, 2].map((i) => {
+      const g = badge(i), a = Math.PI + [0, 1.25, -1.25][i], holder = new Group();
+      g.scale.setScalar(0.24);
+      g.position.set(0, 0.525, 0.262);
+      g.rotation.x = -0.12;
+      holder.rotation.y = a;
+      holder.add(g);
+      holder.visible = false;
+      this.head.add(holder);
+      return holder;
+    });
     this.hands.push(add('hand_R'), add('hand_L'));
     this.feet.push(add('foot_R'), add('foot_L'));
     this.buildPoncho();
@@ -143,6 +157,7 @@ export class Character {
     }
   }
 
+  wear(found: boolean[]) { this.patches.forEach((g, i) => { g.visible = found[i]; }); }
   reset(p: Player) { this.yaw = p.facing; this.pop = 0; this.flipT = 1; this.squash = 1; this.squashV = 0; }
   addPop(y: number) { this.pop = clamp(this.pop - y, -0.6, 0.6); }
   kick(v: number) { this.squashV += v; }

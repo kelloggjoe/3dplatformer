@@ -52,8 +52,8 @@ export class Builder implements Kit {
     this.drones.push(d);
     return d;
   };
-  launcher = (pos: Vector3, to: Vector3, height: number, time: number) => {
-    const l: Launcher = { pos, radius: 1.3, to, height, time };
+  launcher = (pos: Vector3, to: Vector3, height: number, time: number, yaw?: number) => {
+    const l: Launcher = { pos, radius: 1.3, to, height, time, yaw };
     this.launchers.push(l);
     return l;
   };

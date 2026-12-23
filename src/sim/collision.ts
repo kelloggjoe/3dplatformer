@@ -115,6 +115,10 @@ export class Body {
   inv = new Quaternion();
   /** Moves the body to where it should be at time `t`. Absent on static bodies. */
   motion?: (t: number, body: Body) => void;
+  /** Gone for now: nothing touches it and it isn't drawn. */
+  off = false;
+  /** Smooth enough to run along even while it moves. */
+  grip = false;
 
   constructor(public collider: Collider, public kind: 'static' | 'mover' | 'fence' = 'static') {}
 
@@ -168,7 +172,7 @@ export class CollisionWorld {
   raycast(o: Vector3, d: Vector3, maxT: number, only?: Body): RayHit | null {
     let best: RayHit | null = null;
     for (const body of this.bodies) {
-      if (only && body !== only) continue;
+      if (body.off || body.kind === 'fence' || (only && body !== only)) continue;
       if (body.motion) {
         lo.subVectors(o, body.pos);
         const along = Math.max(0, Math.min(maxT, -lo.dot(d)));
@@ -192,6 +196,7 @@ export class CollisionWorld {
   deepest(p0: Vector3, p1: Vector3, r: number): Contact | null {
     let best: Contact | null = null;
     for (const body of this.bodies) {
+      if (body.off) continue;
       a.copy(p0); b.copy(p1);
       if (body.motion) {
         a.sub(body.pos); b.sub(body.pos);

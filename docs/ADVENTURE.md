@@ -1,0 +1,81 @@
+# Adventure: design plan
+
+Three hubs, seven golden hats each. Any five hats open that hub's boss arena, which you can see from the moment you arrive. Hats can be taken in any order.
+
+## Rules every hat follows
+
+- One idea per hat, and no idea is used twice in the game.
+- Each idea is shown somewhere safe, then tested, then twisted.
+- From wherever a hat leaves you, another landmark is in view, and there is a quick way back to the middle.
+- A fall costs a few seconds, not the whole climb.
+- A hat that needs gear from a later boss is always one of the two secrets.
+
+Gear: the boots (rails and wall runs) come from the bull, the poncho (gliding and vents) from the train.
+
+## Hub 1: Dry Gulch
+
+A town on a mesa. Every place is one hop off the main street.
+
+```
+                 Bull Ring (N, raised)
+   Drone mast (NW)     |        Hill top (NE)
+          \        [ gate ]        |  rolling road
+ Windmill --  TOWN: tower, roofs, -- down the east side
+ (W, canyon)    well, five stakes   |
+                   spawn (S)      Road end (SE)
+```
+
+| Hat | Idea | Teach, test, twist |
+|---|---|---|
+| Top of the Tower | Climb | Crates, then ledges and a wall-jump shaft, then sweeping arms near the roof |
+| Closing Time | Momentum against a clock | An open slope, then bends, then a leap over a gap before the door shuts |
+| The Big Wheel | Timing a moving hook | One fixed ring over a net, two over the canyon, then ride a windmill blade over the top |
+| Shoo, Fly | Bounces that grow with the chain | Three drones on solid ground, a crossing, then a spiral only a live chain can climb |
+| Pound for Pound | Planning a route through town | One stake starts the clock, four more wait on roofs, ledges and across a gap |
+| *The Dry Well* (secret) | Exploring | Drop down the well, crawl out under the town |
+| *Spurs Required* (secret, needs boots) | Coming back | A rail runs off the tower to a hat you can see from the start |
+
+**Boss, the Bull.** Round ring, twelve wall sections, every other one packed with dynamite. The bull turns to follow you, paws the ground, then charges in a straight line. Stand so the line behind you meets dynamite, then get out of the way. Plain wall only stuns him for a moment. After one hit he charges twice in a row; after two, three times, and each crash sends out a ring you must jump.
+Exit: a long rail out of the ring.
+
+## Hub 2: Switchback Junction
+
+A rail yard hung in a canyon, with the outlaw train circling its own loop the whole time.
+
+| Hat | Idea | Teach, test, twist |
+|---|---|---|
+| Lane Change | Reading ahead at speed | One rail and one beam to jump, then three lanes with blocked stretches, then carts coming the other way |
+| Shutter Canyon | Rhythm on walls | One wall over a ledge, a zigzag of three, then walls whose shutters open and close |
+| The Rustler | Pursuit | A thief rides the loop around the yard: ride after them, switch loops when they do, cut them off |
+| High Water | Escape upward | Take the key and the floor starts to rise: wall runs and wall jumps up a shaft |
+| Beat the Spark | Everything in a row against a visible rival | A fuse burns beside your path: rail, rings, drones, wall, roll |
+| *Tapped Out* (secret) | Breaking in | One water tank has a cracked lid. Ground pound it |
+| *Updraft* (secret, needs poncho) | Coming back | A column of wind with a hat floating at the top |
+
+**Boss, the Outlaw Train.** Ride the inner loop to catch the train, hop to its side, and run along the lit panels past the guns to spring the locks. A gold ring swings out: lasso it and tear the part off. Three parts. Round two adds gun fire along the panels, round three breaks the rail loop and splits the locks between two cars.
+Exit: a vent opens, the poncho opens, and you drift away.
+
+## Hub 3: High Lonesome
+
+Islands around a spire, stacked high, joined by wind.
+
+| Hat | Idea | Teach, test, twist |
+|---|---|---|
+| First Flight | Gliding | One vent over solid ground, a chain of vents, then a small moving target |
+| Old Faithful | Waiting for the right moment | Geysers around a crater blow in turn: be on the next one when it goes |
+| The Long Drop | Going down | Fall through a shaft, opening and closing the poncho to slip past beams and sink through an updraft |
+| Feet Off the Floor | Planning in the air | Six stars, one flight, no landing |
+| The Grand Tour | Every move in one line | Rail, glide, wall run, vent, rings, drones, roll |
+| *Under the Table* (secret) | Trusting the wind | Beneath the main island, a vent you can only find by dropping off the edge |
+| *Three Point Landing* (secret) | Reading the world | Three stone cowboys all point at the same spot |
+
+**Boss, the Buzzard.** Circles, shoves you with gusts, then dives. A missed dive leaves the beak stuck and opens a vent. Ride it, glide over the bird, ground pound its back. After each hit more floor falls away, and rails and walls become the way to the vent.
+Exit: the end.
+
+## Boss rules
+
+Three hearts, in boss fights only. Lose them and the fight restarts at once in the same place. Every attack is shown on the floor, in the pose and in the sound before it can hurt.
+
+## How it is proved
+
+`tests/adventure.test.ts` plays every hat from the hub's front door with the gear you would have, wins and loses every boss, checks that locked gear stays locked, and checks that random play never gets stuck.

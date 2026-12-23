@@ -85,6 +85,25 @@ export class Sound {
       case 'respawn': this.tone(520, 260, 0.2, 0.12); break;
       case 'start': this.tone(660, 660, 0.12, 0.2); this.tone(990, 990, 0.2, 0.2, 'triangle', 0.09); break;
       case 'gate': { const f = 520 * 2 ** (power * 0.9); this.tone(f, f, 0.12, 0.2); this.tone(f * 1.5, f * 1.5, 0.18, 0.14, 'triangle', 0.06); break; }
+      case 'hat': [659, 784, 988, 1319, 1568].forEach((f, i) => this.tone(f, f, 0.34, 0.2, 'triangle', i * 0.075)); break;
+      case 'patch': [440, 554, 659, 880, 1109, 1319].forEach((f, i) => this.tone(f, f, 0.4, 0.17, 'triangle', i * 0.09)); break;
+      case 'gear': case 'win': [392, 523, 659, 784, 1047].forEach((f, i) => { this.tone(f, f, 0.5, 0.2, 'triangle', i * 0.11); this.tone(f / 2, f / 2, 0.5, 0.12, 'sine', i * 0.11); }); break;
+      case 'reveal': case 'open': [523, 784, 1047].forEach((f, i) => this.tone(f, f * 1.01, 0.4, 0.18, 'triangle', i * 0.12)); break;
+      case 'star': { const f = 660 * 2 ** (power / 7); this.tone(f, f, 0.2, 0.2); this.tone(f * 2, f * 2, 0.24, 0.1, 'sine', 0.05); break; }
+      case 'bell': this.tone(1175, 1165, 0.9, 0.24, 'sine'); this.tone(2790, 2760, 0.5, 0.08, 'sine'); this.noise(900, 200, 0.12, 0.5); break;
+      case 'tick': this.tone(990, 990, 0.09, 0.2, 'square'); break;
+      case 'clock': this.tone(power > 0.5 ? 880 : 1245, 860, 0.05, 0.1, 'square'); break;
+      case 'warn': this.tone(300, 200, 0.3, 0.22, 'square'); break;
+      case 'begin': this.tone(98, 92, 1.1, 0.5, 'sawtooth'); this.tone(147, 138, 1.1, 0.3, 'sawtooth', 0.12); break;
+      case 'windup': for (let i = 0; i < 3; i++) this.tone(110 + power * 20, 70, 0.14, 0.4, 'sawtooth', i * 0.26); break;
+      case 'charge': this.tone(90, 210, 0.45, 0.45, 'sawtooth'); this.noise(200, 900, 0.5, 0.5); break;
+      case 'hurt': this.tone(420, 110, 0.32, 0.4, 'square'); this.noise(1600, 300, 0.18, 0.5); break;
+      case 'lose': [392, 330, 262, 196].forEach((f, i) => this.tone(f, f * 0.97, 0.3, 0.24, 'triangle', i * 0.14)); break;
+      case 'boom': this.tone(120, 24, 0.8, 1, 'sine'); this.noise(900, 50, 0.7, 1.4, 0.4); break;
+      case 'bossHit': this.tone(260, 60, 0.7, 0.45, 'sawtooth', 0.1); break;
+      case 'bossStun': case 'crumble': this.tone(140, 40, 0.3, 0.6, 'sine'); this.noise(500, 80, 0.3, 0.8); break;
+      case 'poof': this.noise(1400, 200, 0.5, 0.7); break;
+      case 'leave': this.tone(262, 784, 1.4, 0.25, 'triangle'); break;
       case 'finish': [523, 659, 784, 1047].forEach((f, i) => this.tone(f, f, 0.32, 0.22, 'triangle', i * 0.09)); break;
     }
   }

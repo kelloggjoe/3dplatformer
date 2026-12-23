@@ -20,6 +20,11 @@ export class OrbitCamera {
   follow = 0.6;
   shakeScale = 1;
 
+  /** In a boss fight: keep this in view, and stand further back. */
+  watch: Vector3 | null = null;
+  zoom = 0;
+  private wide = 0;
+
   private focus = new Vector3();
   private look = new Vector3();
   /** Current distance from pivot to lens, after collision. */
@@ -37,6 +42,7 @@ export class OrbitCamera {
     if (yaw !== undefined) this.yaw = yaw;
     this.look.set(0, 0, 0);
     this.arm = this.distance;
+    this.fallTilt = this.lift = 0;
   }
   shake(x: number) { this.trauma = Math.min(1, this.trauma + x); }
   recenter() { this.recentre = true; }
@@ -58,6 +64,13 @@ export class OrbitCamera {
       this.yaw = wrap(this.yaw + d * (1 - Math.exp(-14 * dt)));
       this.pitch = damp(this.pitch, 0.32, 10, dt);
       if (Math.abs(d) < 0.02) this.recentre = false;
+    } else if (p.state === 'fling' && p.flight?.l.yaw !== undefined) {
+      this.yaw = wrap(this.yaw + wrap(p.flight.l.yaw - this.yaw) * (1 - Math.exp(-2.6 * dt)) * smooth(0.4, 1.2, this.idle));
+    } else if (this.watch) {
+      // Drift round until the boss is ahead, slower when they are close and swinging past.
+      const dx = this.watch.x - pos.x, dz = this.watch.z - pos.z, far = Math.hypot(dx, dz);
+      const d = wrap(Math.atan2(dx, dz) - this.yaw);
+      this.yaw = wrap(this.yaw + clamp(d * 2.2, -2.4, 2.4) * smooth(3, 10, far) * smooth(0.6, 1.8, this.idle) * dt);
     } else if (speed > 1 && p.state !== 'wall' && p.state !== 'ledge' && p.state !== 'swing' && p.move !== 'Wall jump' && p.move !== 'Wall kick') {
       const d = wrap(Math.atan2(vx, vz) - this.yaw);
       // sin() is zero running toward the camera, so it never whips round on a retreat.
@@ -88,12 +101,13 @@ export class OrbitCamera {
     // Aim higher when there's a hook to look at.
     this.lift = damp(this.lift, p.hook ? 1.7 : p.target && !p.grounded ? 1.3 : 0, 4, dt);
     const pivot = new Vector3(this.focus.x + this.look.x, this.focus.y + 1.35 + this.lift, this.focus.z + this.look.z);
-    const pitch = clamp(this.pitch + this.fallTilt, -0.45, 1.35);
+    this.wide = damp(this.wide, this.watch ? 1 : 0, 2, dt);
+    const pitch = clamp(this.pitch + this.fallTilt + this.wide * 0.2, -0.45, 1.35);
     const back = new Vector3(-Math.sin(this.yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(this.yaw) * Math.cos(pitch));
 
     // ── Collision ──
     const fast = smooth(p.T.runSpeed * 1.1, p.T.slideMax, speed);
-    const want = this.distance * (1 + fast * 0.14 + (p.hook ? 0.32 : 0)) * (pitch < 0 ? 1 + pitch * 0.8 : 1);
+    const want = (this.distance + this.wide * Math.max(0, this.zoom - this.distance)) * (1 + fast * 0.14 + (p.hook ? 0.32 : 0)) * (pitch < 0 ? 1 + pitch * 0.8 : 1);
     // Start from the head, which is always in open space, and sweep out to the pivot first.
     const head = new Vector3(pos.x, pos.y + 1.2, pos.z);
     const toPivot = pivot.clone().sub(head), pl = toPivot.length();

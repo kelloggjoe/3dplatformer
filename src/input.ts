@@ -121,6 +121,11 @@ export class Input {
     for (const k of ['pointerup', 'pointercancel'] as const) el.addEventListener(k, () => { clearTimeout(t); t = window.setTimeout(() => { this.touchRoll = false; }, 240); });
   }
 
+  /** Forget button presses nobody has acted on. */
+  drain() { this.pressed = { jump: false, crouch: false, dive: false, lasso: false }; }
+  /** Jump or dive, used to hurry a camera move along. */
+  skip() { const go = this.pressed.jump || this.pressed.dive; if (go) this.drain(); return go; }
+
   clear() {
     this.touchRoll = false;
     this.keys.clear(); this.mouse.clear(); this.touchHeld.clear(); this.padHeld.clear();

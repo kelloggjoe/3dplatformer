@@ -7,6 +7,7 @@ import type { Tuning } from './tuning';
 
 export const TICK = 1 / 120;
 export const GHOST_EVERY = 6;
+const NONE: Gate[] = [];
 
 /** The whole simulation. No rendering, no DOM, no wall clock: same intents in, same game out. */
 export class Game {
@@ -26,12 +27,12 @@ export class Game {
   finished: { time: number; track: number[]; splits: number[]; falls: number; course: number } | null = null;
   respawns = 0;
   private ticks = 0;
-  private shield = 0;
+  protected shield = 0;
   private lo = new Vector3();
   private hi = new Vector3();
 
   constructor(public level: Level, tuning: Tuning) {
-    this.world.bodies = [level.ground, ...level.movers.map((m) => m.body)];
+    this.world.bodies = [level.ground, ...level.movers.map((m) => m.body), ...(level.fences ?? [])];
     for (const m of level.movers) m.body.place(0);
     this.player = new Player(this.world, tuning);
     this.player.springs = level.springs;
@@ -48,6 +49,7 @@ export class Game {
 
   step(intent: Intent) {
     this.time += TICK;
+    this.before();
     for (const m of this.level.movers) m.body.advance(this.time);
     this.moveHooks();
     for (const d of this.level.drones) {
@@ -59,8 +61,15 @@ export class Game {
     p.step(TICK, intent);
     if (p.state !== 'fling' && p.pos.y < this.killY()) this.respawn();
     else this.burn();
+    this.after();
     this.trial(was, p.pos);
   }
+
+  /** Room for the story to act either side of the player's move. */
+  protected before() {}
+  protected after() {}
+  /** Touched a beam. */
+  protected burned() { this.respawn(); }
 
   private moveHooks() {
     for (const h of this.level.hooks) {
@@ -69,10 +78,10 @@ export class Game {
     }
   }
 
-  get gates() { return this.level.courses[this.course].gates; }
+  get gates() { return this.level.courses[this.course]?.gates ?? NONE; }
 
   /** Courses climb and drop a long way, so falling is judged against the rings either side of you. */
-  private killY() {
+  protected killY() {
     if (this.course === 0) return this.level.killY;
     const g = this.gates;
     if (!this.running) return Math.min(...g.map((q) => q.pos.y)) - 15;
@@ -90,7 +99,7 @@ export class Game {
       // Slightly kinder than it looks: only a real overlap counts.
       if (segmentDistance(this.lo, this.hi, l.a, l.b) > RADIUS * 0.75 + LASER_RADIUS) continue;
       this.events.push({ type: 'zap', pos: p.pos.clone(), power: 1 });
-      return this.respawn();
+      return this.burned();
     }
   }
 
@@ -122,6 +131,7 @@ export class Game {
 
   private trial(from: Vector3, to: Vector3) {
     const gates = this.gates;
+    if (!gates.length) return;
     if (this.running) {
       this.trialTime += TICK;
       if (this.ticks++ % GHOST_EVERY === 0) this.track.push(to.x, to.y, to.z, this.player.facing);

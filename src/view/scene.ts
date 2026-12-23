@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import type { Game } from '../sim/game';
 import type { Level, Sign } from '../sim/level';
+import type { HubLevel } from '../sim/adventure';
 import { DRONE_R } from '../sim/player';
+import { PropsView } from './props';
 
 const C = {
   top: 0xf3ead9, wall: 0x2f6f86, steep: 0xf2a93b, mover: 0x8fdcc6, spring: 0xffc93c, gate: 0xf0503c,
@@ -120,8 +122,13 @@ export class SceneView {
   private gateCold = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, roughness: 0.6 });
   private down = new THREE.Vector3(0, -1, 0);
 
-  constructor(canvas: HTMLCanvasElement, private level: Level) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  private rails: THREE.Object3D[][] = [];
+  private winds: THREE.Object3D[][] = [];
+  private props: PropsView | null = null;
+
+  /** Levels come and go; the renderer is handed on from one to the next. */
+  constructor(canvas: HTMLCanvasElement, private level: Level, renderer?: THREE.WebGLRenderer) {
+    this.renderer = renderer ?? new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.NoToneMapping;
@@ -150,8 +157,8 @@ export class SceneView {
 
     const shade = (m: THREE.Mesh) => { m.castShadow = m.receiveShadow = true; s.add(m); return m; };
     shade(new THREE.Mesh(level.groundGeometry, gridMaterial(C.top, C.wall)));
-    const mm = gridMaterial(C.mover, 0x1f8a78);
-    for (const m of level.movers) this.movers.push(shade(new THREE.Mesh(m.geometry, mm)));
+    const looks = { plain: gridMaterial(C.mover, 0x1f8a78), shaky: gridMaterial(0xf6c78a, 0xb9672c), door: gridMaterial(0xe59a4c, 0x9a4a2a), train: gridMaterial(0x5b6b74, 0x33434c), bomb: gridMaterial(0x5a2a2a, 0x2a1a22), crack: gridMaterial(0xc9b088, 0x7d6748), plate: gridMaterial(0xffd66b, 0xc48a1c) };
+    for (const m of level.movers) this.movers.push(shade(new THREE.Mesh(m.geometry, looks[m.look ?? 'plain'])));
 
     const pad = new THREE.MeshStandardMaterial({ color: C.spring, roughness: 0.45 });
     const base = new THREE.MeshStandardMaterial({ color: 0x17323d, roughness: 0.7 });
@@ -187,11 +194,15 @@ export class SceneView {
       const m = new THREE.Mesh(new THREE.TubeGeometry(r.curve, Math.ceil(r.length * 1.5), 0.1, 10).translate(0, -0.1, 0), steel);
       m.castShadow = true;
       s.add(m);
+      const bits: THREE.Object3D[] = [m];
+      this.rails.push(bits);
+      if (r.closed) continue;
       for (const [p, q] of [[r.pts[0], r.pts[1]], [r.pts[r.pts.length - 1], r.pts[r.pts.length - 2]]]) {
         const end = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.07, 10, 24), gold);
         end.position.copy(p).y -= 0.1;
         end.lookAt(q.x, q.y - 0.1, q.z);
         s.add(end);
+        bits.push(end);
       }
     }
     for (const v of level.vents) {
@@ -201,6 +212,7 @@ export class SceneView {
       const air = new THREE.Mesh(new THREE.CylinderGeometry(v.radius, v.radius * 0.9, v.height, 40, 1, true), this.airMat);
       air.position.copy(v.pos).y += v.height / 2;
       s.add(grate, air);
+      this.winds.push([grate, air]);
     }
     const shell = new THREE.MeshStandardMaterial({ color: 0x3aa394, roughness: 0.4 }), eye = new THREE.MeshStandardMaterial({ color: C.gate, emissive: C.gate, emissiveIntensity: 0.6 });
     for (const d of level.drones) {
@@ -265,6 +277,7 @@ export class SceneView {
       }),
     );
     s.add(this.beam);
+    if ('hats' in level) this.props = new PropsView(s, level as HubLevel);
 
     // The landing marker. A true drop shadow, because the sun's shadow can't show where you'll land.
     const flat = (g: THREE.BufferGeometry, o: number) => {
@@ -275,6 +288,16 @@ export class SceneView {
     };
     this.blob = flat(new THREE.CircleGeometry(0.42, 32), 0.5);
     this.ring = flat(new THREE.RingGeometry(0.56, 0.62, 48), 0.6);
+  }
+
+  dispose() {
+    this.scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.geometry || m.userData.keep) return;
+      m.geometry.dispose();
+      for (const q of [m.material].flat()) { (q as THREE.MeshBasicMaterial).map?.dispose(); q.dispose(); }
+    });
+    this.sun.shadow.map?.dispose();
   }
 
   /** Signs draw text to canvases, so they wait for the font. */
@@ -353,12 +376,17 @@ export class SceneView {
       g.scale.setScalar(d.down > 0 ? 1 - d.down / 0.35 : 1);
       g.rotation.y = Math.sin(game.time * 0.8 + i) * 0.4;
     });
+    this.pads.forEach((g, i) => { g.visible = !this.level.launchers[i].off; });
+    this.level.rails.forEach((r, i) => { for (const o of this.rails[i]) o.visible = !r.hidden; });
+    this.level.vents.forEach((v, i) => { this.winds[i][1].visible = v.on !== false; });
+    this.props?.update(dt, alpha, game.time + alpha / 120, cam);
     this.pads.forEach((g) => g.children.slice(2).forEach((r, i) => {
       const t = (game.time * 0.9 + i / 3) % 1;
       r.position.y = 0.15 + t * 1.9;
       r.scale.setScalar(Math.max(0.01, 1 - t));
     }));
     this.level.movers.forEach((m, i) => {
+      this.movers[i].visible = !m.body.off;
       this.movers[i].position.lerpVectors(m.body.prevPos, m.body.pos, alpha);
       this.movers[i].quaternion.slerpQuaternions(m.body.prevQuat, m.body.quat, alpha);
     });
@@ -370,7 +398,7 @@ export class SceneView {
     this.drawLasers(game, pos);
     // Undersides fade relative to how low the current course has taken you.
     haze.value += (Math.min(0, game.player.safe.y) - haze.value) * Math.min(1, dt * 2);
-    const next = game.gates[game.gate], first = this.level.courses.slice(0, game.course).reduce((n, c) => n + c.gates.length, 0);
+    const next = game.gates[game.gate] as (typeof game.gates)[0] | undefined, first = this.level.courses.slice(0, game.course).reduce((n, c) => n + c.gates.length, 0);
     this.gates.forEach((g, i) => {
       const at = i - first, hot = at === game.gate;
       g.material = hot ? this.gateHot : this.gateCold;
@@ -378,13 +406,14 @@ export class SceneView {
       const k = hot ? 1 + Math.sin(game.time * 5) * 0.02 : 0.9;
       g.scale.setScalar(k);
     });
-    this.beam.position.copy(next.pos).y += 30 + next.radius;
     this.beam.visible = game.running;
+    if (next) this.beam.position.copy(next.pos).y += 30 + next.radius;
 
     const o = pos.clone(); o.y += 0.5;
     let h = game.world.raycast(o, this.down, 60);
     // A rail under you counts as a landing spot too.
     for (const r of this.level.rails) {
+      if (r.hidden || !game.player.gear.boots) continue;
       const at = r.nearest(o, game.player.T.railReach, 30, 0);
       if (at < 0) continue;
       const p = new THREE.Vector3(), t = new THREE.Vector3();

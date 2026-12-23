@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest';
+import { hub1, patch1 } from './routes1';
+import { fightBull } from './boss1';
+import type { Bull } from '../src/sim/hubs/bull';
+import { at, Rider } from './rider';
+
+const ROUTES = [hub1];
+describe.each(ROUTES.map((r, i) => [i, r] as const))('hub %i', (i, routes) => {
+  it.each(Object.keys(routes))('%s can be reached from the front door', (id) => {
+    const b = new Rider(i, { bosses: [i > 0 || id === 'spurs', i > 1 || id === 'updraft', false] });
+    routes[id](b);
+    expect(b.has(id)).toBe(true);
+    expect(b.a.progress.falls).toBe(0);
+    console.log(id, b.g.time.toFixed(1), 's', b.log.filter((l) => l.startsWith('clock')).join());
+  });
+});
+
+const PATCHES = [patch1];
+it.each(PATCHES.map((f, i) => [i, f] as const))('hub %i hides a patch that can be reached', (i, f) => {
+  const b = new Rider(i, { bosses: [i > 0, i > 1, false] });
+  f(b);
+  expect(b.a.progress.patches[i]).toBe(true);
+});
+
+const five = ['tower', 'closing', 'wheel', 'fly', 'pound'];
+describe('the Bull', () => {
+  it('waits behind a gate until five hats are found', () => {
+    const b = new Rider(0, { hats: five.slice(0, 4) });
+    b.path([0, 20], [0, -30]);
+    for (let i = 0; i < 400; i++) b.tick({ z: -1 });
+    expect(b.p.pos.z).toBeGreaterThan(-39.5);
+    expect(b.a.mode).toBe('explore');
+  });
+  it('can be beaten, gives you the boots, and the rail leads out', () => {
+    const b = new Rider(0, { hats: [...five] });
+    b.path([0, 20], [0, -30], [0, -70]);
+    b.go(0, -90, () => b.a.mode === 'fight');
+    fightBull(b);
+    console.log('bull', b.a.fightTime.toFixed(1), 's, hearts', b.a.hearts);
+    expect(b.a.mode).toBe('won');
+    expect(b.p.gear.boots).toBe(false);
+    b.go(0, -96, () => b.p.gear.boots);
+    b.settle(0, -96.5); b.runTo(at(0, -100.4)); b.jump(0, -120); b.board(b.hub.rails[1]);
+    b.waitFor(() => b.a.mode === 'gone');
+    expect(b.a.progress).toMatchObject({ bosses: [true, false, false], hub: 1 });
+  });
+  it('can beat you, and lets you go again at once', () => {
+    const b = new Rider(0, { hats: [...five] });
+    b.path([0, 20], [0, -30], [0, -70]);
+    b.go(0, -90, () => b.a.mode === 'fight');
+    for (let i = 0; i < 120 * 90 && !b.a.losses; i++) { b.tick({}); if (i % 600 === 0) console.log(i, b.a.hearts, (b.hub.boss as Bull).st, b.p.pos.toArray().map((v) => v.toFixed(1)).join()); }
+    expect(b.a.losses).toBe(1);
+    expect(b.a.mode).toBe('fight');
+    expect(b.a.hearts).toBe(3);
+    expect(b.p.pos.distanceTo(b.hub.boss.start)).toBeLessThan(1);
+    fightBull(b);
+    expect(b.a.mode).toBe('won');
+  });
+});
+
+/** Random play from every hat's doorstep: nothing breaks, and you can always walk away. */
+describe.each(ROUTES.map((_, i) => i))('hub %i under random play', (i) => {
+  it.each([1, 2, 3])('never leaves the player stuck, seed %i', (seed) => {
+    let s = seed * 7919 + i;
+    const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    const b = new Rider(i, { bosses: [true, true, false], hats: [] });
+    for (const h of b.hub.hats) {
+      b.p.spawn(h.at.clone().setY(h.at.y + 0.1), 0);
+      let i0 = { x: 0, z: 0, crouchHeld: false, jumpHeld: false };
+      for (let n = 0; n < 120 * 25; n++) {
+        if (n % 30 === 0) { const a = rnd() * 6.28, k = rnd() < 0.15 ? 0 : 1; i0 = { x: Math.sin(a) * k, z: Math.cos(a) * k, crouchHeld: rnd() < 0.2, jumpHeld: rnd() < 0.6 }; }
+        b.tick({ ...i0, jump: rnd() < 0.03, dive: rnd() < 0.01, crouch: rnd() < 0.01, lasso: rnd() < 0.02 });
+        if (!Number.isFinite(b.p.pos.x + b.p.pos.y + b.p.pos.z)) b.fail('lost the player');
+      }
+      // Let go, then try to get somewhere.
+      b.p.gear = { boots: true, poncho: true };
+      for (let n = 0; n < 120 * 6 && !b.p.grounded; n++) b.tick({ crouch: n % 90 === 0 });
+      const from = b.p.pos.clone();
+      let best = 0;
+      for (const [x, z] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) for (let n = 0; n < 90; n++) { b.tick({ x, z, jump: n % 40 === 5, jumpHeld: true }); best = Math.max(best, b.p.pos.distanceTo(from)); }
+      expect(best, `${h.id} at ${from.toArray().map((v) => v.toFixed(1))}`).toBeGreaterThan(1.5);
+    }
+  });
+});

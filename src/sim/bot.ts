@@ -17,7 +17,7 @@ export class Bot {
   moves = new Map<string, number>();
   intents: Intent[] = [];
   protected held = false;
-  constructor(level: Level) { this.g = new Game(level, { ...DEFAULTS }); }
+  constructor(level: Level | Game) { this.g = level instanceof Game ? level : new Game(level, { ...DEFAULTS }); }
   get p() { return this.g.player; }
 
   tick(i: Partial<Intent>) {
@@ -28,7 +28,7 @@ export class Bot {
       if (e.type === 'step') continue;
       const { x, y, z } = this.p.pos, key = e.move ?? e.type;
       this.moves.set(key, (this.moves.get(key) ?? 0) + 1);
-      this.log.push(`${this.g.trialTime.toFixed(2)} ${e.type}${e.move ? ':' + e.move : ''} @ ${x.toFixed(1)},${y.toFixed(1)},${z.toFixed(1)}`);
+      this.log.push(`${(this.g.trialTime || this.g.time).toFixed(2)} ${e.type}${e.move ? ':' + e.move : ''} @ ${x.toFixed(1)},${y.toFixed(1)},${z.toFixed(1)}`);
     }
   }
   fail(why: string): never {

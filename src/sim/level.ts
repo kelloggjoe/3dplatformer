@@ -24,6 +24,8 @@ export interface Level {
   /** The gym's own time trial first, then the obstacle courses. */
   courses: Course[];
   signs: Sign[];
+  /** Solid, but never drawn. */
+  fences?: Body[];
   spawn: Vector3; spawnFacing: number;
   killY: number;
 }

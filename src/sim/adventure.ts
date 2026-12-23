@@ -1,0 +1,304 @@
+import { Vector3 } from 'three';
+import type { Body } from './collision';
+import { Game, TICK } from './game';
+import type { Level } from './level';
+import type { GameEvent, Intent } from './player';
+import type { Tuning } from './tuning';
+
+/** Anything drawn that isn't part of the solid world. The view knows how to build each `kind`. */
+export interface Prop {
+  kind: string;
+  pos: Vector3; prev: Vector3;
+  yaw: number; prevYaw: number;
+  size: number;
+  on: boolean;
+  /** 0..1 or so, whatever the kind makes of it: glow, squash, how open something is. */
+  a: number;
+  b: number;
+  c: number;
+}
+
+export interface Hat {
+  id: string; name: string;
+  /** Shown in the list before you find it. */
+  hint: string;
+  /** For the notes, and for anyone who gives up. */
+  solve: string;
+  pos: Vector3;
+  secret?: boolean;
+  needs?: 'boots' | 'poncho';
+  /** Hidden hats appear once something has been done. */
+  shown: boolean;
+  /** Where to stand to begin, for the first-time caption. */
+  at: Vector3;
+  near: number;
+  prop: Prop;
+}
+
+/** A secret on top of the seven: found ones are sewn onto the cowboy hat. */
+export interface Patch { name: string; pos: Vector3; solve: string; prop: Prop }
+
+/** A post to ground pound. */
+export interface Stake { pos: Vector3; down: boolean; prop: Prop; hit?: (a: Adventure) => void }
+
+export interface Boss {
+  name: string;
+  hp: number;
+  readonly max: number;
+  start: Vector3; facing: number;
+  /** One line on how to win, shown as the fight begins and after losing it. */
+  tip: string;
+  /** Where the camera should help you look. */
+  focus: Vector3;
+  reset(a: Adventure): void;
+  update(a: Adventure): void;
+  /** Put the arena back to how it looks when nobody is fighting. */
+  rest(a: Adventure): void;
+  /** Somewhere sound to stand after a fall. */
+  safe(a: Adventure): Vector3;
+}
+
+export interface HubLevel extends Level {
+  index: number;
+  name: string;
+  hats: Hat[];
+  props: Prop[];
+  stakes: Stake[];
+  patch: Patch;
+  scripts: ((a: Adventure) => void)[];
+  boss: Boss;
+  arena: { pos: Vector3; radius: number; name: string; zoom: number };
+  /** Closes the ring during a fight. */
+  fence: Body;
+  gate: { pos: Vector3; look: Vector3 };
+  gear: { kind: 'boots' | 'poncho' | 'star'; name: string; how: string; prop: Prop };
+  rematch: Stake;
+  /** Opens the way out, and says when you've taken it. */
+  exit: { open: (a: Adventure, on: boolean) => void; gone: (a: Adventure) => boolean; how: string };
+  /** Camera positions for the arrival flyover: from, looking at. */
+  tour: [Vector3, Vector3][];
+}
+
+export interface Progress { hats: string[]; bosses: boolean[]; patches: boolean[]; hub: number; time: number; falls: number; done: boolean }
+export const fresh = (): Progress => ({ hats: [], bosses: [false, false, false], patches: [false, false, false], hub: 0, time: 0, falls: 0, done: false });
+export const NEEDED = 5;
+export const HEARTS = 3;
+
+/** A hub in play: hats, stakes, the boss, and the way to the next one. */
+export class Adventure extends Game {
+  hearts = HEARTS;
+  mode: 'explore' | 'fight' | 'won' | 'gone' = 'explore';
+  /** Countdown for the challenge in progress, if any. */
+  clock: { left: number; total: number } | null = null;
+  /** 0 shut, 1 open. */
+  door = 0;
+  open = false;
+  /** Seconds since the fight, or this attempt at it, began. */
+  fightTime = 0;
+  losses = 0;
+  /** What happened this tick, for scripts. */
+  now: GameEvent[] = [];
+  private mark = 0;
+  private hurtT = 0;
+  private left = false;
+
+  constructor(public hub: HubLevel, tuning: Tuning, public progress: Progress) {
+    super(hub, tuning);
+    this.player.gear = { boots: progress.bosses[0], poncho: progress.bosses[1] };
+    this.open = this.beaten || this.found >= NEEDED;
+    this.door = this.open ? 1 : 0;
+    hub.fence.off = true;
+    hub.gear.prop.on = false;
+    hub.rematch.prop.on = this.beaten;
+    hub.exit.open(this, this.beaten);
+    hub.boss.rest(this);
+  }
+
+  get beaten() { return this.progress.bosses[this.hub.index]; }
+  get found() { return this.hub.hats.filter((h) => this.has(h)).length; }
+  has(h: Hat) { return this.progress.hats.includes(h.id); }
+  get p() { return this.player; }
+  /** Briefly untouchable after being hurt. */
+  get safe() { return this.hurtT > 0; }
+
+  say(type: GameEvent['type'], pos = this.p.pos, power = 1, label?: string) { this.events.push({ type, pos: pos.clone(), power, label }); }
+
+  protected before() {
+    this.mark = this.events.length;
+    this.hurtT = Math.max(0, this.hurtT - TICK);
+    for (const q of this.hub.props) { q.prev.copy(q.pos); q.prevYaw = q.yaw; }
+    if (this.open && this.door < 1) this.door = Math.min(1, this.door + TICK / 1.6);
+    this.progress.time += TICK;
+  }
+
+  protected after() {
+    this.now = this.events.slice(this.mark);
+    const p = this.p, hub = this.hub;
+    for (const s of hub.stakes) {
+      if (s.down || !s.prop.on || !this.now.some((e) => e.type === 'poundLand') || Math.hypot(p.pos.x - s.pos.x, p.pos.z - s.pos.z) > 1.7 || Math.abs(p.pos.y - s.pos.y) > 0.8) continue;
+      s.down = true;
+      this.say('bell', s.pos);
+      s.hit?.(this);
+    }
+    for (const s of hub.stakes) s.prop.a += ((s.down ? 1 : 0) - s.prop.a) * 0.15;
+    for (const f of hub.scripts) f(this);
+    this.collect();
+    this.sew();
+    if (this.clock && (this.clock.left -= TICK) <= 0) this.clock = null;
+    this.battle();
+  }
+
+  private collect() {
+    const p = this.p;
+    for (const h of this.hub.hats) {
+      const had = this.has(h);
+      h.prop.on = h.shown;
+      h.prop.a = had ? 1 : 0;
+      h.prop.pos.copy(h.pos);
+      h.prop.yaw += TICK * 1.8;
+      if (had || !h.shown || h.pos.distanceTo(tmp.copy(p.pos).setY(p.pos.y + 0.8)) > 1.45) continue;
+      this.progress.hats.push(h.id);
+      this.say('hat', h.pos, this.found, h.name);
+      if (!this.open && this.found >= NEEDED) { this.open = true; this.say('open', this.hub.gate.pos); }
+    }
+  }
+
+  private sew() {
+    const q = this.hub.patch, i = this.hub.index;
+    q.prop.on = !this.progress.patches[i];
+    q.prop.yaw += TICK * 1.4;
+    if (!q.prop.on || q.pos.distanceTo(tmp.copy(this.p.pos).setY(this.p.pos.y + 0.8)) > 1.4) return;
+    this.progress.patches[i] = true;
+    this.say('patch', q.pos, i, q.name);
+  }
+
+  reveal(h: Hat) { if (!h.shown) { h.shown = true; this.say('reveal', h.pos); } }
+
+  // ───────────────────────────── Boss ─────────────────────────────
+
+  private battle() {
+    const { hub, p } = this, { boss, arena } = hub;
+    const inside = Math.hypot(p.pos.x - arena.pos.x, p.pos.z - arena.pos.z) < arena.radius && Math.abs(p.pos.y - arena.pos.y) < 12;
+    if (this.mode === 'explore') {
+      if (this.beaten) {
+        if (this.p.gear[hub.gear.kind as 'boots'] !== false && hub.exit.gone(this)) this.leave();
+      } else if (inside && this.open && p.grounded) this.begin();
+      return;
+    }
+    if (this.mode === 'fight') {
+      this.fightTime += TICK;
+      boss.update(this);
+      return;
+    }
+    if (this.mode === 'won') {
+      const g = hub.gear.prop;
+      if (g.on && g.pos.distanceTo(tmp.copy(p.pos).setY(p.pos.y + 0.8)) < 1.6) {
+        g.on = false;
+        if (hub.gear.kind !== 'star') p.gear[hub.gear.kind] = true;
+        this.say('gear', g.pos, 1, hub.gear.name);
+        hub.exit.open(this, true);
+        hub.rematch.prop.on = true;
+        hub.rematch.down = false;
+        this.mode = 'explore';
+      }
+      g.yaw += TICK * 2;
+    }
+  }
+
+  /** Close the ring and start. Also used to go again. */
+  begin() {
+    const { boss, fence, exit } = this.hub;
+    this.mode = 'fight';
+    this.hearts = HEARTS;
+    this.fightTime = 0;
+    this.hurtT = 0;
+    fence.off = false;
+    exit.open(this, false);
+    this.hub.rematch.prop.on = false;
+    boss.hp = boss.max;
+    boss.reset(this);
+    this.say('begin', boss.focus, 1, boss.name);
+  }
+
+  /** Called by the boss as it goes down. */
+  win() {
+    const { fence, gear, index } = this.hub, again = this.beaten;
+    this.mode = 'won';
+    fence.off = true;
+    this.progress.bosses[index] = true;
+    this.progress.hub = Math.max(this.progress.hub, Math.min(2, index + 1));
+    gear.prop.on = true;
+    gear.prop.pos.copy(this.hub.arena.pos).y += 1;
+    gear.prop.prev.copy(gear.prop.pos);
+    this.say('win', this.hub.boss.focus, again ? 0 : 1, this.hub.boss.name);
+  }
+
+  private leave() {
+    if (this.left) return;
+    this.left = true;
+    this.mode = 'gone';
+    if (this.hub.index === 2) this.progress.done = true;
+    this.say('leave');
+  }
+
+  /** Lose a heart and get thrown clear of `from`. False if it couldn't touch us. */
+  hurt(from: Vector3, push = 11, up = 9): boolean {
+    if (this.mode !== 'fight' || this.hurtT > 0) return false;
+    this.hurtT = 1.7;
+    this.hearts--;
+    this.say('hurt', this.p.pos, this.hearts);
+    if (this.hearts <= 0) { this.lose(); return true; }
+    const dx = this.p.pos.x - from.x, dz = this.p.pos.z - from.z, d = Math.hypot(dx, dz) || 1;
+    this.p.knock((dx / d) * push, (dz / d) * push, up);
+    return true;
+  }
+
+  private lose() {
+    const { boss } = this.hub;
+    this.losses++;
+    this.say('lose', this.p.pos, 1, boss.name);
+    this.p.spawn(boss.start, boss.facing);
+    this.begin();
+  }
+
+  protected burned() {
+    if (this.mode === 'fight') { this.shield = 0.8; this.hurt(tmp.copy(this.p.pos).addScaledVector(this.p.vel, 0.05), 7, 8); } else this.respawn();
+  }
+
+  respawn() {
+    if (this.mode === 'gone') return;
+    this.progress.falls++;
+    this.clock = null;
+    if (this.mode !== 'fight') return super.respawn();
+    const { boss } = this.hub, at = boss.safe(this);
+    this.hearts--;
+    this.falls++;
+    this.say('hurt', this.p.pos, this.hearts);
+    if (this.hearts <= 0) return this.lose();
+    this.p.spawn(at, Math.atan2(boss.focus.x - at.x, boss.focus.z - at.z));
+    this.hurtT = 2;
+    this.events.push({ type: 'respawn', pos: at.clone(), power: 1 });
+  }
+
+  protected killY() { return this.mode === 'fight' ? this.hub.arena.pos.y - 9 : this.level.killY; }
+
+  /** While the camera is elsewhere: doors and props carry on, the player waits. */
+  idle(dt: number) { for (this.owed += dt; this.owed >= TICK; this.owed -= TICK) { this.before(); this.now = []; for (const f of this.hub.scripts) f(this); for (const m of this.hub.movers) if (m.look === 'door') m.body.advance(this.time); } }
+  private owed = 0;
+
+  /** Back to the front door. */
+  home() {
+    this.mode = 'explore';
+    this.hub.fence.off = true;
+    this.clock = null;
+    this.hub.boss.rest(this);
+    this.hub.exit.open(this, this.beaten);
+    this.hub.rematch.prop.on = this.beaten;
+    this.hub.rematch.down = false;
+    this.p.spawn(this.hub.spawn, this.hub.spawnFacing);
+    this.events.push({ type: 'respawn', pos: this.p.pos.clone(), power: 0 });
+  }
+
+  step(intent: Intent) { if (this.mode !== 'gone' || this.p.state !== 'run') super.step(intent); }
+}
+const tmp = new Vector3();

@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Platformer movement gym</title>
-<meta name="claude:search" content="A playable 3D platformer movement prototype in the browser. The player runs, chains triple jumps, wall jumps, dives, slides and grabs ledges , swings from hooks with a lasso, grinds rails, glides with a poncho, runs along walls, rolls like a tumbleweed and bounces off drones around a floating greybox gym and four timed obstacle courses with laser beams, checkpoints, medals, a ghost and live tuning sliders for every physics value. Works with keyboard and mouse, gamepad or touch. Similar in style to a 3D Mario movement test level.">
+<title>Masked Drifter</title>
+<meta name="claude:search" content="Masked Drifter, a playable 3D platformer with a space cowboy theme, in the browser. Open hubs in the style of Super Mario Odyssey, each with seven golden cowboy hats to find through platforming challenges and secrets, a hidden patch, and a boss fight with three hearts. The player runs, triple jumps, wall jumps, dives, rolls like a tumbleweed, swings from a lasso, bounces off drones, and earns spur boots for rail grinding and wall running and a poncho for gliding. Also has a movement gym, four timed obstacle courses with medals and ghosts, and live tuning sliders. Works with keyboard and mouse, gamepad or touch.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
@@ -19,6 +19,12 @@
   </div>
   <div id="hint" hidden><kbd id="hintKey">F</kbd> Lasso</div>
   <div id="call" aria-live="off"></div>
+  <div id="story" hidden>
+    <div id="tally"><svg viewBox="0 0 32 24" aria-hidden="true"><path d="M1 13c4 7 26 7 30 0-3 2-5 2-7 2L22 5c-1-3-4-2-6-1-2-1-5-2-6 1L8 15c-2 0-4 0-7-2z"/></svg><b id="hatCount"></b><span id="goal"></span></div>
+    <div id="fight" hidden><span id="hearts" role="img"></span><div><b id="bossName"></b><span id="bossPips"></span></div></div>
+    <div id="timer" hidden></div>
+    <div id="banner" aria-live="polite"></div>
+  </div>
   <div id="telemetry" hidden>
     <canvas id="graph" width="480" height="112"></canvas>
     <dl>
@@ -35,17 +41,24 @@
   </div>
 </div>
 
+<div id="flash"></div>
+<div id="fade"></div>
+
 <aside id="panel" hidden aria-label="Tuning"></aside>
 
 <main id="menu">
   <section>
-    <h1 id="menuTitle">Movement gym</h1>
-    <p id="menuText">Greybox build for judging how the controls feel. Practise each move in the gym, then take on the obstacle courses.</p>
-    <div class="go"><button id="play" type="button">Play</button><button id="gymBtn" type="button" hidden>Back to gym</button></div>
-    <h2>Courses</h2>
-    <div id="courses"></div>
+    <h1 id="menuTitle">Masked Drifter</h1>
+    <p id="menuText">Three hubs, seven golden hats in each. Find any five to open the way to the boss.</p>
+    <div class="go"><button id="play" type="button">Play</button><button id="homeBtn" type="button" hidden>Back to hub entrance</button></div>
+    <h2>Adventure</h2>
+    <div id="hubs"></div>
+    <button id="wipe" class="quiet" type="button">Start over</button>
+    <details id="practice"><summary>Practice: gym and courses</summary><div id="courses"></div></details>
   </section>
   <section class="moves">
+    <div id="hatPane" hidden><h2 id="hatTitle"></h2><ul id="hatList"></ul></div>
+    <details id="controls" open><summary>Controls</summary>
     <table>
       <thead><tr><th></th><th>Keyboard, mouse</th><th>Gamepad</th></tr></thead>
       <tbody>
@@ -56,7 +69,7 @@
         <tr><th>Lasso</th><td><kbd>F</kbd> Middle click</td><td><kbd>Y</kbd></td></tr>
         <tr><th>Roll</th><td>Hold crouch, press dive</td><td>Same</td></tr>
         <tr><th>Camera behind</th><td><kbd>Q</kbd></td><td>Right stick press</td></tr>
-        <tr><th>Retry, restart course</th><td><kbd>R</kbd> <kbd>T</kbd></td><td><kbd>View</kbd> to restart</td></tr>
+        <tr><th>Hub entrance, retry</th><td><kbd>R</kbd></td><td><kbd>View</kbd></td></tr>
         <tr><th>Tuning panel</th><td><kbd>Tab</kbd></td><td></td></tr>
       </tbody>
     </table>
@@ -76,7 +89,15 @@
       <dt>Slide</dt><dd>Hold crouch at a run. Hills make you faster</dd>
       <dt>Rollout</dt><dd>Jump out of a dive's belly slide</dd>
     </dl>
+    </details>
   </section>
+</main>
+
+<main id="end" hidden>
+  <h1>Ride on, Drifter</h1>
+  <p id="endText"></p>
+  <dl><dt>Hats</dt><dd id="endHats"></dd><dt>Patches</dt><dd id="endPatches"></dd><dt>Time</dt><dd id="endTime"></dd><dt>Falls</dt><dd id="endFalls"></dd></dl>
+  <button id="endBtn" type="button">Keep exploring</button>
 </main>
 <script type="module" src="/src/main.ts"></script>
 </body>

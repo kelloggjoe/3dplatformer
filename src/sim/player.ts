@@ -25,7 +25,7 @@ export type Move =
   | 'Wall run' | 'Wall kick' | 'Roll' | 'Roll boost' | 'Bounce' | 'Launch' | 'Hurt';
 
 /** Things that only happen in the story hubs. */
-export type StoryEvent = 'hat' | 'reveal' | 'star' | 'bell' | 'hurt' | 'boom' | 'bossHit' | 'bossStun' | 'windup' | 'charge' | 'crumble' | 'gear' | 'open' | 'leave' | 'poof' | 'tick' | 'lose' | 'begin' | 'win' | 'warn';
+export type StoryEvent = 'hat' | 'patch' | 'reveal' | 'star' | 'bell' | 'hurt' | 'boom' | 'bossHit' | 'bossStun' | 'windup' | 'charge' | 'crumble' | 'gear' | 'open' | 'leave' | 'poof' | 'tick' | 'lose' | 'begin' | 'win' | 'warn';
 
 export interface GameEvent {
   type: 'jump' | 'land' | 'dive' | 'pound' | 'poundLand' | 'wallTouch' | 'ledge' | 'mantle' | 'skid' | 'slide' | 'step' | 'respawn' | 'spring' | 'gate' | 'finish' | 'start' | 'lasso' | 'glide' | 'grind' | 'zap'
@@ -49,7 +49,9 @@ export interface Drone { pos: Vector3; prev: Vector3; home: Vector3; motion?: (t
 export const DRONE_R = 0.55;
 
 /** Throws you along a fixed arc to `to`. */
-export interface Launcher { pos: Vector3; radius: number; to: Vector3; height: number; time: number }
+export interface Launcher { pos: Vector3; radius: number; to: Vector3; height: number; time: number; off?: boolean;
+  /** Which way there is something to see on arrival. */
+  yaw?: number }
 
 export const RADIUS = 0.38;
 export const HEIGHT = 1.6;
@@ -150,7 +152,7 @@ export class Player {
   /** Moving platform we jumped from, while we're still above it. */
   private launch: Body | null = null;
   private ducked = false;
-  private flight: { l: Launcher; a: Vector3; t: number } | null = null;
+  flight: { l: Launcher; a: Vector3; t: number } | null = null;
   private heldJump = false;
   private heldCrouch = false;
   private boostCool = 0;
@@ -272,6 +274,7 @@ export class Player {
   private takeLauncher(): boolean {
     for (const l of this.launchers) {
       const p = l.pos;
+      if (l.off) continue;
       if (Math.abs(this.pos.y - p.y) > 0.6 || Math.hypot(this.pos.x - p.x, this.pos.z - p.z) > l.radius) continue;
       this.leaveGround(0);
       this.launch = null;
@@ -440,20 +443,30 @@ export class Player {
 
   /** Brushing a wall at speed while pushing along it, rather than into it, turns into a run. */
   private tryWallRun(dir: Vector3, m: number): boolean {
-    const T = this.T, sp = this.speed;
+    const T = this.T; let sp = this.speed;
     if (!this.gear.boots || T.wallRunTime <= 0 || m < 0.3 || sp < 6 || this.vel.y > 7 || this.vel.y < -14 || this.airTime < 0.08) return false;
-    const fx = this.vel.x / sp, fz = this.vel.z / sp;
+    let fx = this.vel.x / sp, fz = this.vel.z / sp;
     for (const s of [1, -1]) for (const a of [0, 0.7]) {
       const c = Math.cos(a), k = Math.sin(a), d = new Vector3(-fz * s * c + fx * k, 0, fx * s * c + fz * k);
       const h = this.wallRay(d, 0.7, (RADIUS + 0.16) / Math.max(c, 0.5));
-      if (!h || h.body.motion) continue;
+      if (!h || (h.body.motion && !h.body.grip)) continue;
+      if (h.body.motion) {
+        // Judge our speed against the wall's own.
+        h.body.velocityAt(this.pos, 1 / 120, v1);
+        const rx = this.vel.x - v1.x, rz = this.vel.z - v1.z;
+        sp = Math.hypot(rx, rz);
+        if (sp < 3 || sp > 18) return false;
+        fx = rx / sp; fz = rz / sp;
+      }
       const n = h.normal.clone().setY(0).normalize(), along = sp * Math.sqrt(Math.max(0, 1 - (fx * n.x + fz * n.z) ** 2));
       const push = dir.x * n.x + dir.z * n.z;
-      if (along < 5.5 || push > 0.25 || push < -0.85 || dir.x * fx + dir.z * fz < 0.4 || this.ranOn.dot(n) > 0.9) continue;
+      if (along < (h.body.motion ? 2.5 : 5.5) || push > 0.25 || push < -0.85 || dir.x * fx + dir.z * fz < 0.4 || this.ranOn.dot(n) > 0.9) continue;
       if (!this.wallRay(n.clone().negate(), 1.3, RADIUS + 0.4)) continue;
       v2.copy(this.pos).y += 0.2;
       if (this.world.raycast(v2, DOWN, 0.8)) return false;
       this.wallN.copy(n); this.ranOn.copy(n);
+      this.attached = h.body.motion ? h.body : null;
+      if (this.attached) { this.vel.x = fx * sp; this.vel.z = fz * sp; }
       this.vel.addScaledVector(n, -(this.vel.x * n.x + this.vel.z * n.z));
       this.vel.y = clamp(this.vel.y, T.wallRunLift, T.wallRunLift + 1.5);
       this.base.set(0, 0, 0);
@@ -476,6 +489,7 @@ export class Player {
     if (!h || sp < 4 || this.stateTime > T.wallRunTime || this.awayT > 0.1 || inp.crouch) {
       // Off the end with speed intact, and still time to kick.
       this.wallT = T.wallCoyote;
+      this.letGo();
       this.move = 'Fall'; this.gScale = 1; this.cuttable = false; this.control = 1;
       this.set('air');
       return;
@@ -490,9 +504,16 @@ export class Player {
     this.fly(dt, T.wallRunGravity, T.maxFall);
   }
 
+  /** Leaving a moving wall, its speed becomes ours. */
+  private letGo() {
+    if (this.attached?.motion) this.vel.add(this.attached.velocityAt(this.pos, 1 / 120, v1).setY(0));
+    this.attached = null;
+  }
+
   /** Off the wall and onward: running speed is kept, unlike a wall jump from a slide. */
   private wallKick(dt: number, inp: Intent, dir: Vector3, m: number) {
     const T = this.T, n = this.wallN.clone();
+    this.letGo();
     this.jumpFrom.copy(this.pos); this.apexY = this.pos.y;
     this.lastWall.copy(n); this.sameWall = 0;
     this.begin('Wall kick', T.wallKickHeight, 1, true);
