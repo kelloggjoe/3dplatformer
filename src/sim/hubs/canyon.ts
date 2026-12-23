@@ -8,13 +8,15 @@ export const DEEP = -62;
 /** What the floor covers. */
 export const LAND = { x0: -212, x1: 172, z0: -204, z1: 160, step: 4 };
 /** The gorge runs in from the west under the swings, then north under the drones. */
-const GORGE: [number, number, number][] = [[-215, -8, 12], [-100, -8, 13], [-76, -10, 13], [-62, -36, 7], [-50, -66, 10], [-30, -76, 15], [-30, -106, 15], [-34, -124, 9]];
+const GORGE: [number, number, number][] = [[-184, -8, 11], [-100, -8, 13], [-76, -10, 13], [-62, -36, 7], [-50, -66, 10], [-30, -76, 15], [-30, -106, 15], [-34, -124, 9]];
 /** Where the sand has to lie flat: x, z, radius. */
 export const RING = V2(-4, 84), PEN = V2(-72, 44), POND = V2(71, -74);
 const LEVEL: [number, number, number][] = [[-4, 84, 44], [-72, 44, 20], [71, -74, 16], [76, -120, 50], [30, -134, 16], [-106, 70, 58], [-66, 14, 8], [36, -60, 10], [0, 62, 10]];
 function V2(x: number, z: number) { return { x, z }; }
 
 const smooth = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** Cacti on the canyon floor: x, y, z, size. */
+export const CACTI = [[-104.7, -17.5, -39.1, 1.8], [-131.5, -18, -59.4, 1.7], [-142.7, -18, -44.2, 2.4], [-49.8, -18, 100, 1.6], [-62.4, -17.8, -86.4, 2], [-73, -18, 14.4, 1.8], [-78, -16.8, -68.7, 2.3], [104.7, -18, -92.9, 1.6], [108.7, -18, -21.4, 1.7], [34.6, -18, 94, 1.8], [43.3, -17.9, 87.2, 1.4], [45.7, -16.2, 6.8, 2], [46.9, -18, 73.9, 1], [66.8, -17.3, 4.8, 1.3]];
 /** Metres outside the gorge; negative is over it. */
 export function brink(x: number, z: number) {
   let d = 1e9;

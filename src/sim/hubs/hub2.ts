@@ -5,7 +5,7 @@ import { clean } from '../builder';
 import { Body, Collider } from '../collision';
 import { EAST, type Frame, HubKit, NORTH, sector, SOUTH, V, WEST } from './kit';
 import { Train } from './train';
-import { docks, QUAY } from './hub2b';
+import { docks, QUAY, SEA } from './hub2b';
 
 const mod = (x: number, n: number) => ((x % n) + n) % n;
 
@@ -85,6 +85,8 @@ export function buildHub2(): HubLevel {
       // It slides, so the marks slide with it.
       { const e = s.h, F = Math.sin(e), G = Math.cos(e), at = (f: number, u: number) => V(F * f + G * side * 0.5, u, G * f - F * side * 0.5); k.scuff(at(-5, 0.9 + i * 0.6), at(5, 1.6 + i * 0.6), V(G * side, 0, -F * side), b); }
     }
+    // A causeway just under the surface, for all of it to stand on.
+    k.paint('quay'); w.block(20, 141, -9, 9, SEA - 3, SEA + 0.35); for (let i = 0; i < 4; i++) for (const e of [2.5, 14.5]) s.block(i * 10.5 + e - 1.2, i * 10.5 + e + 1.2, i % 2 ? -4.9 : 2.8, i % 2 ? -2.8 : 4.9, SEA - 3 - s.o.y, -5 + i * 2);
     k.paint('deck');
     s.plat(56.5, 0, 6, 13, 11);
     k.hat({ id: 'shutters', name: 'Shutter Canyon', hint: 'West of the yard the walls keep opening and closing. They keep good time.', solve: 'Run along the first wall, kick from wall to wall up the zigzag, then watch the four shutters close one after another and set off as the first one comes out.' },
@@ -299,7 +301,10 @@ export function buildHub2(): HubLevel {
   /** One wall of a zigzag: right, left, right, each 2 m higher. */
   function wall(f: Frame, i: number, u: number, first = 1) {
     const at = 3 + i * 10.5, side = (i % 2 ? -1 : 1) * first;
-    k.paint('ad'); f.block(at, at + 12, side > 0 ? 2.1 : -3.3, side > 0 ? 3.3 : -2.1, u - 5 + i * 2, u + 7 + i * 3.4); k.paint('deck');
+    k.paint('ad'); f.block(at, at + 12, side > 0 ? 2.1 : -3.3, side > 0 ? 3.3 : -2.1, u - 5 + i * 2, u + 7 + i * 3.4);
+    // Built up off the sea bed, like everything else out here.
+    { const foot = SEA - 3 - f.o.y; k.paint('quay'); f.block(at + 0.4, at + 11.6, side > 0 ? 1.7 : -3.7, side > 0 ? 3.7 : -1.7, foot, u - 5 + i * 2); }
+    k.paint('deck');
     f.scuff(at + 0.6, at + 11, side * 2.1, u + 2.4 + i * 3.25, u + 3.1 + i * 3.25);
   }
 }

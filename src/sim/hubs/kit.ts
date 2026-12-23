@@ -96,6 +96,8 @@ export class HubKit extends Builder {
     this.hats.push(hat);
     return hat;
   }
+  /** Put a hat under glass, with `need` lights to fill before it lifts. */
+  jar(h: Hat, need: number) { h.jar = this.prop('jar', h.pos, need); return h; }
   badge!: Patch;
   /** The one well-hidden extra in each hub. */
   patch(name: string, pos: Vector3, solve: string) { this.badge = { name, pos, solve, prop: this.prop('patch', pos) }; }

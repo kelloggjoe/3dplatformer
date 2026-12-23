@@ -64,7 +64,7 @@ export const hub1: Record<string, (b: Rider) => void> = {
     b.settle(10, 66.8);
     // The nearest thing coming that isn't the leader.
     let k = -1; const v = (i: number) => beasts[i].pos.x - beasts[i].prev.x;
-    b.waitFor(() => (k = beasts.findIndex((q, i) => i > 0 && i < 4 && q.pos.z < 72 && Math.abs(v(i)) > 0.03 && (p.pos.x - q.pos.x) * Math.sign(v(i)) > 0.5 && (p.pos.x - q.pos.x) * Math.sign(v(i)) < 3.5)) >= 0);
+    b.waitFor(() => (k = beasts.findIndex((q, i) => i > 1 && i < 5 && q.pos.z < 72 && Math.abs(v(i)) > 0.03 && (p.pos.x - q.pos.x) * Math.sign(v(i)) > 0.5 && (p.pos.x - q.pos.x) * Math.sign(v(i)) < 3.5)) >= 0);
     const chase = (i: number, up: boolean) => {
       for (let n = 0; n < 400; n++) {
         const q = beasts[i], lead = 0.18, x = q.pos.x + (q.pos.x - q.prev.x) * 120 * lead, z = q.pos.z + (q.pos.z - q.prev.z) * 120 * lead;

@@ -46,11 +46,11 @@ button:hover { background: #fff; }
 #hubs button[aria-current] { box-shadow: inset 4px 0 0 var(--sun); } #hubs button:disabled { opacity: .5; cursor: default; }
 #courses b, #hubs b { font-size: 23px; } #courses small, #hubs small { grid-column: 1 / -1; font: 500 14px/1.35 var(--b); opacity: .85; }
 .quiet { background: none; color: var(--cream); opacity: .75; font: 500 14px/1 var(--b); text-decoration: underline; padding: 0 4px; margin-bottom: 14px; } .quiet:hover { background: none; opacity: 1; }
-#hatList { list-style: none; margin: 0 0 26px; padding: 0; display: grid; gap: 11px; }
+#hatList { list-style: none; margin: 0 0 26px; padding: 0; display: grid; gap: 12px 22px; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); align-content: start; }
 #hatList li { display: grid; grid-template-columns: 26px 1fr; gap: 12px; align-items: start; }
 #hatList i { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #ffffff80; margin-top: 1px; } #hatList .patch i { border-radius: 5px; border-style: dashed; }
 #hatList .got i { background: var(--sun); border: 0; } #hatList b { display: block; font: 700 20px/1.1 var(--t); } #hatList .got b { color: var(--sun); }
-#hatList span { font-size: 15px; opacity: .9; }
+#hatList span { font-size: 14.5px; opacity: .9; }
 .medal { font-size: 17px; font-variant-numeric: tabular-nums; }
 .gold, .silver, .bronze { color: var(--ink); padding: 4px 8px; border-radius: 6px; background: var(--sun); } .silver { background: #d5dfe3; } .bronze { background: #e2a06c; }
 #menu table { border-collapse: collapse; width: 100%; font-size: 15px; }

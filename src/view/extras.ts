@@ -61,6 +61,8 @@ export const EXTRA: Record<string, (q: Prop) => Drawn> = {
   /** What's left of the river. */
   pond(q) {
     const root = new THREE.Group(), r = q.size, water = put(root, new THREE.CircleGeometry(r, 32).rotateX(-Math.PI / 2), cel(0x3fb0b8, { emissive: 0x145860 }), [0, 0.12, 0]); water.castShadow = false;
+    for (const [k, c] of [[0.8, 0x2f939e], [0.55, 0x1f6f80], [0.3, 0x15505f]] as const) put(root, new THREE.CircleGeometry(r * k, 28).rotateX(-Math.PI / 2), cel(c, { emissive: 0x0a3440 }), [0, 0.13 + (1 - k) * 0.02, 0]).castShadow = false;
+    put(root, new THREE.RingGeometry(r - 0.1, r + 1.5, 32).rotateX(-Math.PI / 2), cel(0x9a5a3a), [0, 0.08, 0]).castShadow = false;
     const rocks: THREE.BufferGeometry[] = []; for (let i = 0; i < 17; i++) { const a = (i / 17) * Math.PI * 2; rocks.push(new THREE.IcosahedronGeometry(0.5 + (i % 4) * 0.12, 0).scale(1.2, 0.5, 1).rotateY(i).translate(Math.sin(a) * (r + 0.3), 0.05, Math.cos(a) * (r + 0.3))); } put(root, join(rocks), cel(0xb06a4a));
     const rings = [0, 1, 2].map(() => { const o = put(root, new THREE.RingGeometry(0.93, 1, 36).rotateX(-Math.PI / 2), ringMat(0xe8fff4)); o.position.y = 0.16; o.castShadow = false; return o; });
     return { root, sync: (_, t) => rings.forEach((o, i) => { const k = (t * 0.35 + i / 3) % 1; o.scale.setScalar(0.3 + k * (r - 0.6)); (o.material as THREE.MeshBasicMaterial).opacity = (1 - k) * 0.7; }) };
@@ -70,6 +72,20 @@ export const EXTRA: Record<string, (q: Prop) => Drawn> = {
     const root = new THREE.Group(), m = cel(q.b % 2 ? 0xd8c8a4 : 0xe6d8b6);
     put(root, facet(B(4.7, 0.6, 1.1)), m, [0, -0.35, 0]); put(root, facet(B(4.5, 0.18, 1.7)), m, [0, -0.09, 0]); for (const x of [-1.6, 0, 1.6]) { put(root, facet(C(0.28, 0.14, 1.1, 5)), m, [x, -0.55, 0.75], [0.7, 0, 0]); put(root, facet(C(0.28, 0.14, 1.1, 5)), m, [x, -0.55, -0.75], [-0.7, 0, 0]); } put(root, facet(C(0.4, 0.4, 1.3, 7)), m, [2.2, -0.4, 0], [Math.PI / 2, 0, 0]);
     fuse(root); return { root };
+  },
+
+  /** Hung up to say: in here. */
+  lantern() {
+    const root = new THREE.Group(), lamp = put(root, new THREE.SphereGeometry(0.42, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd070 })), iron = cel(0x3c3440); put(root, C(0.5, 0.3, 0.3, 8), iron, [0, 0.45, 0]); put(root, C(0.3, 0.42, 0.16, 8), iron, [0, -0.42, 0]); put(root, C(0.05, 0.05, 1.6, 5), iron, [0, 1.2, 0]); put(root, B(5.6, 0.2, 0.2), iron, [0, 2, 0]);
+    const halo = put(root, new THREE.CircleGeometry(2.3, 28).rotateX(-Math.PI / 2), ringMat(0xffc860, 0.4), [0, -3.2, 0]), glow = put(root, new THREE.SphereGeometry(1.1, 12, 8), ringMat(0xffc860, 0.22)); lamp.castShadow = halo.castShadow = glow.castShadow = false;
+    return { root, sync: (_, t) => { const k = 1 + Math.sin(t * 7) * 0.06 + Math.sin(t * 17) * 0.04; glow.scale.setScalar(k); root.rotation.x = Math.sin(t * 1.3) * 0.05; } };
+  },
+  /** Glass over a hat you haven't earned, and a light round the foot for everything it wants. */
+  jar(q) {
+    const root = new THREE.Group(), dome = new THREE.Group(), brass = cel(0xd9a441), glass = new THREE.MeshBasicMaterial({ color: 0xbfeaf0, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }), glint = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }); root.add(dome);
+    put(dome, new THREE.LatheGeometry([[0.98, -0.8], [0.98, 0.45], [0.82, 0.85], [0.48, 1.12], [0, 1.22]].map(([x, y]) => new THREE.Vector2(x, y)), 24), glass).castShadow = false; put(dome, new THREE.CylinderGeometry(0.99, 0.99, 1.1, 6, 1, true, 0.5, 0.3).translate(0, -0.1, 0), glint).castShadow = false; put(dome, new THREE.CylinderGeometry(0.99, 0.99, 1.1, 3, 1, true, 0.95, 0.1).translate(0, -0.1, 0), glint).castShadow = false; put(dome, new THREE.SphereGeometry(0.16, 9, 7), brass, [0, 1.34, 0]); put(dome, new THREE.TorusGeometry(0.98, 0.07, 6, 26).rotateX(Math.PI / 2), brass, [0, -0.8, 0]);
+    put(root, C(1.12, 1.3, 0.24, 20), brass, [0, -0.96, 0]); const bulbs = Array.from({ length: q.size }, (_, i) => { const a = (i / q.size) * Math.PI * 2, m = new THREE.MeshBasicMaterial({ color: 0x5a3a2a }); put(root, new THREE.SphereGeometry(0.15, 8, 6), m, [Math.sin(a) * 1.24, -0.92, Math.cos(a) * 1.24]).castShadow = false; return m; });
+    return { root, sync: (p, t) => { root.rotation.y = 0; bulbs.forEach((m, i) => m.color.setHex(i < p.c ? 0xffe08a : 0x5a3a2a)); dome.position.y = p.a * 3.2; dome.rotation.z = p.b * Math.sin(t * 38) * 0.05; dome.visible = p.a < 0.98; glass.opacity = 0.2 * (1 - p.a); glint.opacity = 0.55 * (1 - p.a); } };
   },
 
   // ───────────── Sunport ─────────────
@@ -109,7 +125,8 @@ export const EXTRA: Record<string, (q: Prop) => Drawn> = {
   /** Hook and cables, from a container up to the crane. */
   load(q) {
     const root = new THREE.Group(), dark = cel(0x302d46), yellow = cel(0xd5a44c), lines = [-1, 1].flatMap((a) => [-1, 1].map((b) => put(root, taper([[a * 2.5, 0, b * 2], [a * 1.2, 1.8, b * 0.9], [0, 3.4, 0]], [0.05, 0.05, 0.05], 4), dark))); void lines; put(root, B(1, 0.8, 0.8), yellow, [0, 3.8, 0]); const rope = put(root, C(0.09, 0.09, 1, 5), dark), trolley = put(root, B(2.4, 1, 2), yellow);
-    return { root, sync: (p) => { const l = p.b - p.pos.y - 4.2; rope.scale.y = l; rope.position.y = 4.2 + l / 2; trolley.position.y = 4.2 + l; } };
+    const at = new THREE.Vector3(), rig = root.children.slice();
+    return { root, sync: (p, _t, _dt, cam) => { if (cam) { at.set(p.pos.x, cam.position.y, p.pos.z); const near = at.distanceTo(cam.position) < 6.5 && cam.position.y > p.pos.y - 1; for (const o of rig) o.visible = !near; } const l = p.b - p.pos.y - 4.2; rope.scale.y = l; rope.position.y = 4.2 + l / 2; trolley.position.y = 4.2 + l; } };
   },
   /** The crane itself: two rails overhead and a lot of paint. */
   gantry() {
@@ -122,7 +139,8 @@ export const EXTRA: Record<string, (q: Prop) => Drawn> = {
   surge(q) {
     const root = new THREE.Group(), g = new THREE.BoxGeometry(q.size * 2 - 0.1, 3.7, 3, 6, 5, 3).translate(0, 1.85, 0), p0 = g.getAttribute('position').clone(), water = put(root, g, cel(0x347fa3, { transparent: true, opacity: 0.88, emissive: 0x0e3a50 })), foam: THREE.Mesh[] = [];
     for (let i = 0; i < 14; i++) foam.push(put(root, new THREE.IcosahedronGeometry(0.5, 0), cel(0xeaf6f0))); const wake = put(root, new THREE.PlaneGeometry(q.size * 2 - 0.1, 12).rotateX(-Math.PI / 2), cel(0x68b4c4, { transparent: true, opacity: 0.6 }), [0, 0.12, -7]); wake.castShadow = false;
-    return { root, sync: (_, t) => { const a = water.geometry.getAttribute('position'); for (let i = 0; i < a.count; i++) { const y = p0.getY(i), z = p0.getZ(i); a.setZ(i, z + (y / 3.7) * 1.1 + Math.sin(t * 14 + y * 2 + p0.getX(i) * 2) * 0.16); } a.needsUpdate = true; foam.forEach((f, i) => { const k = i / 13; f.position.set((k - 0.5) * q.size * 1.9, i % 2 ? 3.7 + Math.sin(t * 17 + i) * 0.25 : 0.4 + Math.abs(Math.sin(t * 13 + i)) * 0.8, 1.6 + (i % 2 ? 0.9 : 0.4)); f.rotation.set(t * 9 + i, i, 0); }); } };
+    const mat = water.material as THREE.MeshToonMaterial, w = new THREE.Vector3();
+    return { root, sync: (_, t, _dt, cam) => { if (cam) { const d = Math.abs(root.getWorldPosition(w).z - cam.position.z); mat.opacity = 0.12 + 0.76 * Math.min(1, Math.max(0, d - 2) / 4); } const a = water.geometry.getAttribute('position'); for (let i = 0; i < a.count; i++) { const y = p0.getY(i), z = p0.getZ(i); a.setZ(i, z + (y / 3.7) * 1.1 + Math.sin(t * 14 + y * 2 + p0.getX(i) * 2) * 0.16); } a.needsUpdate = true; foam.forEach((f, i) => { const k = i / 13; f.position.set((k - 0.5) * q.size * 1.9, i % 2 ? 3.7 + Math.sin(t * 17 + i) * 0.25 : 0.4 + Math.abs(Math.sin(t * 13 + i)) * 0.8, 1.6 + (i % 2 ? 0.9 : 0.4)); f.rotation.set(t * 9 + i, i, 0); }); } };
   },
 
   // ───────────── The Lonesome Strip ─────────────

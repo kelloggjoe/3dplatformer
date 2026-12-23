@@ -10,6 +10,8 @@ Three hubs, twelve golden hats each. Any five hats open that hub's boss arena, w
 - A fall costs a few seconds, not the whole climb.
 - A hat that needs gear from a later boss is always one of the three secrets.
 - Every wall meant for running along has boot marks on it, from where feet land to where they leave. The one wall that leads to a patch has none.
+- A hat under a glass dome counts what you did, not where you are: one bulb per step, and the glass lifts when they're all lit. It closes the short cuts without a word of text.
+- Everything stands on something. Routes over water have piers, routes over streets have buildings under them.
 - Every hub is a place with a floor. The way down is somewhere you can stand, look up from and get back out of; only the deepest holes send you back.
 
 **Free play is on for now:** `rules.free` in `src/sim/adventure.ts` opens every hub and boss from the start and hands you the gear each hub expects. Set it to `false` to bring the five-hat gates back.

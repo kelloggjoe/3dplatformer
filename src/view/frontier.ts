@@ -3,7 +3,7 @@ import type { HubLevel } from '../sim/adventure';
 import { dress, type Skin } from '../sim/hubs/kit';
 import { circle, crag, facet, join, type Pt } from '../sim/hubs/crag';
 import { BRUSHES, canvas, cel, dice, fuse, glsl, painted, taper } from './paint';
-import { brink, FLOOR, floor, height, LAND, PEN, POND, RING, rocks, WRECK } from '../sim/hubs/canyon';
+import { brink, CACTI, FLOOR, floor, height, LAND, PEN, POND, RING, rocks, WRECK } from '../sim/hubs/canyon';
 import type { Stage } from './stage';
 
 /** Monument Valley in outer space: hot rock, cool shade, and a sky that is already half night. */
@@ -292,7 +292,7 @@ export class Frontier implements Stage {
       for (const [d, h, l] of [[1, 1.7, 1.7], [-1, 2.4, 1.2]].slice(0, 1 + (k % 2))) g.push(new THREE.CylinderGeometry(0.27, 0.27, 1.2, 6).rotateZ(Math.PI / 2).translate(d * 0.7, h, 0), new THREE.CylinderGeometry(0.28, 0.27, l, 6).translate(d * 1.25, h + l / 2 - 0.12, 0), new THREE.SphereGeometry(0.28, 6, 3, 0, 7, 0, 1.6).translate(d * 1.25, h + l - 0.12, 0));
       for (const q of g) green.push(facet(q.rotateY(k * 1.7).scale(s, s, s).translate(x, y, z)));
     };
-    const r = dice(91); for (let i = 0; i < 70; i++) { const a = r() * 6.3, d = 50 + r() * 110, x = Math.sin(a) * d - 10, z = Math.cos(a) * d - 10, q = 0.9 + r() * 1.5; if (bare(x, z, 3)) cactus(x, height(x, z), z, q, i); }
+    CACTI.forEach(([x, y, z, s], i) => cactus(x, y, z, s, i));
     for (const [x, z, s, k] of [[-44.6, 27, 1.1, 0], [37.4, 45.6, 1.2, 1], [47.4, 30, 0.9, 2], [-42.6, -31, 1.1, 3], [43.6, -30, 1, 4], [-28, 46, 0.8, 5]]) cactus(x, 0, z, s, k);
     for (const [x, y, z, s, k] of [[63.4, 18, -51.6, 1, 1], [79, 18, -52, 0.8, 2], [57.4, 1, 88, 1, 1], [73, 1, 58.6, 0.8, 0], [-136, 10, -11, 0.7, 1]]) cactus(x, y, z, s, k);
     const plants = new THREE.Mesh(join(green), cel(F.cactus)); plants.castShadow = true; this.root.add(plants);

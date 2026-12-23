@@ -1,4 +1,4 @@
-import { BLOCKS, CARS, DRUMS, LOTS, LOW, WALLS } from '../sim/hubs/hub3b';
+import { BINS, BLOCKS, CARS, DRUMS, LOTS, LOW, POSTS, WALLS } from '../sim/hubs/hub3b';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { HubLevel } from '../sim/adventure';
@@ -427,7 +427,7 @@ export class City implements Stage {
     const tower = (x: number, z: number, top: number, w: number, d: number, skin: Skin, y0 = -80) => { const g = new THREE.BoxGeometry(w, top - y0, d).toNonIndexed(); g.deleteAttribute('uv'); g.translate(x, (top + y0) / 2, z); towers.push(g); skins.push(skin); };
     // Under each roof the building it belongs to, stopping short of anywhere you can glide.
     const drum = (x: number, z: number, r: number, top: number, sides = 14) => { const g = new THREE.CylinderGeometry(r, r, top + 80, sides).toNonIndexed(); g.deleteAttribute('uv'); g.computeVertexNormals(); g.translate(x, (top - 80) / 2, z); towers.push(g); skins.push('deco'); };
-    drum(0, 2, 15, -4.6); drum(-72, 34, 15, -3.6, 10); drum(-54, -42, 19, -3.6, 12); drum(c.x, c.z, 7.6, c.y - 3.9, 16); drum(c.x, c.z, 11, -14, 16);
+    drum(0, 2, 15, -4.6); drum(-12.4, 21, 7.6, -4.6); drum(12.4, 21, 7.6, -4.6); drum(-72, 34, 15, -3.6, 10); drum(-54, -42, 19, -3.6, 12); drum(c.x, c.z, 7.6, c.y - 3.9, 16); drum(c.x, c.z, 11, -14, 16);
     for (const [q, t] of [[SIGNS[1], 48], [SIGNS[2], 40], [SIGNS[3], 44], [SIGNS[4], 37], [SIGNS[5], 44], [SIGNS[6], 37], [SIGNS[7], 43], [SIGNS[8], 45], [SIGNS[9], 49]] as const) {
       // Each big sign hangs on a stepped tower of its own.
       const b = q.at.clone().add(V(Math.sin(q.yaw), 0, Math.cos(q.yaw)).multiplyScalar(-9)), s = q.w * 0.72;
@@ -554,9 +554,16 @@ export class City implements Stage {
     }
     // Lamps with a pool of light each, bins, bollards, and cars nobody has moved in weeks.
     const pool = new THREE.MeshBasicMaterial({ color: 0xffb050, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending });
-    for (const [x, z] of [[-26, 62], [2, 72], [22, 64], [22, 100], [-8, 92], [18, 40], [21, 14], [-28, 14], [-36, 48], [-52, 58], [-84, 58], [-92, 24], [-60, 8], [-44, -8], [-24, -14], [-76, -18], [-82, -50], [-30, -36], [36, 70], [58, 104], [40, 104], [-24, 104], [-70, 106]]) if (open(x, z)) { add(g, new THREE.CylinderGeometry(0.12, 0.22, 6.4, 6), iron, x, LOW + 3.2, z); add(g, B(1.5, 0.14, 0.14), iron, x + 0.6, LOW + 6.3, z); add(g, new THREE.SphereGeometry(0.4, 8, 6), warm, x + 1.3, LOW + 6, z); add(lit, new THREE.CircleGeometry(4.2, 24).rotateX(-Math.PI / 2), pool, x + 1.3, LOW + 0.05, z); }
+    for (const [x, z] of POSTS) { add(g, new THREE.CylinderGeometry(0.12, 0.22, 6.4, 6), iron, x, LOW + 3.2, z); add(g, B(1.5, 0.14, 0.14), iron, x + 0.6, LOW + 6.3, z); add(g, new THREE.SphereGeometry(0.4, 8, 6), warm, x + 1.3, LOW + 6, z); add(lit, new THREE.CircleGeometry(4.2, 24).rotateX(-Math.PI / 2), pool, x + 1.3, LOW + 0.05, z); }
     for (const [x, z, a, c] of CARS) if (open(x, z)) { const f = new THREE.Group(), body = [stripeA, stripeB, cream][c]; f.position.set(x, LOW, z); f.rotation.y = a; add(f, B(2.2, 0.75, 5.2), body, 0, 0.75, 0); add(f, new THREE.SphereGeometry(1.05, 9, 5, 0, 7, 0, 1.6).scale(1, 0.8, 1.4), cel(0x3f8f9a, { emissive: 0x124048 }), 0, 1.1, -0.3); for (const s of [-1, 1]) { add(f, B(0.16, 0.9, 1.5), body, s * 1, 1.4, -2); for (const w of [-1.6, 1.6]) add(f, new THREE.CylinderGeometry(0.45, 0.45, 0.3, 10).rotateZ(Math.PI / 2), dark, s * 1, 0.42, w); add(f, B(0.4, 0.2, 0.1), warm, s * 0.7, 0.85, 2.62); add(f, B(0.4, 0.2, 0.1), tubes[1], s * 0.7, 0.85, -2.62); } g.add(f); }
-    for (let i = 0; i < 26; i++) { const x = -96 + r() * 122, z = -66 + r() * 172; if (!open(x, z) || open(x + 3, z) && open(x - 3, z) && open(x, z + 3) && open(x, z - 3)) continue; add(g, new THREE.CylinderGeometry(0.5, 0.42, 1.2, 9), i % 2 ? iron : stripeB, x, LOW + 0.6, z); add(g, new THREE.CylinderGeometry(0.56, 0.56, 0.14, 9), dark, x, LOW + 1.25, z); }
+    BINS.forEach(([x, z], i) => { add(g, new THREE.CylinderGeometry(0.5, 0.42, 1.2, 9), i % 2 ? iron : stripeB, x, LOW + 0.6, z); add(g, new THREE.CylinderGeometry(0.56, 0.56, 0.14, 9), dark, x, LOW + 1.25, z); });
+    // Under the plaza: brackets, a ring of lamps, pipes. Somebody built this.
+    for (let i = 0; i < 28; i++) { const a = (i / 28) * Math.PI * 2, x = Math.sin(a), y = Math.cos(a); add(g, B(0.7, 1.5, 10), iron, x * 20.6, -5.7, 14 + y * 20.6, a); add(g, B(0.7, 0.8, 5), iron, x * 19, -7.4, 14 + y * 19, a, 0.7); if (i % 2) add(g, new THREE.SphereGeometry(0.42, 8, 6), warm, x * 24, -5.5, 14 + y * 24); }
+    for (const [q, w] of [[22, 0.3], [18.6, 0.45]]) add(g, new THREE.TorusGeometry(q, w, 6, 48).rotateX(Math.PI / 2), stripeA, 0, -6.2, 14);
+    // Out past the last street, where nothing is lit: roofs, tanks and dead signs, a long way under two stacks of chips.
+    const dead = new THREE.Group(), slate = cel(0x24164a), roofc = cel(0x34235e), q = rnd(53);
+    for (let i = 0; i < 150; i++) { const x = -110 + (i % 15) * 14 + q() * 5, z = 132 + Math.floor(i / 15) * 13 + q() * 4, near = Math.min(Math.hypot(x - 12, z - 146), Math.hypot(x + 34, z - 182)), w = 9 + q() * 4, top = near < 10 ? -52 : Math.abs(x + 10) < 48 ? -43 - q() * 12 : -40 + q() * 34; add(dead, B(w, 70, 10), slate, x, top - 35, z); add(dead, B(w + 0.5, 0.6, 10.5), roofc, x, top, z); const k = i % 4; if (k === 0) { add(dead, new THREE.CylinderGeometry(1.5, 1.6, 2.6, 8), roofc, x, top + 2.6, z); add(dead, new THREE.ConeGeometry(1.8, 1.2, 8), slate, x, top + 4.5, z); } else if (k === 1) add(dead, B(3, 1.6, 2.4), roofc, x + 1, top + 0.8, z); else if (k === 2) add(dead, B(0.2, 5, 0.2), roofc, x, top + 2.5, z); if (q() < 0.16) add(dead, new THREE.PlaneGeometry(1.1, 1.5), panes[0], x, top - 3, z - 5.02, Math.PI); }
+    fuse(dead, true); this.root.add(dead);
     fuse(g, true); this.root.add(g); fuse(lit, true); this.root.add(lit);
     // Washing, lanterns: something strung over every crossing.
     const strings = new THREE.Group(); for (const [x0, z0, x1, z1, y] of [[-32, 14, -15, 8, -14], [29, 56, 6, 74, -15], [-46, 30, -30, 34, -19], [-20, 34, 0, 50, -17], [-99, 40, -86, 36, -15], [30, 94, 8, 111, -14], [-34, -20, -21, -30, -15], [-72, -58, -66, -71, -14]] as const) for (let i = 0; i <= 9; i++) { const t = i / 9, sag = Math.sin(t * Math.PI) * -2; add(strings, new THREE.SphereGeometry(0.34, 7, 5).scale(1, 1.25, 1), tubes[(i + (x0 & 3)) % 4 === 1 ? 1 : 2], x0 + (x1 - x0) * t, y + sag, z0 + (z1 - z0) * t); } fuse(strings, true); this.root.add(strings);

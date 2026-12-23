@@ -4,7 +4,7 @@ import type { HubLevel } from '../adventure';
 import { clean } from '../builder';
 import { Rail } from '../rail';
 import { Vulture } from './vulture';
-import { backstreets } from './hub3b';
+import { backstreets, LOW } from './hub3b';
 import { EAST, HubKit, NORTH, sector, SOUTH, V, WEST } from './kit';
 
 const mod = (x: number, n: number) => ((x % n) + n) % n;
@@ -48,6 +48,8 @@ export function buildHub3(): HubLevel {
     const p = front(a), f = k.frame(p.x, 0, p.z, a);
     k.paint('wood');
     f.block(0, 5.5, -w / 2, w / 2, -6, h);
+    // Each is the top of something that starts down on the street.
+    k.paint('deco'); f.block(0.3, 5.2, -w / 2 + 0.3, w / 2 - 0.3, LOW - 1, -6); k.paint('wood');
     if (kind === 'slots') { k.paint('steel'); f.block(-1.1, 0, -3.3, 3.3, 0, 2.3); }
     else k.pillar(f.P(-0.75, w / 2 - 0.9).x, 1.15, f.P(-0.75, w / 2 - 0.9).z, 0.6, 1.15, 10);
   }
@@ -90,7 +92,7 @@ export function buildHub3(): HubLevel {
     k.paint('wood');
     f.block(16, 25, -7, 7, -4, 8);
     k.paint('chip');
-    for (const [at, s, u] of [[48, 0, 0], [74, 7, 2]] as const) { f.round(at, s, u, 3.2, 3, 12); f.vent(at, s, u, 2.4, 16, 13); }
+    for (const [at, s, u] of [[48, 0, 0], [74, 7, 2]] as const) { f.round(at, s, u, 3.2, u - LOW + 24, 12); f.vent(at, s, u, 2.4, 16, 13); }
     // The target drifts from side to side.
     const place = f.P(108, 0, 7.2), side = f.P(108, 1).sub(f.P(108, 0)), at = (t: number) => Math.sin(t * 0.55) * 7;
     const pad = k.mover(new CylinderGeometry(3.6, 3.6, 1.2, 28), (t, b) => { b.pos.copy(place).addScaledVector(side, at(t)); }, 'chip');
@@ -275,17 +277,17 @@ export function buildHub3(): HubLevel {
   // ───────────── Three Point Landing (secret) ─────────────
   {
     k.paint('chip');
-    pillar(FIELD.x, FIELD.y, FIELD.z, 3.2, 4, 12);
+    pillar(FIELD.x, FIELD.y, FIELD.z, 3.2, FIELD.y - LOW + 1, 12);
     k.vent(FIELD.x, FIELD.y, FIELD.z, 2.4, 32, 13);
     const hat = k.hat({ id: 'point', name: 'Three Point Landing', secret: true, hint: 'The boss put up three gold statues of himself, one on the street, one on the tower, one by the roulette wheel. They all point at the same chip.', solve: 'Follow the three arms to where they cross, south-east past the street. Glide there from the big wind and ground pound that chip.', shown: false },
       rock(SPOT).add(V(0, 1.1, 0)), V(SPIRE.x + 8, 34, SPIRE.z + 2));
     for (let i = 0; i < 8; i++) {
       const p = rock(i);
-      if (i === SPOT) { k.mover(new CylinderGeometry(2.6, 2.2, 3 + (i % 3), 9).translate(0, -(3 + (i % 3)) / 2, 0), (_, b) => { b.pos.copy(p); }, 'chip'); k.stake(p, (a) => { a.say('boom', p); a.reveal(hat); }, true, 'blank'); continue; }
+      if (i === SPOT) { k.mover(new CylinderGeometry(2.6, 2.6, p.y - LOW + 1, 12).translate(0, -(p.y - LOW + 1) / 2, 0), (_, b) => { b.pos.copy(p); }, 'chip'); k.stake(p, (a) => { a.say('boom', p); a.reveal(hat); }, true, 'blank'); continue; }
       // The wrong ones don't take a pounding: a shake, then down they go for a while.
-      const h = 3 + (i % 3);
+      const h = p.y - LOW + 1;
       let hit = -1;
-      const m = k.mover(new CylinderGeometry(2.6, 2.2, h, 9).translate(0, -h / 2, 0), (t, b) => {
+      const m = k.mover(new CylinderGeometry(2.6, 2.6, h, 12).translate(0, -h / 2, 0), (t, b) => {
         const u = hit < 0 ? 0 : t - hit;
         b.pos.set(p.x + (u > 0 && u < 0.45 ? Math.sin(t * 60) * 0.06 : 0), p.y - (u < 0.45 ? 0 : u < 7 ? 20 * (u - 0.45) ** 2 : Math.max(0, 9 - u) * 30), p.z);
         if (u > 9) hit = -1;
@@ -306,8 +308,8 @@ export function buildHub3(): HubLevel {
 
   // The patch: as far as the poncho can possibly carry you, and then as far again.
   k.paint('chip');
-  pillar(12, -3, 146, 3.6, 4, 9);
-  pillar(-34, -21, 182, 3, 4, 9);
+  pillar(12, -3, 146, 3.6, 80, 12);
+  pillar(-34, -21, 182, 3, 62, 12);
   k.patch('Feather', V(-34, -19.8, 182), 'From the very top of the big wind, turn south and glide straight out into the haze to one lone casino chip. Then look south-west and down: there is a second one, out where nothing is lit. One jump, one glide, no second chances.');
   launcher(V(-32.4, -21, 180.6), V(0, 0.2, 30), 26, 4.6, NORTH);
   launcher(V(14, -3, 145), V(0, 0.2, 30), 22, 4, NORTH);

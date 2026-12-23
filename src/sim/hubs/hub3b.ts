@@ -19,7 +19,7 @@ export const WALLS: [number, number, number, number, number][] = [];
 }
 /** Things in the way: x0, z0, x1, z1, top. */
 export const BLOCKS: [number, number, number, number, number][] = [[-46, 6, -32, 20, -14], [-30, 26, -20, 40, -19], [-50, 24, -38, 33, -20.5], [-96, -12, -84, 4, -12], [14, 74, 26, 84, -20], [44, 72, 56, 78, -22]];
-export const DRUMS: [number, number, number, number][] = [[0, 2, 15, -4.6], [-72, 34, 15, -3.6], [-54, -42, 19, -3.6]];
+export const DRUMS: [number, number, number, number][] = [[0, 2, 15, -4.6], [-12.4, 21, 7.6, -4.6], [12.4, 21, 7.6, -4.6], [-72, 34, 15, -3.6], [-54, -42, 19, -3.6]];
 export const REELS = [0, 1, 2].map((i) => V(-6 + i * 7, LOW, 106.5)), SEVEN = 4, BEATS = [0.62, 0.52, 0.44];
 export const reel = (t: number, i: number) => Math.floor(mod(t / BEATS[i] + i * 1.7, 5));
 /** Red and Black: x, z, height, and colour. 2 is always there. */
@@ -32,6 +32,9 @@ export const DIE = { x: -65, z: 76, size: 5, turns: 5, rest: 1.15, roll: 0.62 };
 export const NEON = V(27.6, LOW, 44);
 export const arm = (t: number, i: number) => { const u = 0.5 - 0.5 * Math.cos(t * 0.85 + i * Math.PI); return i ? [4.2 + Math.sin(u * 2.6) * 2.4, 2.6 + u * 7.6] : [-4.2 - Math.sin(u * 2.6) * 2.4, 9.6 + u * 8.4]; };
 
+/** Street lamps, and bins by the walls. */
+export const POSTS = [[-26, 62], [2, 72], [22, 64], [22, 100], [-8, 92], [15, 45], [-36, 48], [-52, 58], [-84, 58], [-92, 24], [-60, 8], [-44, -8], [-24, -14], [-76, -18], [-82, -50], [-30, -36], [36, 70], [58, 104], [40, 104], [-24, 104], [-70, 106]];
+export const BINS = [[-47, 13], [-31, 17], [-37, 32], [-83, -6], [13, 81], [27, 76], [-6, 107.6], [15.4, 107.6], [-97.6, 40], [-97.6, -20], [27.4, 58], [27.6, 24], [-22.4, -40], [-22.6, -62], [57, 76], [-86, 109], [-40, 109], [48, 109]];
 /** Parked, for years: where, which way, and what colour. */
 export const CARS = [[44, 105, 1.5, 0], [25, 6, 0.1, 1], [-50, 62, 1.6, 2], [-97, 14, 0, 1], [-82, -44, 0.2, 0], [58, 92, 0, 2], [-24, 48, 1.5, 0], [17, 103, 0.2, 1]] as const;
 export function backstreets(k: HubKit) {
@@ -42,6 +45,8 @@ export function backstreets(k: HubKit) {
   WALLS.forEach(([x0, z0, x1, z1, top], i) => { k.paint(i % 3 === 1 ? 'street' : 'deco'); box(x0, LOW - 8, z0, x1, top, z1); });
   BLOCKS.forEach(([x0, z0, x1, z1, top], i) => { k.paint(i % 2 ? 'deco' : 'street'); box(x0, LOW, z0, x1, top, z1); });
   k.paint('clear'); for (const [x, z, a] of CARS) { const w = Math.abs(Math.cos(a)) > 0.7 ? [1.1, 2.6] : [2.6, 1.1]; box(x - w[0], LOW, z - w[1], x + w[0], LOW + 1.15, z + w[1]); }
+  for (const [x, z] of POSTS) box(x - 0.2, LOW, z - 0.2, x + 0.2, LOW + 6.4, z + 0.2);
+  for (const [x, z] of BINS) k.pillar(x, LOW + 1.3, z, 0.55, 1.4, 8);
   for (const [x, z, r, top] of DRUMS) pillar(x, top, z, r, top - LOW, 14);
   pillar(-50, 24, 96, 10, 24 - LOW, 8);
   for (const [x, z, yaw, w] of [[-27, 47, 2.35, 13], [-88, 62, 2.3, 14], [-86, -66, 0.9, 13]]) for (const s of [-0.3, 0.3]) { const a = x + Math.cos(yaw) * s * w - Math.sin(yaw) * 0.4, b = z - Math.sin(yaw) * s * w - Math.cos(yaw) * 0.4; box(a - 0.35, LOW, b - 0.35, a + 0.35, LOW + 14, b + 0.35); }
@@ -56,14 +61,14 @@ export function backstreets(k: HubKit) {
   // ───────────── Triple Seven ─────────────
   {
     k.paint('steel'); box(-12, LOW - 1, 108, 14, LOW + 13, 111.5);
-    const stopped = [false, false, false], props = REELS.map((r, i) => { const q = k.prop('reel', r, 1); q.c = i; return q; });
+    const order: number[] = [], stopped = [false, false, false], props = REELS.map((r, i) => { const q = k.prop('reel', r, 1); q.c = i; return q; });
     const hat = k.hat({ id: 'sevens', name: 'Triple Seven', hint: 'South end of the back streets, the biggest slot machine in the world is still running.', solve: 'Three reels, three buttons. Watch one go round and learn its beat, then ground pound its button as the 7 comes up. Get all three.', shown: false },
       V(1, LOW + 1.4, 102), V(1, LOW, 92));
     REELS.forEach((r, i) => k.stake(r.clone().setZ(97), (a) => {
       if (stopped[i] || a.has(hat) || hat.shown) return;
-      // The jump takes a moment, so a hair early or late still counts.
-      if (![0, -0.13, 0.1].some((e) => reel(a.time + e, i) === SEVEN)) { a.say('bonk', r); return; }
-      stopped[i] = true; a.say('star', r, stopped.filter(Boolean).length); if (stopped.every(Boolean)) a.reveal(hat);
+      // The jump takes a moment, so a hair early or late still counts. A miss sets the last one spinning again.
+      if (![0, -0.13, 0.1].some((e) => reel(a.time + e, i) === SEVEN)) { a.say('bonk', r); const last = order.pop(); if (last !== undefined) stopped[last] = false; return; }
+      stopped[i] = true; order.push(i); a.say('star', r, stopped.filter(Boolean).length); if (stopped.every(Boolean)) a.reveal(hat);
     }, true, 'button'));
     const pads = k.stakes.slice(-3);
     k.scripts.push((a) => {
@@ -76,12 +81,15 @@ export function backstreets(k: HubKit) {
   {
     let red = true;
     const cards = FELT.map(([x, z, y, c], i) => { const q = k.prop('felt', V(x, LOW + y, z), 1); q.c = c; const m = k.mover(new BoxGeometry(3.6, 0.6, 3.6).translate(0, -0.3, 0), (_, b) => { b.pos.set(x, LOW + y, z); }, 'none'); return { q, m, c, i }; });
-    k.hat({ id: 'felt', name: 'Red and Black', hint: 'There is a hole in the road south of town. The way over it changes its mind every time you jump.', solve: 'Red squares and black squares swap each time you jump, so jump off one and the next will be there when you land. The gold ones never go: hop on the spot there if you need the other colour.' },
+    const hat = k.hat({ id: 'felt', name: 'Red and Black', hint: 'There is a hole in the road south of town. The way over it changes its mind every time you jump.', solve: 'Red squares and black squares swap each time you jump, so jump off one and the next will be there when you land. The gold ones never go: hop on the spot there if you need the other colour.' },
       V(-50.4, LOW + 7.4, 72.2), V(-15.5, LOW, 80));
+    k.jar(hat, 4); const stood = new Set<number>();
     k.paint('deco'); box(-53, LOW - 6, 70, -48.6, LOW + 6.2, 74.4);
     k.scripts.push((a) => {
       const p = a.p.pos, here = p.x > -56 && p.x < -12 && p.z > 68 && p.z < 90 && p.y < LOW + 14;
       if (here) { for (const e of a.now) if (e.type === 'jump') { red = !red; a.say('tick', p, red ? 1 : 0); } if (a.p.grounded && p.x > -18 && p.y < LOW + 0.5) red = true; }
+      if (a.p.grounded) { const i = cards.findIndex((q) => q.m === a.p.ground); if (i >= 0) stood.add(i); else if (p.y < LOW + 1) stood.clear(); }
+      a.earn(hat, stood.size);
       for (const { q, m, c } of cards) { const on = c === 2 || (c === 0) === red; m.off = !on; q.a += ((on ? 1 : 0) - q.a) * 0.25; }
     });
   }
@@ -91,14 +99,17 @@ export function backstreets(k: HubKit) {
     k.paint('steel'); box(-68.8, LOW, -72, -66.4, LOW + 14, -58);
     const hat = k.hat({ id: 'lights', name: 'Lights Out', hint: 'Behind the ballroom they do not like visitors. Somebody is always sweeping the alley with a light.', solve: 'From the launch pad behind the tower, go north up the alley and round behind the ballroom. Wait for each searchlight to swing away, then run through where it was.' },
       V(-63, LOW + 1.2, -66.4), V(-27, LOW, -20));
+    k.jar(hat, 5); const past = new Set<number>();
     const spots = LAMPS.map((_, i) => k.prop('beam', lampAt(0, i, V(0, 0, 0)), BEAM)), q = V(0, 0, 0); let seen = 0;
     k.scripts.push((a) => {
       const p = a.p.pos, done = a.has(hat); let lit = false;
       spots.forEach((s, i) => { lampAt(a.time, i, q); s.pos.copy(q); s.on = !done; if (!done && Math.hypot(p.x - q.x, p.z - q.z) < BEAM && p.y < LOW + 6) lit = true; });
+      // It counts if you came the way they're watching.
+      if (a.p.grounded && p.y < LOW + 2) { spots.forEach((s, i) => { if (Math.hypot(p.x - (LAMPS[i].a.x + LAMPS[i].b.x) / 2, p.z - (LAMPS[i].a.z + LAMPS[i].b.z) / 2) < 6) past.add(i); }); if (p.z > -16) past.clear(); a.earn(hat, past.size); }
       if (lit && !seen) a.say('tick', p, 2);
       seen = lit ? seen + TICK : Math.max(0, seen - TICK * 0.5);
       for (const s of spots) s.a = lit ? 1 : 0;
-      if (seen > 0.16) { seen = 0; a.p.safe.set(-27, LOW, -19); a.p.facing = NORTH; a.zap(); }
+      if (seen > 0.16) { seen = 0; past.clear(); a.earn(hat, 0); a.p.safe.set(-27, LOW, -19); a.p.facing = NORTH; a.zap(); }
     });
   }
 
@@ -122,10 +133,13 @@ export function backstreets(k: HubKit) {
     k.paint('steel'); for (const s of [-1.6, 1.6]) box(-94.5, LOW - 1.6, D.z + s - 0.25, -59, LOW - 1, D.z + s + 0.25);
     k.spring(-58, LOW, D.z, 6.5);
     k.paint('deco'); box(-99.9, LOW - 1, 71, -94, LOW + 6, 81);
-    k.hat({ id: 'die', name: 'Loaded Dice', hint: 'A die the size of a house, on rails over a hole in the road, by the west wall. It rolls when somebody sits on it.', solve: 'Take the spring up onto the die. It shakes, then tips forward: jump just as it goes over, and land on top again. Five rolls takes you to the ledge.' },
+    const hat = k.hat({ id: 'die', name: 'Loaded Dice', hint: 'A die the size of a house, on rails over a hole in the road, by the west wall. It rolls when somebody sits on it.', solve: 'Take the spring up onto the die. It shakes, then tips forward: jump just as it goes over, and land on top again. Five rolls takes you to the ledge.' },
       V(-97, LOW + 7.2, D.z), V(-57, LOW, D.z + 6));
+    k.jar(hat, 4); const rode = new Set<number>();
     k.scripts.push((a) => {
       const p = a.p, on = p.grounded && p.ground === m;
+      if (on && clock > 0) rode.add(base0 + dir * Math.floor(clock / T)); else if (p.grounded && !on && p.pos.y < LOW + 1) rode.clear();
+      a.earn(hat, rode.size);
       if (on && clock < 0) { clock = 0; a.say('tick', m.pos, 0); }
       // Still sitting there when it goes over: off you come.
       if (tip && !p.grounded && p.vel.y <= 0.1 && Math.abs(p.pos.x - prop.pos.x) < h + 0.6 && Math.abs(p.pos.z - D.z) < h && Math.abs(p.pos.y - (LOW - 1 + D.size)) < 0.5) { p.knock(2, p.pos.z > D.z ? 9 : -9, 7); a.say('bonk', p.pos); }
@@ -142,10 +156,12 @@ export function backstreets(k: HubKit) {
     // Belt, shoulders and hat brim: glass tubes, thick enough to stand on.
     box(N.x - 2.6, LOW + 9.2, N.z + 1.2, N.x + 1.4, LOW + 9.8, N.z + 3.6);
     box(N.x - 2.8, LOW + 19.4, N.z - 4.6, N.x + 1.4, LOW + 20, N.z + 4.6);
-    for (const i of [0, 1]) k.mover(new BoxGeometry(3, 0.6, 3).translate(0, -0.3, 0), (t, b) => { const [s, y] = arm(t, i); b.pos.set(N.x - 1.4, LOW + y, N.z + s); prop.path![i].set(0, y, s); }, 'none');
+    const hands = [0, 1].map((i) => k.mover(new BoxGeometry(3, 0.6, 3).translate(0, -0.3, 0), (t, b) => { const [s, y] = arm(t, i); b.pos.set(N.x - 1.4, LOW + y, N.z + s); prop.path![i].set(0, y, s); }, 'none'));
     prop.path = [V(0, 0, 0), V(0, 0, 0)];
-    k.hat({ id: 'neon', name: 'Neon Cowboy', hint: 'He waves at everybody who comes down the back streets. Up close, those arms are big enough to stand on.', solve: 'Step onto his low hand at the bottom of its wave, ride it to the top and jump across to his belt. Catch the other hand there, ride it up, and jump onto the brim of his hat.' },
+    const hat = k.hat({ id: 'neon', name: 'Neon Cowboy', hint: 'He waves at everybody who comes down the back streets. Up close, those arms are big enough to stand on.', solve: 'Step onto his low hand at the bottom of its wave, ride it to the top and jump across to his belt. Catch the other hand there, ride it up, and jump onto the brim of his hat.' },
       V(N.x - 0.6, LOW + 21.3, N.z), V(N.x - 9, LOW, N.z + 6));
+    k.jar(hat, 2); const held = new Set<number>();
+    k.scripts.push((a) => { if (!a.p.grounded) return; const i = hands.findIndex((m) => m === a.p.ground); if (i >= 0) held.add(i); else if (a.p.pos.y < LOW + 1) held.clear(); a.earn(hat, held.size); });
     launcher(V(N.x - 0.6, LOW + 20, N.z + 3.4), V(12, 0.2, 30), 8, 2.2, NORTH);
   }
 }

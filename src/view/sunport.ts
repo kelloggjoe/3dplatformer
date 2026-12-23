@@ -4,7 +4,7 @@ import { BLOCKS, STALLS } from '../sim/hubs/hub2';
 import { dress, type Skin } from '../sim/hubs/kit';
 import { facet, join } from '../sim/hubs/crag';
 import { BRUSHES, canvas, cel, dice, fuse, glsl, painted } from './paint';
-import { QUAY, SEA } from '../sim/hubs/hub2b';
+import { ALCOVES, BARRELS, BOLLARDS, DRAIN, POSTS, QUAY, SEA } from '../sim/hubs/hub2b';
 import type { Stage } from './stage';
 
 /** Harbour town at midday, under an orange sky. */
@@ -311,13 +311,13 @@ export class Sunport implements Stage {
       const c = new THREE.CatmullRomCurve3(pts.map((p) => V(...p))), n = Math.round(c.getLength() / 7), g = new THREE.Group(), q = new THREE.Vector3(), t = new THREE.Vector3();
       for (let i = 0; i < n; i++) { c.getPointAt((i + 0.5) / n, q); c.getTangentAt((i + 0.5) / n, t); const a = Math.atan2(t.x, t.z), l = c.getLength() / n + 0.4, put = (geo: THREE.BufferGeometry, m: THREE.Material, y: number) => { const o = new THREE.Mesh(geo, m); o.position.set(q.x, q.y + y, q.z); o.rotation.y = a; o.castShadow = cast; g.add(o); };
         put(new THREE.BoxGeometry(w, 0.7, l), pale, -0.35); for (const s of [-1, 1]) { put(new THREE.BoxGeometry(0.4, 1.3, l).translate((s * w) / 2, 0, 0), iron, -0.3); put(new THREE.BoxGeometry(0.16, 0.2, l).translate((s * w) / 5, 0, 0), dark, 0.1); }
-        if (i % legs === 0) { const h = q.y - SEA; put(new THREE.BoxGeometry(w * 0.4, h, 1.6), pale, -h / 2 - 0.6); put(new THREE.BoxGeometry(w * 1.05, 1.2, 1.8), pale, -1.2); put(new THREE.BoxGeometry(0.2, 5, 0.2).translate(w / 2, 0, 0), dark, 2.4); put(new THREE.BoxGeometry(w * 0.6, 0.14, 0.14).translate(w / 5, 0, 0), dark, 4.6); } }
+        if (i % legs === 0) { const deck = q.x > -40 && q.x < 48 && q.z > -26 && q.z < 52, h = q.y - (deck ? -0.4 : SEA); put(new THREE.BoxGeometry(w * 0.4, h, 1.6), pale, -h / 2 - 0.6); put(new THREE.BoxGeometry(w * 1.05, 1.2, 1.8), pale, -1.2); put(new THREE.BoxGeometry(0.2, 5, 0.2).translate(w / 2, 0, 0), dark, 2.4); put(new THREE.BoxGeometry(w * 0.6, 0.14, 0.14).translate(w / 5, 0, 0), dark, 4.6); } }
       root.add(g); return c;
     };
     // Over the back of the plaza, so its trains drag their shadows across you.
     const high = track([[-260, 36, 96], [-120, 36, 72], [-40, 36, 49.4], [20, 36, 48.6], [70, 36, 53], [150, 36, 50], [280, 36, 30]], 5, 4, true);
     const bay = track([[-290, 6, -70], [-170, 8, -160], [-70, 9, -226], [50, 9, -232], [130, 12, -150], [180, 14, -40], [210, 14, 60], [290, 16, 130]], 6, 5);
-    const low = track([[60, -10, 260], [58, -10, 150], [56, -9, 90], [68, -9, -4], [66, -8, -60], [80, -8, -160], [110, -8, -290]], 5, 4);
+    const low = track([[60, 6, 260], [58, 6, 150], [57, 6, 90], [68, 6, -4], [66, 6, -60], [80, 6, -160], [110, 6, -290]], 5, 4);
     fuse(root, true); root.traverse((o) => { o.receiveShadow = true; }); this.root.add(root);
     const coach = (n: number, len: number) => {
       const g = new THREE.Group(), cream = cel(0xefe4c8), red = cel(H.crimson), glass = cel(0x3a4a66), roof = cel(0x9aa0a8), lamp = new THREE.MeshBasicMaterial({ color: 0xffe9a8 });
@@ -398,11 +398,15 @@ export class Sunport implements Stage {
     for (const [x, z, a] of [[-34, -76, 0.7], [30, -72, -0.5], [71, -30, 1.2], [-72, 60, 0.3], [18, 93, 2]]) { const g = at(x, SEA, z, a); put(C(2.4, 2.4, 14, 10).rotateX(E), a > 1 ? turq : red, 0, 1.4, 0, 0, 0, 0.1, g); put(C(1, 1, 3, 9), dark, 0, 4, 4, 0, 0, 0.1, g); put(B(5, 4.4, 5), steel, 0, 2.4, -7, 0, 0, 0.12, g); for (let i = 0; i < 3; i++) put(C(1.6, 1.6, 0.4, 12).rotateZ(E), dark, 2.4, 0.8, i * 4 - 3, 0, 0, 0, g); }
     // ── The dockside: bollards, lamps, nets, barrels, and two ships tied up ──
     const Q = QUAY, bollard = (x: number, z: number) => { put(C(0.3, 0.42, 0.8, 8), dark, x, Q + 0.4, z); put(C(0.5, 0.5, 0.22, 8), dark, x, Q + 0.85, z); };
-    for (let z = -12; z < 98; z += 11) bollard(-61, z); for (let z = -55; z < 98; z += 11) bollard(61, z); for (let x = -18; x < 60; x += 11) bollard(x, -59); for (let x = 14; x < 56; x += 10) { bollard(x, 69.2); bollard(x, 101); } for (const z of [73, 83, 93]) bollard(9.2, z);
+    for (const [x, z] of BOLLARDS) bollard(x, z);
     const lampAt = (x: number, z: number, a = 0) => { const g = at(x, Q, z, a); put(C(0.13, 0.2, 6.4, 7), steel, 0, 3.2, 0, 0, 0, 0, g); put(B(1.8, 0.16, 0.16), steel, 0.8, 6.3, 0, 0, 0, 0, g); put(new THREE.SphereGeometry(0.42, 9, 7), glow, 1.6, 6, 0, 0, 0, 0, g); put(C(0.2, 0.6, 0.3, 8), dark, 1.6, 6.4, 0, 0, 0, 0, g); };
-    for (const [x, z, a] of [[-60, 12, 0], [-60, 38, 0], [-60, 70, 0], [-44, -6, 3.14], [-6, 66, 0], [6, 88, 3.14], [30, 56, 1.57], [58, 66, 3.14], [60, 20, 3.14], [60, -32, 3.14], [36, -30, 1.57], [0, -30, -1.57], [-20, -44, 0], [-34, 58, 0], [-13, 55, 0]]) lampAt(x, z, a);
+    for (const [x, z, a] of POSTS) lampAt(x, z, a);
     const barrels = (x: number, z: number) => { for (const [a, b, c, h] of [[0, 0, 0, 0], [1.1, 0.3, 1, 0], [0.4, 1.1, 2, 0]] as const) { put(C(0.48, 0.48, 1.2, 10), [red, turq, yellow][c], x + a, Q + 0.6 + h, z + b); put(C(0.52, 0.52, 0.12, 10), dark, x + a, Q + 0.9 + h, z + b); } };
-    for (const [x, z] of [[-59, 57], [-37, 56], [-1.6, 98], [24, 54], [58.6, 52], [59, -20], [38, -57], [-22, -30], [-41, 14], [-34.6, -12], [34, 28]]) barrels(x, z);
+    for (const [x, z] of BARRELS) barrels(x, z);
+    // The drain: ribs overhead, a rusty pipe along the roof, and a lamp over every place to stand.
+    for (let z = DRAIN.end + 2; z < DRAIN.mouth; z += 4) { put(B(DRAIN.half * 2, 0.5, 0.7), cream, DRAIN.x, -6.25, z); for (const e of [-1, 1]) put(B(0.4, 1, 0.7), cream, DRAIN.x + e * (DRAIN.half - 0.2), -6.6, z); }
+    put(C(0.28, 0.28, DRAIN.mouth - DRAIN.end, 8), dark, DRAIN.x - 1.7, -6.7, (DRAIN.mouth + DRAIN.end) / 2, 0, Math.PI / 2);
+    for (const [z, e] of ALCOVES) { put(new THREE.SphereGeometry(0.34, 9, 7), glow, DRAIN.x + e * (DRAIN.half + 1.4), -6.7, z); put(C(0.42, 0.42, 0.2, 9), dark, DRAIN.x + e * (DRAIN.half + 1.4), -6.3, z); }
     // Nets drying on frames.
     for (const [x, z, a] of [[-58.6, 16, 1.57], [-14, 96.5, 0], [57, 80, 1.57]]) { const g = at(x, Q, z, a); for (const s of [-3, 3]) put(C(0.1, 0.12, 3.4, 6), wood, s, 1.7, 0, 0, 0, 0, g); put(C(0.07, 0.07, 6.4, 5).rotateZ(E), wood, 0, 3.3, 0, 0, 0, 0, g); for (let i = 0; i < 13; i++) put(B(0.05, 2.5, 0.05), cream, -2.8 + i * 0.46, 2, Math.sin(i) * 0.1, 0, 0, 0.3, g); for (let i = 0; i < 6; i++) { put(B(5.8, 0.05, 0.05), cream, 0, 0.9 + i * 0.44, 0.05, 0, 0, 0, g); put(new THREE.SphereGeometry(0.17, 6, 5), red, -2.6 + i, 0.75, 0.1, 0, 0, 0, g); } }
     for (const [x, z, a, l] of [[-72, 20, 0, 46], [73, 74, Math.PI, 40]]) { const g = at(x, SEA, z, a), w = 13, sh = new THREE.Shape(); sh.moveTo(-w / 2, -l / 2); sh.lineTo(w / 2, -l / 2); sh.lineTo(w / 2, l * 0.28); sh.quadraticCurveTo(w * 0.42, l * 0.44, 0, l * 0.58); sh.quadraticCurveTo(-w * 0.42, l * 0.44, -w / 2, l * 0.28); sh.closePath();

@@ -36,6 +36,8 @@ export interface Hat {
   /** Where to stand to begin. */
   at: Vector3;
   prop: Prop;
+  /** Under glass until it's earned, whichever way you got to it. */
+  jar?: Prop;
 }
 
 /** A secret on top of the seven: found ones are sewn onto the cowboy hat. */
@@ -199,6 +201,11 @@ export class Adventure extends Game {
       h.prop.a = had ? 1 : 0;
       h.prop.pos.copy(h.pos);
       h.prop.yaw += TICK * 1.8;
+      if (h.jar) {
+        const j = h.jar; j.pos.copy(h.pos); j.on = h.shown && !(had && j.a > 0.99); j.b = Math.max(0, j.b - TICK * 2);
+        if (had || j.c >= j.size) j.a = Math.min(1, j.a + TICK * 2.2);
+        else { if (!j.b && h.pos.distanceTo(tmp.copy(p.pos).setY(p.pos.y + 0.8)) < 1.8) { j.b = 1; this.say('tick', h.pos, 2); } continue; }
+      }
       if (had || !h.shown || h.pos.distanceTo(tmp.copy(p.pos).setY(p.pos.y + 0.8)) > 1.45) continue;
       this.progress.hats.push(h.id);
       this.say('hat', h.pos, this.found, h.name);
@@ -213,6 +220,13 @@ export class Adventure extends Game {
     if (!q.prop.on || q.pos.distanceTo(tmp.copy(this.p.pos).setY(this.p.pos.y + 0.8)) > 1.4) return;
     this.progress.patches[i] = true;
     this.say('patch', q.pos, i, q.name);
+  }
+
+  /** So many of the things that lift a hat's glass are done. Lights round the foot of it keep count. */
+  earn(h: Hat, n: number) {
+    const j = h.jar!; if (j.c >= j.size || n === j.c) return;
+    if (n > j.c) this.say('star', this.p.pos, Math.min(n, 5));
+    j.c = Math.min(n, j.size); if (j.c >= j.size) this.say('open', h.pos, 0);
   }
 
   reveal(h: Hat) { if (!h.shown) { h.shown = true; this.say('reveal', h.pos); } }
