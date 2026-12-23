@@ -46,12 +46,14 @@ export interface Boss {
   hp: number;
   readonly max: number;
   start: Vector3; facing: number;
-  /** One line on how to win, shown as the fight begins and after losing it. */
+  /** One line on how to win, for the pause menu. */
   tip: string;
   /** Where the camera should help you look. */
   focus: Vector3;
   reset(a: Adventure): void;
   update(a: Adventure): void;
+  /** Camera moves for its entrance: from, to, looking at, seconds. */
+  intro(): { from: Vector3; to: Vector3; look: Vector3; hold: number }[];
   /** Put the arena back to how it looks when nobody is fighting. */
   rest(a: Adventure): void;
   /** Somewhere sound to stand after a fall. */

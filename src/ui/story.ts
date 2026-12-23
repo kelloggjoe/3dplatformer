@@ -1,5 +1,5 @@
-import type { Adventure, Hat, Progress } from '../sim/adventure';
-import { HEARTS, NEEDED } from '../sim/adventure';
+import type { Adventure, Progress } from '../sim/adventure';
+import { HEARTS } from '../sim/adventure';
 
 import { HUB_COUNT } from '../sim/hubs';
 
@@ -16,24 +16,25 @@ const show = (e: HTMLElement, on: boolean) => { if (e.hidden === on) e.hidden = 
 /** Everything on screen that belongs to the adventure: hats, hearts, the boss, captions and the hat list. */
 export class StoryUI {
   private bannerT = 0;
-  private near: Hat | null = null;
-  private seen = new Set<string>();
 
-  banner(title: string, sub: string, hold = 3, kind = '') {
+  /** The only announcement there is: once on reaching a hub, once as a boss makes its entrance. */
+  banner(title: string, hold = 3, kind = '') {
     const b = $('banner');
-    b.replaceChildren(el('b', '', title), el('span', '', sub));
+    b.replaceChildren(el('b', '', title));
     b.className = `on ${kind}`;
     this.bannerT = hold;
   }
 
-  update(real: number, a: Adventure | null, playing: boolean) {
+  /** The count hops when it goes up. */
+  bump() { const t = $('tally'); t.classList.remove('bump'); void t.offsetWidth; t.classList.add('bump'); }
+
+  update(real: number, a: Adventure | null) {
     show($('story'), !!a);
     if (this.bannerT > 0 && (this.bannerT -= real) <= 0) $('banner').classList.remove('on');
     if (!a) return;
-    const left = NEEDED - a.found, fight = a.mode === 'fight', { hub } = a;
+    const fight = a.mode === 'fight', { hub } = a;
     set($('hatCount'), `${a.found} / ${hub.hats.length}`);
     show($('tally'), !fight);
-    set($('goal'), a.beaten ? hub.exit.how : a.open ? `The ${hub.arena.name} is open` : `${left} more ${left === 1 ? 'hat opens' : 'hats open'} the ${hub.arena.name}`);
     show($('fight'), fight);
     if (fight) {
       const b = hub.boss;
@@ -51,10 +52,6 @@ export class StoryUI {
       $('timer').style.setProperty('--k', String(a.clock.left / a.clock.total));
       $('timer').classList.toggle('late', a.clock.left < 5);
     }
-    // Arriving somewhere: its name, and what to do there.
-    if (!playing) return;
-    const p = a.p.pos, h = hub.hats.find((q) => !q.secret && !a.has(q) && Math.hypot(q.at.x - p.x, q.at.z - p.z) < q.near && Math.abs(q.at.y - p.y) < 3) ?? null;
-    if (h !== this.near) { this.near = h; if (h && !this.seen.has(h.id) && a.mode === 'explore') { this.seen.add(h.id); this.banner(h.name, h.hint, 4.5, 'place'); } }
   }
 
   /** The hat list, shown whenever the game is paused inside a hub. */
@@ -69,7 +66,11 @@ export class StoryUI {
     t.append(el('b', '', a.progress.patches[i] ? PATCH_NAMES[i] : 'Patch'), el('span', '', a.progress.patches[i] ? 'Sewn onto your hat.' : 'Every hub hides one patch for your hat, somewhere hard to reach.'));
     li.append(el('i'), t);
     $('hatTitle').textContent = `${a.hub.name}: ${a.found} of ${a.hub.hats.length} hats`;
-    $('hatList').replaceChildren(...found, li);
+    // How the boss and the gear work, for anyone who looks.
+    const { boss, arena, gear, exit } = a.hub, more = el('li', a.beaten ? 'got' : ''), m = el('div');
+    m.append(el('b', '', a.beaten ? gear.name : boss.name), el('span', '', a.beaten ? `${gear.how}. ${exit.how}.` : a.open || a.mode === 'fight' ? `${boss.tip}.` : `Any five hats open the ${arena.name}.`));
+    more.append(el('i'), m);
+    $('hatList').replaceChildren(...found, li, more);
   }
 
   /** Hub buttons for the menu. */

@@ -41,7 +41,6 @@ export class Frame {
   rail(...pts: L3[]) { const r = new Rail(pts.map((p) => this.P(...p))); this.k.rails.push(r); return r; }
   vent(f: number, s: number, u: number, r = 2.3, height = 13, speed = 13) { const p = this.P(f, s, u); return this.k.vent(p.x, p.y, p.z, r, height, speed); }
   beam(a: L3, b: L3, on?: Laser['on'], move?: Laser['move']) { return this.k.laser(this.P(...a), this.P(...b), on, move); }
-  sign(text: string, sub?: string, f = 0, s = 0, u = 0, size = 0.7) { this.k.signs.push({ text, sub, pos: this.P(f, s, u + 0.02), yaw: this.h, size, flat: true }); }
   spring(f: number, s: number, u: number, height: number) { const p = this.P(f, s, u); this.k.spring(p.x, p.y, p.z, height); }
 }
 

@@ -9,7 +9,7 @@ const UP = V(0, 1, 0), X = V(1, 0, 0), spin = new Quaternion();
 
 /** Dry Gulch: a town on a mesa. Jumps, the roll, the lasso and drones. */
 export function buildHub1(): HubLevel {
-  const k = new HubKit(), { box, pillar, floorSign, launcher, spring } = k;
+  const k = new HubKit(), { box, pillar, launcher, spring } = k;
 
   // ───────────── The mesa and the town ─────────────
   // Four slabs, leaving a hole for the well.
@@ -26,7 +26,6 @@ export function buildHub1(): HubLevel {
   box(10, 0, -5, 24, 6.5, 5);
   box(-26, 0, 18, -10, 6.4, 31); box(-10, 0, 27.5, -6.8, 3.2, 31); box(-10, 0, 24.5, -8, 1.4, 27.5);
   box(-30, 0, -16, -15, 3.6, -2); box(-15, 0, -7, -12.6, 1.8, -3);
-  floorSign('Dry Gulch', undefined, 0, 0, 28, NORTH, 1.1);
   spring(5, 0, -8, 8.5);
   // A ring between the big roofs, for the fun of it as much as the shortcut.
   k.hook(15.5, 12.4, 9.6);
@@ -46,7 +45,6 @@ export function buildHub1(): HubLevel {
     w.block(0, 6, -3.2, 3.2, -1.6, 0);
     for (const s of [-1, 1]) w.block(0.5, 6, s > 0 ? 2.2 : -3.2, s > 0 ? 3.2 : -2.2, -1.6, 9.4);
     w.block(6, 11, -3.2, 3.2, -1.6, 7);
-    w.sign('Wall jump', undefined, 1.2, 0, 0, 0.55);
     // Three platforms sail round the tank.
     for (let i = 0; i < 3; i++) {
       const c = t.P(0);
@@ -56,7 +54,6 @@ export function buildHub1(): HubLevel {
     t.block(-8.4, -4.4, -14.2, -10.4, 21.5, 23.1);
     const hat = k.hat({ id: 'tower', name: 'Top of the Tower', hint: 'The best view in town is from the water tank.', solve: 'Climb the crates and ledges on the east side, wall jump up the shaft, ride a platform round the tank, then double jump or backflip to the roof.' },
       t.P(0, 0, 26.6), t.P(-10, 2), 8);
-    floorSign('Water tower', undefined, 17, 0, -9, NORTH, 0.8);
     // Once you've been high up, a pad at the bottom saves the walk.
     const pad = launcher(t.P(-9.5, -3), t.P(8.5, 13, 15), 5, 1.5, WEST);
     pad.off = true;
@@ -66,7 +63,6 @@ export function buildHub1(): HubLevel {
   // ───────────── Closing Time ─────────────
   {
     launcher(V(37, 0, 4), V(70, 18, -45), 8, 1.8, 0);
-    floorSign('Hill road', undefined, 33.5, 0, 4, EAST, 0.8);
     box(61, 14, -54, 81, 18, -36);
     k.road([V(71, 18, -37), V(71, 17.4, -30), V(74, 14.6, -16), V(82, 11.4, -2), V(82, 8.6, 14), V(72, 6.4, 28), V(65, 4.2, 42), V(65, 4.8, 50)], 5);
     // Posts to steer around.
@@ -77,10 +73,8 @@ export function buildHub1(): HubLevel {
     for (const s of [-1, 1]) e.block(15, 24, s > 0 ? 2.5 : -9, s > 0 ? 9 : -2.5, 0, 5);
     e.block(22.8, 24, -2.5, 2.5, 0, 5);
     e.block(15, 24, -2.5, 2.5, 3.6, 5);
-    e.sign('Closing Time', undefined, 11, 0, 0, 0.8);
     const hat = k.hat({ id: 'closing', name: 'Closing Time', hint: 'Step on the plate and the door down the hill starts to shut. Running is too slow.', solve: 'Take the pad on the east edge up the hill. Cross the plate, hold crouch and press dive to roll, press dive again for speed, and fly off the end of the road through the door.' },
       e.P(20, 0, 1.1), V(71, 18, -45), 9);
-    k.sign('Closing Time', 'Hold crouch, press dive', V(71, 18.02, -41), 0, 0.75, true);
     const plate = k.prop('plate', V(71, 18, -37.6), 5);
     let shut = 1;
     const T = 10;
@@ -90,7 +84,7 @@ export function buildHub1(): HubLevel {
     k.scripts.push((a) => {
       const p = a.p.pos, on = p.z > -38.6 && p.z < -36.6 && p.x > 65.5 && p.x < 76.5 && p.y < 19.5 && p.y > 17;
       plate.a = run > 0 ? 1 : 0;
-      if (on && run <= 0.1 && !a.has(hat)) { run = T; a.clock = { left: T, total: T }; a.say('tick', p, 2, 'Closing Time'); }
+      if (on && run <= 0.1 && !a.has(hat)) { run = T; a.clock = { left: T, total: T }; a.say('tick', p, 2); }
       if (on && run > 0 && run < T - 1) { run = T; a.clock = { left: T, total: T }; }
       if (!a.clock) run = 0;
       if (run > 0) run = a.clock!.left;
@@ -99,23 +93,19 @@ export function buildHub1(): HubLevel {
       if (want < shut) shut = Math.max(want, shut - 0.03); else shut = Math.min(want, shut + 0.02);
     });
     launcher(V(72, 1, 80), V(70, 18, -45), 10, 2.4, 0);
-    e.sign('Again', undefined, 16.8, -7, 5, 0.6);
     launcher(V(58, 1, 70), V(33, 0.2, 32), 6, 1.4, -2.2);
-    e.sign('Town', undefined, 7, 7, 0, 0.6);
   }
 
   // ───────────── The Big Wheel ─────────────
   {
     const w = k.frame(-40, 0, -8, WEST);
     w.block(-1, 18, -5, 5, -9.6, -8);
-    w.sign('Lasso', 'Jump, then lasso the ring', -4, 0, 0, 0.75);
     // A net under the first one, with a way back up.
     w.spring(16.4, 3.4, -8, 10.5);
     w.hook(8, 0, 7.2);
     w.block(16.6, 27, -4, 4, -9.6, 0);
     w.hook(35, -1, 7.4); w.hook(47, 1.4, 7.9);
     w.block(55.6, 66, -4.5, 4.5, -4, 1);
-    w.sign('The Big Wheel', undefined, 58.5, 0, 1, 0.75);
     const c = w.P(78, 0, 11);
     w.block(75, 81, 4.4, 10, -6, 15);
     // Blades turn in line with your swing, off to one side so they never touch you.
@@ -132,18 +122,15 @@ export function buildHub1(): HubLevel {
     k.patch('Windmill', w.P(78, 7.2, 16.2), 'Ride a windmill blade to the very top and leap sideways onto the mill itself.');
     const b = w.P(95.6, -2.6, 10);
     launcher(b, V(-33, 0.2, 6), 9, 2.6, EAST);
-    w.sign('Town', undefined, 92.4, -2.6, 10, 0.6);
   }
 
   // ───────────── Shoo, Fly ─────────────
   {
     const d = k.frame(-30, 0, -36, NORTH);
     d.block(-2, 23, -6, 6, -4, 0);
-    d.sign('Bounce', 'Land on the drones', -1, 0, 0, 0.8);
     for (let i = 0; i < 3; i++) d.drone(7 + i * 5.6, i % 2 ? 1.5 : -1.5, 1.1);
     for (let i = 0; i < 4; i++) d.drone(28 + i * 6.3, i % 2 ? 1.4 : -1.4, 0.3 + i * 0.3);
     d.block(51.5, 62, -5, 5, -4, 1);
-    d.sign('Shoo, Fly', 'Bounce higher each time', 54, 0, 1, 0.8);
     const m = d.to(74, 0, 1);
     m.round(0, 0, 20.6, 1.1, 27, 16);
     m.round(0, 0, 21, 3.4, 0.8);
@@ -161,12 +148,11 @@ export function buildHub1(): HubLevel {
     const hat = k.hat({ id: 'pound', name: 'Pound for Pound', hint: 'Pound the post in the main street, then the four others around town before time runs out.', solve: 'Pound the street post, then the saloon roof, the bank roof, the stable roof and the rock off the west edge, in any order.', shown: false },
       V(0, 1.4, 13), V(0, 0, 13), 5);
     let left = 0;
-    const posts = spots.map((q) => k.stake(q, (a) => { if (--left === 0) { a.clock = null; a.reveal(hat); } else a.say('tick', q, 1, `${left} to go`); }, false));
-    const first = k.stake(V(0, 0, 13), (a) => { left = 4; for (const s of posts) { s.down = false; s.prop.on = true; } a.clock = { left: T, total: T }; a.say('tick', first.pos, 2, 'Four more'); });
-    floorSign('Ground pound', 'Crouch in the air', 0, 0, 16.4, NORTH, 0.7);
+    const posts = spots.map((q) => k.stake(q, (a) => { if (--left === 0) { a.clock = null; a.reveal(hat); } else a.say('tick', q); }, false));
+    const first = k.stake(V(0, 0, 13), (a) => { left = 4; for (const s of posts) { s.down = false; s.prop.on = true; } a.clock = { left: T, total: T }; a.say('tick', first.pos, 2); });
     k.scripts.push((a) => {
       if (hat.shown || a.has(hat)) { hat.shown = true; if (left <= 0) for (const s of posts) s.prop.on = false; first.down = true; return; }
-      if (left > 0 && !a.clock) { left = 0; first.down = false; for (const s of posts) s.prop.on = false; a.say('warn', a.p.pos, 1, 'Too slow'); }
+      if (left > 0 && !a.clock) { left = 0; first.down = false; for (const s of posts) s.prop.on = false; a.say('warn'); }
     });
   }
 
@@ -183,7 +169,6 @@ export function buildHub1(): HubLevel {
     box(-26, -14, 4, -25, -9.5, 9); box(-26, -14, 11, -25, -9.5, 16); box(-26, -12.85, 9, -25, -9.5, 11);
     box(-36, -15.5, 8, -26, -14, 12); box(-36, -14, 8, -26, -11, 9); box(-36, -14, 11, -26, -11, 12); box(-36, -12.85, 9, -26, -11, 11);
     box(-50, -15.5, 4, -36, -14, 16);
-    k.sign('Crouch', undefined, V(-22.4, -13.98, 10), WEST, 0.6, true);
     spring(-46, -14, 7, 17);
     k.hat({ id: 'well', name: 'The Dry Well', secret: true, hint: 'There has been no water in that well for years. So what is down there?', solve: 'Jump into the well by the store, crouch through the crawl space and walk out onto the balcony under the town. The spring takes you home.' },
       V(-47, -12.8, 13), V(-47, -14, 10), 4);
@@ -218,7 +203,7 @@ export function buildHub1(): HubLevel {
   // The gate, and a door that rises behind you.
   k.mover(new BoxGeometry(9, 7, 0.8), (_, b) => { b.pos.set(0, 3.5 - gate.a * 7.2, -39.5); }, 'door');
   const gate = k.prop('gate', V(0, 0, -39.5), 9);
-  k.mover(new BoxGeometry(12.4, 3, 1), (_, b) => { b.pos.set(0, c.y - 1.55 + closed * 3.05, c.z + R + 0.1); }, 'door');
+  k.mover(new BoxGeometry(12.4, 1.5, 1), (_, b) => { b.pos.set(0, c.y - 0.8 + closed * 1.55, c.z + R + 0.1); }, 'door');
   let closed = 0;
   for (const x of [-1, 1]) box(x > 0 ? 4.5 : -6.5, -4, -40.5, x > 0 ? 6.5 : -4.5, 9, -38.5);
   k.scripts.push((a) => { gate.a = a.door; gate.b = a.found; closed += ((a.mode === 'fight' ? 1 : 0) - closed) * 0.06; });

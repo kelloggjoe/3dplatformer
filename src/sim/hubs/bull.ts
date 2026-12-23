@@ -5,6 +5,8 @@ import { TICK } from '../game';
 import type { HubKit } from './kit';
 
 const wrap = (x: number) => Math.atan2(Math.sin(x), Math.cos(x));
+/** Length of his entrance. */
+const INTRO = 3.6;
 const SECTOR = Math.PI / 6;
 
 type State = 'rest' | 'enter' | 'stalk' | 'windup' | 'charge' | 'stun' | 'daze' | 'down';
@@ -43,6 +45,13 @@ export class Bull implements Boss {
   }
 
   /** 0 at first, 1 after the first hit, 2 after the second. */
+  intro() {
+    const { x, y, z } = this.c, at = (a: number, b: number, c: number) => new Vector3(x + a, y + b, z + c), look = at(0, 1.7, 0);
+    return [
+      { from: at(7, 1.6, 5), to: at(3.4, 1.2, 6.2), look, hold: 1.6 },
+      { from: at(-3, 0.7, 7), to: at(-2, 0.9, 5.4), look: at(0, 1, 0), hold: 2 },
+    ];
+  }
   get phase() { return Math.min(2, this.max - this.hp); }
   safe() { return this.start; }
 
@@ -50,8 +59,8 @@ export class Bull implements Boss {
 
   rest() {
     this.st = 'rest';
-    this.focus.copy(this.c); this.focus.y += 2.4;
-    this.yaw = 0;
+    this.focus.copy(this.c); 
+    this.yaw = Math.PI;
     this.shock = -1; this.rage = 0; this.chain = 0;
     for (const b of this.bombs) this.arm(b, true);
     this.draw();
@@ -59,9 +68,10 @@ export class Bull implements Boss {
   }
   reset(a: Adventure) {
     this.rest();
-    // The first time he takes his time. After a loss, straight back to it.
+    // The first time he makes an entrance. After a loss, straight back to it.
     this.go('enter');
-    this.t = a.losses ? 0.5 : 0;
+    this.focus.y = this.c.y;
+    if (a.losses) { this.t = INTRO - 0.9; this.yaw = 0; }
   }
   private arm(b: Bull['bombs'][0], live: boolean) { b.live = live; b.body.off = !live; b.prop.on = live; }
 
@@ -80,10 +90,11 @@ export class Bull implements Boss {
     const turn = (rate: number) => { const d = wrap(to - this.yaw); this.yaw = wrap(this.yaw + Math.max(-rate * TICK, Math.min(rate * TICK, d))); };
     switch (this.st) {
       case 'enter':
-        // Down off his rock, and a look at you.
-        me.y = this.c.y + 2.4 * Math.max(0, 1 - this.t / 0.6) ** 0.5;
-        turn(4);
-        if (this.t > 1.5) { this.go('stalk'); this.chain = 0; }
+        // He hears you, wheels round, rears up, slams down and paws the dirt.
+        if (this.t > 0.7) turn(5);
+        me.y = this.c.y + 1.7 * Math.sin(Math.PI * Math.max(0, Math.min(1, (this.t - 1.6) / 0.6)));
+        if (this.t >= 2.2 && this.t - TICK < 2.2) { a.say('bossStun', me); a.say('windup', me); }
+        if (this.t > INTRO) { this.go('stalk'); this.chain = 0; }
         break;
       case 'stalk':
         turn(3);
@@ -109,7 +120,7 @@ export class Bull implements Boss {
         if (this.t > (this.chain > 0 ? 0.35 : 1.7)) { if (this.chain-- > 0) this.windup(a); else this.go('stalk'); }
         break;
       case 'daze':
-        if (this.t > 2.3) { this.rage = this.phase + 1; a.say('warn', me, 1, 'He is furious: just dodge'); this.go('stalk'); }
+        if (this.t > 2.3) { this.rage = this.phase + 1; a.say('warn', me); this.go('stalk'); }
         break;
       case 'down':
         if (this.t > 1.4 && a.mode === 'fight') { this.body.on = false; a.say('poof', me); a.win(); }
@@ -136,7 +147,7 @@ export class Bull implements Boss {
     const { bomb } = this.target(), me = this.focus;
     if (!bomb) {
       a.say('bossStun', me);
-      if (this.rage && --this.rage === 0) a.say('tick', me, 2, 'Now line him up');
+      if (this.rage && --this.rage === 0) a.say('tick', me, 2);
       if (this.phase === 2) { this.shock = 0; this.wave.pos.copy(me).setY(this.c.y); this.wave.prev.copy(this.wave.pos); }
       return this.go('stun');
     }
@@ -181,8 +192,8 @@ export class Bull implements Boss {
     b.yaw = this.yaw;
     if (Math.abs(b.yaw - b.prevYaw) > Math.PI) b.prevYaw = b.yaw;
     // a: head down, b: pawing, c: seeing stars.
-    b.a += ((this.st === 'windup' || this.st === 'charge' ? 1 : 0) - b.a) * 0.08;
-    b.b = this.st === 'windup' ? this.t : 0;
+    b.a += ((this.st === 'windup' || this.st === 'charge' || (this.st === 'enter' && this.t > 2.2) ? 1 : 0) - b.a) * 0.08;
+    b.b = this.st === 'windup' ? this.t : this.st === 'enter' && this.t > 2.3 ? this.t - 2.3 : 0;
     b.c = this.st === 'daze' || this.st === 'stun' ? 1 : this.st === 'down' ? 2 : 0;
     const l = this.lane;
     l.on = this.st === 'windup' || this.st === 'charge';

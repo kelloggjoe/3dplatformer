@@ -9,7 +9,7 @@ import ghosts from './sim/ghosts.json';
 import { buildLevel } from './sim/level';
 import { IDLE, type GameEvent } from './sim/player';
 import { DEFAULTS, type Tuning } from './sim/tuning';
-import { HUB_NAMES, PATCH_NAMES, StoryUI, count } from './ui/story';
+import { StoryUI } from './ui/story';
 import { buildPanel, load, save, SETTINGS, type Settings } from './ui/panel';
 import { OrbitCamera } from './view/camera';
 import { Character } from './view/character';
@@ -122,7 +122,7 @@ function showBest() {
     return b;
   }));
 }
-function startCourse(i: number) { if (game !== gym) enter(gym); game.toStart(i); game.finished = null; $('split').textContent = ''; resetView(game.level.courses[i].start.facing); call(courses[i].name, i ? 'Through the ring to start' : '', 2); }
+function startCourse(i: number) { if (game !== gym) enter(gym); game.toStart(i); game.finished = null; $('split').textContent = ''; resetView(game.level.courses[i].start.facing); }
 function toGym() { if (game !== gym) enter(gym); game.course = 0; game.running = false; game.gate = 0; game.finished = null; game.player.spawn(game.level.spawn, game.level.spawnFacing); resetView(Math.PI); }
 
 /** Pointer lock is a bonus: if the browser refuses, dragging the mouse turns the camera instead. */
@@ -238,7 +238,7 @@ function goHub(i: number, arrive = false) {
     const t = a.hub.tour;
     t.forEach(([from, look], k) => shoot({ from, look, to: from.clone().lerp(look, 0.12), hold: k === t.length - 1 ? 1.6 : 2.2, live: true }));
   }
-  ui.banner(a.hub.name, count(progress, i) ? `${a.found} of 7 hats` : 'Seven golden hats. Any five open the way to the boss', arrive ? 5.5 : 3.5);
+  ui.banner(a.hub.name, arrive ? 5.5 : 3.5);
 }
 
 function theEnd() {
@@ -254,12 +254,11 @@ function storyBeat(e: GameEvent, a: Adventure) {
   switch (e.type) {
     case 'hat': {
       hero.onMove('Pound jump'); fx.burst(e.pos, 22, 7, 0.16); fx.ring(e.pos, 3); hitStop = 0.4; input.rumble(0.5, 0.8, 260);
-      const n = a.found;
-      ui.banner(e.label!, n === 7 ? 'Every hat in this hub' : `${n} of 7 golden hats`, 3.6, 'got');
+      ui.bump();
       keep();
       break;
     }
-    case 'patch': hero.onMove('Triple jump'); fx.burst(e.pos, 26, 8, 0.16); hitStop = 0.4; hero.wear(progress.patches); ui.banner(PATCH_NAMES[e.power], 'Sewn onto your hat', 4.5, 'got'); keep(); break;
+    case 'patch': hero.onMove('Triple jump'); fx.burst(e.pos, 26, 8, 0.16); hitStop = 0.4; hero.wear(progress.patches); keep(); break;
     case 'reveal': {
       fx.burst(e.pos, 14, 5, 0.15);
       const off = e.pos.clone().sub(p.pos).setY(0); if (off.length() < 1) off.set(0, 0, -1); off.setLength(7);
@@ -268,35 +267,32 @@ function storyBeat(e: GameEvent, a: Adventure) {
     }
     case 'open': {
       const g = a.hub.gate;
-      setTimeout(() => ui.banner(`The ${a.hub.arena.name} is open`, 'Go when you are ready', 3.6), 2600);
       shoot({ from: g.look, look: g.pos, hold: 2.6 });
       break;
     }
     case 'bell': fx.burst(e.pos, 12, 5, 0.15); input.rumble(0.6, 0.6, 120); break;
-    case 'tick': case 'warn': if (e.label) call(e.label, '', 1.6); break;
     case 'begin':
-      if (!a.losses && a.fightTime < 0.02) shoot({ from: e.pos.clone().lerp(p.pos, 0.55).setY(e.pos.y + 2.2).add(new Vector3(3, 0, 0)), look: e.pos.clone().setY(e.pos.y - 0.6), hold: 1.7, live: true });
-      ui.banner(e.label!, a.hub.boss.tip, 5);
+      if (a.losses) break;
+      shoot(...a.hub.boss.intro().map((q) => ({ ...q, live: true })));
+      ui.banner(e.label!, 3.6, 'boss');
       break;
     case 'hurt': hero.onMove('Hurt'); camera.shake(0.7); hitStop = 0.09; fx.burst(e.pos.clone().setY(e.pos.y + 0.8), 14, 6, 0.13); input.rumble(0.9, 0.7, 220); flash(); break;
-    case 'lose': resetView(a.hub.boss.facing); ui.banner('Knocked out', a.hub.boss.tip, 3.6); fade(1, 0); requestAnimationFrame(() => fade(0, 0.5)); break;
+    case 'lose': resetView(a.hub.boss.facing); fade(1, 0); requestAnimationFrame(() => fade(0, 0.5)); break;
     case 'windup': break;
     case 'charge': camera.shake(0.2); break;
     case 'boom': fx.burst(e.pos.clone().setY(e.pos.y + 1), 40, 12, 0.4); fx.ring(e.pos, 7); camera.shake(1); hitStop = 0.12; input.rumble(1, 1, 300); break;
-    case 'bossHit': call(e.power ? `${e.power} more` : '', '', 1.6); break;
     case 'bossStun': camera.shake(0.55); fx.burst(e.pos, 14, 6, 0.2); break;
     case 'crumble': camera.shake(0.4); break;
     case 'poof': fx.burst(e.pos.clone().setY(e.pos.y + 1), 40, 9, 0.35); break;
-    case 'win': ui.banner(`${e.label} is beaten`, `Pick up the ${a.hub.gear.name.toLowerCase()}`, 5); keep(); break;
-    case 'gear': hero.onMove('Triple jump'); fx.burst(e.pos, 26, 8, 0.16); hitStop = 0.5; ui.banner(e.label!, a.hub.gear.how, 6, 'got'); keep(); break;
+    case 'win': keep(); break;
+    case 'gear': hero.onMove('Triple jump'); fx.burst(e.pos, 26, 8, 0.16); hitStop = 0.5; keep(); break;
     case 'leave': {
       if (leaving) break;
       leaving = true;
       const i = a.hub.index;
-      ui.banner(i < 2 ? HUB_NAMES[i + 1] : '', '', 2);
       keep();
       fade(1, 1.6);
-      setTimeout(() => { if (game !== a) return; if (i === 2) { theEnd(); goHub(2); } else if (i + 1 < HUB_COUNT) goHub(i + 1, true); else { goHub(i); ui.banner('To be continued', 'The next hub is still being built', 5); } }, 1700);
+      setTimeout(() => { if (game !== a) return; if (i === 2) { theEnd(); goHub(2); } else if (i + 1 < HUB_COUNT) goHub(i + 1, true); else goHub(i); }, 1700);
       break;
     }
   }
@@ -309,7 +305,7 @@ resetView(game.level.spawnFacing);
 
 // ───────────────────────────── Feedback ─────────────────────────────
 
-let callT = 0, lassoUses = 0;
+let callT = 0;
 function call(text: string, sub = '', hold = 0.9) {
   const el = $('call');
   el.textContent = text;
@@ -336,18 +332,17 @@ function react(e: GameEvent) {
     case 'jump': case 'spring':
       hero.onMove(e.move!);
       fx.burst(e.pos, e.move === 'Jump' ? 5 : 9, 2.6, 0.15);
-      if (e.move !== 'Jump' && e.move !== 'Ledge jump') call(e.move!);
       if (e.type === 'spring') { fx.ring(e.pos, 2.2); input.rumble(0.3, 0.6, 120); }
       break;
-    case 'lasso': lassoUses++; hero.kick(4); hero.onMove('Lasso'); input.rumble(0.2, 0.5, 70); break;
-    case 'wallrun': hero.kick(3); call('Wall run'); fx.burst(e.pos.clone().addScaledVector(p.wallN, -0.3), 5, 1.5, 0.11); input.rumble(0.2, 0.4, 80); break;
-    case 'roll': hero.kick(-6 * e.power); call(e.move!); fx.burst(e.pos, 8, 3, 0.14); break;
+    case 'lasso': hero.kick(4); hero.onMove('Lasso'); input.rumble(0.2, 0.5, 70); break;
+    case 'wallrun': hero.kick(3); fx.burst(e.pos.clone().addScaledVector(p.wallN, -0.3), 5, 1.5, 0.11); input.rumble(0.2, 0.4, 80); break;
+    case 'roll': hero.kick(-6 * e.power); fx.burst(e.pos, 8, 3, 0.14); break;
     case 'bonk': hero.kick(-12 * e.power); fx.burst(e.pos.clone().setY(e.pos.y + 0.5), 8, 4, 0.13); camera.shake(e.power * 0.6); input.rumble(0.6 * e.power + 0.2, 0.3, 100); break;
-    case 'bounce': hero.kick(-10); hero.onMove('Bounce'); fx.burst(e.pos, 10, 4, 0.13); fx.ring(e.pos, 1.7); call(e.power > 1 ? `Bounce × ${e.power}` : 'Bounce'); input.rumble(0.4, 0.5, 90); break;
+    case 'bounce': hero.kick(-10); hero.onMove('Bounce'); fx.burst(e.pos, 10, 4, 0.13); fx.ring(e.pos, 1.7); input.rumble(0.4, 0.5, 90); break;
     case 'fling': hero.kick(9); hero.onMove('Launch'); fx.burst(e.pos, 14, 5, 0.16); fx.ring(e.pos, 2.6); camera.shake(0.3); input.rumble(0.6, 0.6, 200); break;
-    case 'glide': hero.kick(3.5); call('Glide'); break;
-    case 'grind': hero.onMove('Rail grind'); hero.kick(-9); fx.burst(e.pos, 7, 3, 0.09); call('Rail grind'); input.rumble(0.3, 0.6, 100); break;
-    case 'dive': hero.onMove('Dive'); fx.burst(e.pos, 6, 2, 0.14); call('Dive'); break;
+    case 'glide': hero.kick(3.5); break;
+    case 'grind': hero.onMove('Rail grind'); hero.kick(-9); fx.burst(e.pos, 7, 3, 0.09); input.rumble(0.3, 0.6, 100); break;
+    case 'dive': hero.onMove('Dive'); fx.burst(e.pos, 6, 2, 0.14); break;
     case 'pound': hero.onMove('Ground pound'); break;
     case 'land':
       hero.kick(-2.5 - e.power * 13);
@@ -358,12 +353,10 @@ function react(e: GameEvent) {
       hero.kick(-15); fx.burst(e.pos, 20, 7, 0.24); fx.ring(e.pos, 3.4); camera.shake(0.75); input.rumble(0.9, 0.6, 160);
       break;
     case 'step': fx.puff(e.pos.clone().setY(e.pos.y + 0.06), new Vector3(-p.vel.x * 0.1, 0.5, -p.vel.z * 0.1), 0.1, 0.32); break;
-    case 'skid': call('', '', 0); break;
     case 'wallTouch': fx.burst(e.pos.clone().setY(e.pos.y + 0.6), 4, 1.4, 0.11); break;
     case 'ledge': hero.kick(3); input.rumble(0.15, 0.4, 60); break;
     case 'zap': fx.burst(e.pos.clone().setY(e.pos.y + 0.7), 16, 6, 0.12); camera.shake(0.5); input.rumble(0.8, 0.4, 140); break;
     case 'respawn': resetView(a ? p.facing : undefined); if (a) { fade(0.9, 0); requestAnimationFrame(() => fade(0, 0.35)); } break;
-    case 'start': { const b = bests[game.course], q = pace[game.course]; call('Go', b ? `Best ${b.time.toFixed(2)} s` : q ? `Race the ghost, ${q.time.toFixed(1)} s` : 'Follow the rings'); break; }
     case 'gate': showSplit(game.splits.length - 1); input.rumble(0, 0.4, 60); break;
     case 'finish': {
       const f = game.finished!, best = bests[f.course], won = medal(f.course, f.time), falls = f.falls ? `, ${f.falls} ${f.falls === 1 ? 'fall' : 'falls'}` : ', no falls', beat = !best || f.time < best.time, gap = best ? f.time - best.time : 0;
@@ -516,10 +509,6 @@ function update(real: number) {
     const left = a.clock.left, beat = left < 5 ? 0.25 : left < 10 ? 0.5 : 1, n = Math.floor(left / beat);
     if (n !== lastBeat) { lastBeat = n; sound.play('clock', '', left < 5 ? 0 : 1); }
   }
-  // Name the button beside the hook until the lasso has been used a few times.
-  const hint = playing && !!p.target && lassoUses < 4 && input.device !== 'touch';
-  $('hint').hidden = !hint;
-  if (hint) $('hintKey').textContent = input.device === 'gamepad' ? 'Y' : 'F';
   $('trial').hidden = !game.running && callT <= 0;
   if (game.running) $('clock').textContent = game.trialTime.toFixed(2);
   else if (game.finished) $('clock').textContent = game.finished.time.toFixed(2);
@@ -527,7 +516,7 @@ function update(real: number) {
   $('ring').textContent = game.running ? `Ring ${game.gate} of ${game.gates.length - 1}${game.falls ? `, ${game.falls} ${game.falls === 1 ? 'fall' : 'falls'}` : ''}` : '';
   splitT -= real; if (splitT <= 0) { $('split').textContent = ''; $('split').className = ''; }
   callT -= real; if (callT <= 0) $('call').classList.remove('on');
-  ui.update(real, a, playing && !shots.length);
+  ui.update(real, a);
   $('hud').classList.toggle('cine', shots.length > 0);
   $('touch').hidden = input.device !== 'touch' || !playing;
   if (settings.telemetry && playing) telemetry();
