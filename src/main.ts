@@ -1,15 +1,21 @@
-import { CapsuleGeometry, Group, Mesh, MeshBasicMaterial, SphereGeometry, Vector3 } from 'three';
+import { CapsuleGeometry, Group, type PerspectiveCamera, Mesh, MeshBasicMaterial, SphereGeometry, Vector3 } from 'three';
 import './ui/style.css';
 import { Sound } from './audio';
 import { Input } from './input';
+import { Adventure, fresh, rules, type Progress } from './sim/adventure';
 import { Game, GHOST_EVERY, TICK } from './sim/game';
+import { buildHub, HUB_COUNT } from './sim/hubs';
 import ghosts from './sim/ghosts.json';
 import { buildLevel } from './sim/level';
-import type { GameEvent } from './sim/player';
+import { IDLE, type GameEvent } from './sim/player';
 import { DEFAULTS, type Tuning } from './sim/tuning';
+import { StoryUI } from './ui/story';
 import { buildPanel, load, save, SETTINGS, type Settings } from './ui/panel';
 import { OrbitCamera } from './view/camera';
+import { prompts } from './view/tumble';
 import { Character } from './view/character';
+import type { Film } from './view/film';
+import { makeFilm } from './view/films';
 import { Effects, SceneView } from './view/scene';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -19,8 +25,12 @@ const tuning: Tuning = { ...DEFAULTS, ...load<Partial<Tuning>>('tuning', {}) };
 const settings: Settings = { ...SETTINGS, ...load<Partial<Settings>>('settings', {}), timeScale: 1 };
 interface Best { time: number; splits: number[]; track: number[] }
 
-const game = new Game(buildLevel(), tuning);
-const courses = game.level.courses;
+/** The practice yard is always there; story hubs are built as you reach them. */
+const gym = new Game(buildLevel(), tuning);
+const courses = gym.level.courses;
+const progress: Progress = { ...fresh(), ...load<Partial<Progress>>('story', {}) };
+let game: Game = gym;
+const story = () => (game instanceof Adventure ? game : null);
 const key = (i: number) => (i ? `best-${courses[i].id}` : 'best');
 const bests = courses.map((_, i) => load<Best | null>(key(i), null));
 /** Until you've set a time, a recorded clean run sets the pace. Stored as steps in centimetres. */
@@ -33,14 +43,21 @@ const pace = courses.map((c): Best | null => {
 const rival = () => bests[game.course] ?? pace[game.course];
 const MEDALS = ['Gold', 'Silver', 'Bronze'];
 const medal = (i: number, t: number) => MEDALS[courses[i].medals!.findIndex((m) => t <= m)] ?? '';
-const view = new SceneView(canvas, game.level);
-const fx = new Effects(view.scene);
 const hero = new Character();
-view.scene.add(hero.root);
+let view: SceneView, fx: Effects, fonts = false;
 const camera = new OrbitCamera();
 const input = new Input(canvas);
 const sound = new Sound();
-document.fonts?.load('700 40px "Barlow Condensed"').catch(() => {}).finally(() => view.addSigns());
+document.fonts?.load('700 40px "Barlow Condensed"').catch(() => {}).finally(() => { fonts = true; view?.addSigns(); });
+
+const ui = new StoryUI();
+/** The film that's on, and the last one's leftovers. */
+let film: Film | null = null, struck: Film | null = null, reel = '';
+/** Coming back to the player after a film or a chat: where the lens was, and how far it has got. */
+let back = 1;
+/** 0..1, how far into a conversation the camera is. */
+let chat = 0;
+let scrape = 0, gust = 0, acc = 0, last = performance.now(), dust = 0, wasAir = false;
 
 // The best run, replayed alongside you.
 const ghost = new Group();
@@ -50,16 +67,37 @@ const ghost = new Group();
   b.position.y = 0.6; h.position.y = 1.25;
   ghost.add(b, h);
   ghost.visible = false;
-  view.scene.add(ghost);
+}
+
+/** Swap to another world: its own simulation and scene, the same renderer, hero and camera. */
+function enter(next: Game) {
+  const old = view as SceneView | undefined;
+  old?.scene.remove(hero.root, ghost);
+  old?.dispose();
+  strike(); chat = 0; back = 1;
+  game = next;
+  view = new SceneView(canvas, next.level, old?.renderer);
+  document.body.classList.toggle('night', next instanceof Adventure && next.hub.index === 2);
+  if (fonts) view.addSigns();
+  fx = new Effects(view.scene);
+  fx.showArcs = settings.arcs;
+  view.scene.add(hero.root, ghost);
+  acc = 0;
 }
 
 // ───────────────────────────── Menu, pause and pointer lock ─────────────────────────────
 
+{
+  const c = document.createElement('canvas'), x = c.getContext('2d')!; c.width = c.height = 128;
+  const d = x.createImageData(128, 128); for (let i = 0; i < d.data.length; i += 4) { d.data[i] = d.data[i + 1] = d.data[i + 2] = Math.random() * 255; d.data[i + 3] = 255; }
+  x.putImageData(d, 0, 0); $('grain').style.backgroundImage = `url(${c.toDataURL()})`;
+}
 $('hud').hidden = true;
 let playing = false, everPlayed = false, wantLock = false;
 const panel = $('panel'), menu = $('menu');
 
-function setPlaying(on: boolean) {
+function setPlaying(on: boolean, begin = true) {
+  const first = on && !everPlayed;
   playing = on;
   input.enabled = on;
   input.clear();
@@ -70,16 +108,28 @@ function setPlaying(on: boolean) {
     sound.unlock();
     if (panel.hidden) lock();
     (document.activeElement as HTMLElement)?.blur();
+    // However you start, you start with the film. A new game arrives in the first hub the way you arrive in the others.
+    if (first && begin && story() && (progress.time === 0 || !progress.seen[progress.hub])) goHub(progress.time ? progress.hub : 0, true);
   } else {
     unlock();
-    $('menuTitle').textContent = everPlayed ? 'Paused' : 'Movement gym';
-    $('play').textContent = everPlayed ? 'Resume' : 'Play';
+    $('menuTitle').textContent = everPlayed ? 'Paused' : 'Masked Drifter';
+    $('menuText').hidden = everPlayed;
+    $('play').textContent = everPlayed ? 'Resume' : progress.time ? 'Continue' : 'Play';
+    keep();
     $('play').focus({ preventScroll: true });
   }
   showBest();
 }
 function showBest() {
-  $('gymBtn').hidden = game.course === 0;
+  const a = story();
+  $('homeBtn').hidden = $('filmBtn').hidden = !a || !everPlayed || !!film;
+  $('hatPane').hidden = !a || !everPlayed;
+  if (a) ui.list(a);
+  // Paused in a hub the hat list comes first; anywhere else, the controls and courses.
+  ($('controls') as HTMLDetailsElement).open = !a || !everPlayed;
+  if (!a) ($('practice') as HTMLDetailsElement).open = true;
+  ui.hubs(progress, a ? a.hub.index : -1, (i) => { setPlaying(true, false); if (story()?.hub.index !== i || !progress.seen[i]) goHub(i); });
+  $('wipe').hidden = !progress.time;
   $('courses').replaceChildren(...courses.map((c, i) => {
     const b = document.createElement('button'), add = (tag: string, text: string, cls = '') => { const s = document.createElement(tag); s.textContent = text; s.className = cls; b.append(s); };
     b.type = 'button';
@@ -87,12 +137,12 @@ function showBest() {
     add('b', c.name);
     add('span', t ? `${m ? m + ' ' : ''}${t.toFixed(2)} s` : `Gold ${c.medals![0]} s`, m ? `medal ${m.toLowerCase()}` : 'medal');
     add('small', c.blurb);
-    b.onclick = () => { setPlaying(true); startCourse(i); };
+    b.onclick = () => { setPlaying(true, false); if (game !== gym) enter(gym); if (i) startCourse(i); else toGym(); };
     return b;
   }));
 }
-function startCourse(i: number) { game.toStart(i); game.finished = null; $('split').textContent = ''; resetView(game.level.courses[i].start.facing); call(courses[i].name, i ? 'Through the ring to start' : '', 2); }
-function toGym() { game.course = 0; game.running = false; game.gate = 0; game.finished = null; game.player.spawn(game.level.spawn, game.level.spawnFacing); resetView(Math.PI); }
+function startCourse(i: number) { if (game !== gym) enter(gym); game.toStart(i); game.finished = null; $('split').textContent = ''; resetView(game.level.courses[i].start.facing); }
+function toGym() { if (game !== gym) enter(gym); game.course = 0; game.running = false; game.gate = 0; game.finished = null; game.player.spawn(game.level.spawn, game.level.spawnFacing); resetView(Math.PI); }
 
 /** Pointer lock is a bonus: if the browser refuses, dragging the mouse turns the camera instead. */
 function lock() {
@@ -126,12 +176,33 @@ input.onCommand = (c) => {
     setPlaying(!playing);
   } else if (c === 'start') setPlaying(true);
   else if (c === 'tune') toggleTune();
+  else if (c === 'restart' && film) return;
+  else if (c === 'restart' && story()) { if (playing) (story()!.mode === 'fight' ? story()!.retry() : story()!.home()); }
   else if (c === 'restart') { if (!game.course) toGym(); else if (game.running) game.respawn(); else startCourse(game.course); }
-  else if (c === 'trial' && playing) startCourse(game.course);
+  else if (c === 'trial' && playing && !story()) startCourse(game.course);
   else if (c === 'recenter') camera.recenter();
 };
 $('play').onclick = () => setPlaying(true);
-$('gymBtn').onclick = () => { setPlaying(true); toGym(); };
+$('filmBtn').onclick = () => { setPlaying(true); story()?.home(); game.events.length = 0; roll(); };
+$('skip').onclick = () => cut();
+$('talk').onclick = () => story()?.next();
+canvas.addEventListener('pointerdown', () => { if (playing && !input.locked) story()?.next(); });
+$('homeBtn').onclick = () => { setPlaying(true); story()?.home(); };
+let sure = false;
+$('wipe').onclick = () => {
+  if (!sure) { sure = true; $('wipe').textContent = 'Really erase every hat?'; return; }
+  sure = false;
+  $('wipe').textContent = 'Start over';
+  Object.assign(progress, fresh());
+  keep();
+  everPlayed = false;
+  save('story', progress);
+  dress();
+  enter(new Adventure(buildHub(0), tuning, progress));
+  resetView(game.level.spawnFacing);
+  setPlaying(false);
+};
+$('endBtn').onclick = () => { $('end').hidden = true; setPlaying(true); };
 $('pauseBtn').onclick = () => setPlaying(false);
 $('tuneBtn').onclick = () => toggleTune();
 addEventListener('blur', () => { if (playing && panel.hidden && input.device !== 'gamepad') setPlaying(false); });
@@ -153,7 +224,7 @@ function applySettings() {
   camera.distance = settings.distance;
   camera.shakeScale = settings.shake ? 1 : 0;
   sound.volume = settings.volume;
-  fx.showArcs = settings.arcs;
+  if (fx) fx.showArcs = settings.arcs;
   $('telemetry').hidden = !settings.telemetry;
 }
 buildPanel(panel, tuning, settings, applySettings, () => toggleTune(false));
@@ -164,11 +235,197 @@ function resetView(yaw?: number) {
   hero.reset(game.player);
   fx.clearTrail();
 }
-resetView(Math.PI);
+
+// ───────────────────────────── The adventure ─────────────────────────────
+
+function keep() { if (progress.time > 0) save('story', progress); }
+setInterval(() => { if (playing && story()) keep(); }, 5000);
+
+/** A short look at something, then back to the player. `live` keeps the world moving. */
+interface Shot { from: Vector3; look: Vector3; to?: Vector3; hold: number; live?: boolean; t: number }
+let shots: Shot[] = [], hitStop = 0, lastBeat = 0, leaving = false;
+const shoot = (...s: Omit<Shot, 't'>[]) => { if (!shots.length) input.drain(); shots.push(...s.map((q) => ({ ...q, t: 0 }))); };
+let fadeAt = 0;
+/** Fade to the given strength over `secs`. */
+function fade(to: number, secs: number) { const f = $('fade'); f.style.transition = secs ? `opacity ${secs}s linear` : 'none'; f.style.opacity = String(to); fadeAt = to; }
+
+function goHub(i: number, arrive = false) {
+  leaving = false; cheer = null; near = 0; hero.cheer(0, -1, drawn, 0);
+  shots = [];
+  $('banner').classList.remove('on');
+  const a = new Adventure(buildHub(i), tuning, progress);
+  enter(a);
+  dress();
+  resetView(a.hub.spawnFacing);
+  camera.zoom = a.hub.arena.zoom;
+  fade(1, 0); requestAnimationFrame(() => fade(0, 0.6));
+  if (!progress.seen[i]) return roll();
+  if (arrive) {
+    const t = a.hub.tour;
+    t.forEach(([from, look], k) => shoot({ from, look, to: from.clone().lerp(look, 0.12), hold: k === t.length - 1 ? 1.6 : 2.2, live: true }));
+  }
+  ui.banner(a.hub.name, arrive ? 5.5 : 3.5);
+}
+
+/** Everything you've been given, sewn on. */
+function dress(who = hero) { who.wear(progress.patches); who.sew([1, 2, 3].map((n) => progress.met.includes(n))); }
+
+// ── The short before the level ──
+const lens = { pos: new Vector3(), look: new Vector3(), fov: 58 };
+/** Swing from one camera position to another round `c`, never through it. */
+function swing(a: Vector3, b: Vector3, c: Vector3, k: number, out: Vector3) {
+  const p = Math.atan2(a.x - c.x, a.z - c.z), q = Math.atan2(b.x - c.x, b.z - c.z), t = p + Math.atan2(Math.sin(q - p), Math.cos(q - p)) * k, r = Math.hypot(a.x - c.x, a.z - c.z), s = Math.hypot(b.x - c.x, b.z - c.z), d = r + (s - r) * k;
+  return out.set(c.x + Math.sin(t) * d, a.y + (b.y - a.y) * k, c.z + Math.cos(t) * d);
+}
+function roll() {
+  const a = story(); if (!a) return;
+  strike();
+  shots = []; a.talk = null;
+  $('banner').classList.remove('on');
+  const floor = a.world.raycast(a.hub.spawn.clone().setY(a.hub.spawn.y + 0.5), new Vector3(0, -1, 0), 4), at = a.hub.spawn.clone(); if (floor) at.y = at.y + 0.5 - floor.t;
+  film = makeFilm(a.hub.index, a.hub, at);
+  dress(film.hero);
+  view.scene.add(film.tail);
+  view.renderer.compile(film.set, camera.cam);
+  input.drain(); acc = 0; back = 1;
+  fade(1, 0); requestAnimationFrame(() => fade(0, 0.5));
+}
+/** The end of the film, or as much of it as anyone wanted. */
+function cut() {
+  const a = story(); if (!film || !a) return;
+  const f = film; film = null;
+  progress.seen[a.hub.index] = true; keep();
+  lens.pos.copy(camera.cam.position); camera.cam.getWorldDirection(lens.look).multiplyScalar(5).add(lens.pos); lens.fov = camera.cam.fov;
+  // Skipped from indoors: straight there. Otherwise the camera comes round behind him.
+  back = f.outside && f.t > f.script.length - 4 ? 0 : 1;
+  if (back) { fade(1, 0); requestAnimationFrame(() => fade(0, 0.4)); f.dispose(); } else { struck = f; f.hero.root.removeFromParent(); }
+  input.drain(); resetView(a.hub.spawnFacing);
+  ui.banner(a.hub.name, 4);
+}
+function strike() { film?.dispose(); struck?.dispose(); film = struck = null; }
+
+// ── Got one ──
+/** Everything stops while he shows you. The jingle is this long. */
+const CHEER = 2.35;
+let cheer: { t: number; what: number } | null = null, near = 0; const cheerCam = { way: new Vector3(0, 0, 1), arm: 3 };
+function celebrate(at: Vector3, what: number) {
+  $('banner').classList.remove('on');
+  cheer = { t: 0, what }; input.drain(); fx.burst(at, 22, 7, 0.16); fx.ring(at, 3);
+  // Toward where you're already looking from, so the camera only ever has to come closer.
+  const p = game.player.pos, way = cheerCam.way.subVectors(camera.cam.position, p).setY(0); if (way.length() < 0.3) way.set(0, 0, 1); way.normalize().setY(0.1).normalize();
+  // Indoors, whichever side has the most room, and a wider lens if none has much.
+  const from = new Vector3(p.x, p.y + 1.2, p.z), base = Math.atan2(way.x, way.z), t = new Vector3(); let best = -1;
+  for (const turn of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, 3.1]) {
+    t.set(Math.sin(base + turn), 0.1, Math.cos(base + turn)).normalize();
+    const hit = game.world.raycast(from, t, 4.4), room = hit ? Math.max(1.4, hit.t - 0.3) : 4;
+    if (room > best + 0.4) { best = room; way.copy(t); } if (best > 3.4) break;
+  }
+  cheerCam.arm = best;
+}
+/** After the ordinary camera has had its say. */
+function closeUp(real: number, cam: PerspectiveCamera) {
+  near = Math.min(1, Math.max(0, near + (cheer ? real / 0.42 : -real / 0.4))); if (!near) return;
+  const e = near * near * (3 - 2 * near), eye = new Vector3(drawn.x, drawn.y + 1.25, drawn.z), dir = cam.getWorldDirection(new Vector3()).multiplyScalar(6).add(cam.position);
+  cam.position.lerp(eye.clone().addScaledVector(cheerCam.way, cheerCam.arm), e); cam.lookAt(dir.lerp(eye.setY(eye.y + (4 - cheerCam.arm) * 0.12), e));
+  const wide = Math.max(cam.fov, 2 * Math.atan(1.75 / cheerCam.arm) * 180 / Math.PI); if (wide > cam.fov + 0.1) { cam.fov += (Math.min(92, wide) - cam.fov) * e; cam.updateProjectionMatrix(); }
+}
+
+/** Over the shoulder while somebody's talking. */
+let side = 1, whom: Vector3 | null = null;
+const tcam = { pos: new Vector3(), look: new Vector3() };
+function talking(real: number, a: Adventure | null, cam: PerspectiveCamera) {
+  const k = playing && a?.talk;
+  if (k) {
+    const f = k.who.pos, p = drawn, base = Math.atan2(p.x - f.x, p.z - f.z), head = new Vector3(f.x, f.y + 1.7, f.z);
+    const place = (a: number) => { const t = base + a, way = new Vector3(Math.sin(t) * 0.99, 0.12, Math.cos(t) * 0.99), hit = game.world.raycast(head, way, 4.7); return { free: hit ? Math.max(0.8, hit.t - 0.4) : 4.3, way }; };
+    // Whichever angle has room, as near over his shoulder as it can be without being in the way.
+    if (whom !== f) { whom = f; let best = -9; for (const a of [0.55, -0.55, 0.85, -0.85, 1.2, -1.2, 1.6, -1.6]) { const q = place(a), eye = head.clone().addScaledVector(q.way, q.free), him = new Vector3(p.x, p.y + 0.9, p.z).sub(eye), l = him.length(), v = q.free - Math.abs(a) * 0.7 - (game.world.raycast(eye, him.divideScalar(l), l - 0.3) ? 2.5 : 0); if (v > best) { best = v; side = a; } } if (chat <= 0) tcam.pos.set(NaN, 0, 0); if (k.lines[k.i].mood === 'startle') chat = 1; }
+    const { free, way } = place(side), at = head.clone().addScaledVector(way, free), m = 1 - Math.exp(-5 * real); if (Number.isNaN(tcam.pos.x)) tcam.pos.copy(at); else tcam.pos.lerp(at, m); tcam.look.set(f.x + (p.x - f.x) * 0.22, f.y + (k.lines[k.i].mood === 'drop' ? 0.75 : 1.3), f.z + (p.z - f.z) * 0.22);
+  } else whom = null;
+  chat = Math.min(1, Math.max(0, chat + (k ? real / 0.55 : -real / 0.45)));
+  if (chat > 0) {
+    const e = chat * chat * (3 - 2 * chat), dir = cam.getWorldDirection(new Vector3()).multiplyScalar(6).add(cam.position);
+    swing(cam.position.clone(), tcam.pos, drawn, e, cam.position); cam.lookAt(dir.lerp(tcam.look, e));
+  }
+}
+
+function theEnd() {
+  setPlaying(false);
+  menu.hidden = true;
+  $('end').hidden = false;
+  ui.finish(progress);
+  $('endBtn').focus({ preventScroll: true });
+}
+
+function storyBeat(e: GameEvent, a: Adventure) {
+  const p = a.p;
+  switch (e.type) {
+    case 'hat': {
+      celebrate(e.pos, 0); input.rumble(0.5, 0.8, 260);
+      ui.bump();
+      keep();
+      break;
+    }
+    case 'patch': celebrate(e.pos, 1 + a.hub.index); dress(); keep(); break;
+    case 'pinned': hero.kick(7); fx.burst(e.pos.clone().setY(e.pos.y + 0.8), 22, 6, 0.14); dress(); keep(); break;
+    case 'talk': input.rumble(0.3, 0.4, 90); break;
+    case 'reveal': {
+      fx.burst(e.pos, 14, 5, 0.15);
+      const off = e.pos.clone().sub(p.pos).setY(0); if (off.length() < 1) off.set(0, 0, -1); off.setLength(7);
+      if (e.pos.distanceTo(p.pos) > 9) shoot({ from: e.pos.clone().sub(off).setY(e.pos.y + 3.5), look: e.pos, hold: 1.5 });
+      break;
+    }
+    case 'open': {
+      // Small doors open where you can see them. Only the hub's gate is worth cutting away for.
+      if (!e.power) { fx.burst(e.pos, 12, 5, 0.15); break; }
+      const g = a.hub.gate;
+      shoot({ from: g.look, look: g.pos, hold: 2.6 });
+      break;
+    }
+    case 'bell': fx.burst(e.pos, 12, 5, 0.15); input.rumble(0.6, 0.6, 120); break;
+    case 'begin':
+      if (a.quick) break;
+      shoot(...a.hub.boss.intro().map((q) => ({ ...q, live: true })));
+      ui.banner(e.label!, 3.6, 'boss');
+      break;
+    case 'hurt': hero.onMove('Hurt'); camera.shake(0.7); hitStop = 0.09; fx.burst(e.pos.clone().setY(e.pos.y + 0.8), 14, 6, 0.13); input.rumble(0.9, 0.7, 220); flash(); break;
+    case 'lose': resetView(a.hub.boss.facing); fade(1, 0); requestAnimationFrame(() => fade(0, 0.5)); break;
+    case 'windup': break;
+    case 'charge': camera.shake(0.2); break;
+    case 'horn': camera.shake(0.25); break;
+    case 'cut': resetView(p.facing); fade(0.8, 0); requestAnimationFrame(() => fade(0, 0.35)); break;
+    case 'boost': hero.kick(6); fx.burst(e.pos, 10, 5, 0.12); input.rumble(0.2, 0.7, 140); break;
+    case 'bossHit': if (!e.power && a.hub.boss.outro) shoot(...a.hub.boss.outro().map((q) => ({ ...q, live: true }))); break;
+    case 'splash': fx.burst(e.pos, Math.round(26 * e.power), 9 * e.power, 0.24); fx.ring(e.pos, 3.4 * e.power); camera.shake(0.2 * e.power); break;
+    case 'note': fx.ring(e.pos.clone().setY(e.pos.y + 0.6), 2.6); break;
+    case 'strain': fx.burst(e.pos, 7, 8, 0.09); camera.shake(0.18); break;
+    case 'smash': fx.burst(e.pos.clone().setY(e.pos.y + 1), 26, 9, 0.26); camera.shake(0.5); break;
+    case 'boom': fx.burst(e.pos.clone().setY(e.pos.y + 1), 40, 12, 0.4); fx.ring(e.pos, 7); camera.shake(1); hitStop = 0.12; input.rumble(1, 1, 300); break;
+    case 'bossStun': camera.shake(0.55); fx.burst(e.pos, 14, 6, 0.2); break;
+    case 'crumble': camera.shake(0.4); break;
+    case 'poof': fx.burst(e.pos.clone().setY(e.pos.y + 1), 40, 9, 0.35); break;
+    case 'win': keep(); break;
+    case 'gear': hero.onMove('Triple jump'); fx.burst(e.pos, 26, 8, 0.16); hitStop = 0.5; keep(); break;
+    case 'leave': {
+      if (leaving) break;
+      leaving = true;
+      const i = a.hub.index;
+      keep();
+      fade(1, 1.6);
+      setTimeout(() => { if (game !== a) return; if (i === 2) { theEnd(); goHub(2); } else if (i + 1 < HUB_COUNT) goHub(i + 1, true); else goHub(i); }, 1700);
+      break;
+    }
+  }
+}
+function flash() { const f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
+
+enter(new Adventure(buildHub(Math.min(progress.hub, HUB_COUNT - 1)), tuning, progress));
+dress();
+resetView(game.level.spawnFacing);
 
 // ───────────────────────────── Feedback ─────────────────────────────
 
-let callT = 0, lassoUses = 0;
+let callT = 0;
 function call(text: string, sub = '', hold = 0.9) {
   const el = $('call');
   el.textContent = text;
@@ -189,22 +446,23 @@ function showSplit(i: number) {
 function react(e: GameEvent) {
   const p = game.player;
   sound.play(e.type, e.move, e.power);
+  const a = story();
+  if (a) storyBeat(e, a);
   switch (e.type) {
     case 'jump': case 'spring':
       hero.onMove(e.move!);
       fx.burst(e.pos, e.move === 'Jump' ? 5 : 9, 2.6, 0.15);
-      if (e.move !== 'Jump' && e.move !== 'Ledge jump') call(e.move!);
       if (e.type === 'spring') { fx.ring(e.pos, 2.2); input.rumble(0.3, 0.6, 120); }
       break;
-    case 'lasso': lassoUses++; hero.kick(4); hero.onMove('Lasso'); input.rumble(0.2, 0.5, 70); break;
-    case 'wallrun': hero.kick(3); call('Wall run'); fx.burst(e.pos.clone().addScaledVector(p.wallN, -0.3), 5, 1.5, 0.11); input.rumble(0.2, 0.4, 80); break;
-    case 'roll': hero.kick(-6 * e.power); call(e.move!); fx.burst(e.pos, 8, 3, 0.14); break;
+    case 'lasso': hero.kick(4); hero.onMove('Lasso'); input.rumble(0.2, 0.5, 70); break;
+    case 'wallrun': hero.kick(3); fx.burst(e.pos.clone().addScaledVector(p.wallN, -0.3), 5, 1.5, 0.11); input.rumble(0.2, 0.4, 80); break;
+    case 'roll': hero.kick(-6 * e.power); fx.burst(e.pos, 8, 3, 0.14); break;
     case 'bonk': hero.kick(-12 * e.power); fx.burst(e.pos.clone().setY(e.pos.y + 0.5), 8, 4, 0.13); camera.shake(e.power * 0.6); input.rumble(0.6 * e.power + 0.2, 0.3, 100); break;
-    case 'bounce': hero.kick(-10); hero.onMove('Bounce'); fx.burst(e.pos, 10, 4, 0.13); fx.ring(e.pos, 1.7); call(e.power > 1 ? `Bounce × ${e.power}` : 'Bounce'); input.rumble(0.4, 0.5, 90); break;
+    case 'bounce': hero.kick(-10); hero.onMove('Bounce'); fx.burst(e.pos, 10, 4, 0.13); fx.ring(e.pos, 1.7); input.rumble(0.4, 0.5, 90); break;
     case 'fling': hero.kick(9); hero.onMove('Launch'); fx.burst(e.pos, 14, 5, 0.16); fx.ring(e.pos, 2.6); camera.shake(0.3); input.rumble(0.6, 0.6, 200); break;
-    case 'glide': hero.kick(3.5); call('Glide'); break;
-    case 'grind': hero.onMove('Rail grind'); hero.kick(-9); fx.burst(e.pos, 7, 3, 0.09); call('Rail grind'); input.rumble(0.3, 0.6, 100); break;
-    case 'dive': hero.onMove('Dive'); fx.burst(e.pos, 6, 2, 0.14); call('Dive'); break;
+    case 'glide': hero.kick(3.5); break;
+    case 'grind': hero.onMove('Rail grind'); hero.kick(-9); fx.burst(e.pos, 7, 3, 0.09); input.rumble(0.3, 0.6, 100); break;
+    case 'dive': hero.onMove('Dive'); fx.burst(e.pos, 6, 2, 0.14); break;
     case 'pound': hero.onMove('Ground pound'); break;
     case 'land':
       hero.kick(-2.5 - e.power * 13);
@@ -215,12 +473,10 @@ function react(e: GameEvent) {
       hero.kick(-15); fx.burst(e.pos, 20, 7, 0.24); fx.ring(e.pos, 3.4); camera.shake(0.75); input.rumble(0.9, 0.6, 160);
       break;
     case 'step': fx.puff(e.pos.clone().setY(e.pos.y + 0.06), new Vector3(-p.vel.x * 0.1, 0.5, -p.vel.z * 0.1), 0.1, 0.32); break;
-    case 'skid': call('', '', 0); break;
     case 'wallTouch': fx.burst(e.pos.clone().setY(e.pos.y + 0.6), 4, 1.4, 0.11); break;
     case 'ledge': hero.kick(3); input.rumble(0.15, 0.4, 60); break;
     case 'zap': fx.burst(e.pos.clone().setY(e.pos.y + 0.7), 16, 6, 0.12); camera.shake(0.5); input.rumble(0.8, 0.4, 140); break;
-    case 'respawn': resetView(); break;
-    case 'start': { const b = bests[game.course], q = pace[game.course]; call('Go', b ? `Best ${b.time.toFixed(2)} s` : q ? `Race the ghost, ${q.time.toFixed(1)} s` : 'Follow the rings'); break; }
+    case 'respawn': resetView(a ? p.facing : undefined); if (a) { fade(0.9, 0); requestAnimationFrame(() => fade(0, 0.35)); } break;
     case 'gate': showSplit(game.splits.length - 1); input.rumble(0, 0.4, 60); break;
     case 'finish': {
       const f = game.finished!, best = bests[f.course], won = medal(f.course, f.time), falls = f.falls ? `, ${f.falls} ${f.falls === 1 ? 'fall' : 'falls'}` : ', no falls', beat = !best || f.time < best.time, gap = best ? f.time - best.time : 0;
@@ -274,18 +530,18 @@ addEventListener('resize', resize);
 resize();
 
 const drawn = new Vector3();
-let scrape = 0, acc = 0, last = performance.now(), dust = 0, wasAir = false;
 
 function tick() {
   const p = game.player;
-  game.step(input.intent(camera.yaw));
+  game.step(shots.length ? { ...IDLE } : input.intent(camera.yaw));
   if (p.stepPop) hero.addPop(p.stepPop);
   if (settings.arcs) {
     const air = !p.grounded && p.state !== 'ledge' && p.state !== 'mantle';
     if (air) fx.plot(p.pos, p.vel.y, tuning.apexSpeed, !wasAir);
     wasAir = air;
   }
-  for (const e of game.events.splice(0)) react(e);
+  const now = game;
+  for (const e of game.events.splice(0)) { react(e); if (game !== now) return; }
 }
 
 function frame(now: number) {
@@ -293,26 +549,64 @@ function frame(now: number) {
   const real = Math.min(0.1, Math.max(0, (now - last) / 1000));
   last = now;
   update(real);
-  view.renderer.render(view.scene, camera.cam);
+  draw();
 }
+function draw() { view.renderer.render(film && !film.outside ? film.set : view.scene, camera.cam); }
 
 function update(real: number) {
-  const look = input.poll(real);
-  const p = game.player;
-  const dt = playing ? real * settings.timeScale : 0;
+  const look = input.poll(real); prompts.device = input.device;
+  let p = game.player;
+  const a = story();
+  if (film && a) {
+    if (playing) { film.play(real, (n, q) => sound.play(n, '', q)); if (film.over || (film.t > 0.6 && input.skip())) cut(); }
+    if (film) {
+      if (film.outside) { if (playing) a.idle(real); drawn.copy(p.pos); view.bare = true; view.update(playing ? real : 0, 1, game, drawn, camera.cam, hero.hands[0]); hero.root.visible = false; }
+      film.frame(camera.cam, !settings.shake);
+      ui.update(real, a); hud();
+      return;
+    }
+  }
+  view.bare = false;
+  const shot = shots[0];
+  if (shot && playing && !cheer) {
+    shot.t += real;
+    if (shot.t > shot.hold || (shot.t > 0.25 && input.skip())) { shots.shift(); if (!shots.length) { camera.snap(p.pos, camera.yaw); hero.reset(p); } }
+  }
+  hitStop = Math.max(0, hitStop - real);
+  if (cheer && playing) { cheer.t += real; if (cheer.t > CHEER || (cheer.t > 1.7 && input.skip())) { cheer = null; input.drain(); hero.reset(p); hero.cheer(0, -1, drawn, 0); } }
+  const frozen = !!shot && !shot.live || !!cheer;
+  const dt = playing && !frozen ? real * settings.timeScale * (hitStop > 0 ? 0.06 : 1) : 0;
+  if (playing && frozen) a?.idle(real);
   if (playing) {
     camera.rotate(look.x, look.y);
     acc += dt;
     while (acc >= TICK) { acc -= TICK; tick(); }
+    p = game.player;
   } else if (!everPlayed) {
     camera.yaw += real * 0.12;
   }
   const alpha = acc / TICK;
   drawn.lerpVectors(p.prev, p.pos, alpha);
 
-  hero.update(dt, p, drawn);
+  if (cheer) hero.cheer(playing ? real : 0, cheer.t, drawn, Math.atan2(cheerCam.way.x, cheerCam.way.z), cheer.what); else hero.update(dt, p, drawn);
+  camera.watch = a && a.mode === 'fight' ? a.hub.boss.focus : null;
+  camera.alert = !!a?.hub.boss.alert; camera.roams = !!a?.hub.boss.roams; camera.tall = !!a?.hub.boss.tall;
+  camera.peer = a ? a.peer : 0;
+  camera.gaze = a ? a.gaze : null;
+  camera.stage = a ? a.stage : null;
   camera.update(playing ? dt : real, p, drawn, game.world);
-  hero.setOpacity(Math.min(1, Math.max(0.15, (camera.arm - 0.9) / 1.6)));
+  if (shots.length && playing && !cheer) {
+    const q = shots[0], k = Math.min(1, q.t / q.hold), e = k * k * (3 - 2 * k);
+    camera.cam.position.copy(q.from).lerp(q.to ?? q.from.clone().lerp(q.look, 0.08), e);
+    camera.cam.lookAt(q.look);
+  }
+  if (back < 1 && playing) {
+    back = Math.min(1, back + real / 1.1); const e = back * back * (3 - 2 * back), c = camera.cam, dir = c.getWorldDirection(new Vector3()).multiplyScalar(5).add(c.position);
+    swing(lens.pos, c.position.clone(), drawn, e, c.position); c.lookAt(lens.look.clone().lerp(dir, e)); c.fov = lens.fov + (c.fov - lens.fov) * e; c.updateProjectionMatrix();
+    if (struck && struck.clear(1 - back * 3)) { struck.dispose(); struck = null; }
+  }
+  talking(real, a, camera.cam); closeUp(playing ? real : 0, camera.cam);
+  hero.setOpacity(chat > 0.5 || near > 0 || back < 1 ? 1 : Math.min(1, Math.max(0.15, (camera.arm - 0.9) / 1.6)));
   view.update(dt, alpha, game, drawn, camera.cam, hero.hands[0]);
 
   // Continuous dust for anything that scrapes.
@@ -335,10 +629,10 @@ function update(real: number) {
     const r = () => Math.random() - 0.5;
     fx.puff(drawn, new Vector3(-p.vel.x * 0.25 + r() * 4, 2 + Math.random() * 3, -p.vel.z * 0.25 + r() * 4), 0.055, 0.28, true);
     scrape += dt;
-    if (scrape > 0.09) { scrape = 0; sound.play('scrape', '', p.vel.length() / tuning.railMax); }
+    if (scrape > 0.09) { scrape = 0; sound.play('scrape', '', Math.min(1.2, p.vel.length() / tuning.railMax)); if (a?.stage?.fov && (gust = (gust + 1) % 3) === 0) sound.play('rush', '', Math.min(1.4, p.vel.length() / 30)); }
   }
   const fast = Math.min(1, Math.max(0, (Math.hypot(p.vel.x + p.base.x, p.vel.z + p.base.z) - tuning.runSpeed * 1.08) / 4));
-  fx.update(dt, new Vector3(drawn.x, drawn.y + 0.75, drawn.z), fast, camera.cam);
+  fx.update(cheer && playing ? real : dt, new Vector3(drawn.x, drawn.y + 0.75, drawn.z), fast, camera.cam);
 
   // Ghost
   const best = rival();
@@ -353,10 +647,10 @@ function update(real: number) {
   }
 
   // HUD
-  // Name the button beside the hook until the lasso has been used a few times.
-  const hint = playing && !!p.target && lassoUses < 4 && input.device !== 'touch';
-  $('hint').hidden = !hint;
-  if (hint) $('hintKey').textContent = input.device === 'gamepad' ? 'Y' : 'F';
+  if (a?.clock && playing) {
+    const left = a.clock.left, beat = left < 5 ? 0.25 : left < 10 ? 0.5 : 1, n = Math.floor(left / beat);
+    if (n !== lastBeat) { lastBeat = n; sound.play('clock', '', left < 5 ? 0 : 1); }
+  }
   $('trial').hidden = !game.running && callT <= 0;
   if (game.running) $('clock').textContent = game.trialTime.toFixed(2);
   else if (game.finished) $('clock').textContent = game.finished.time.toFixed(2);
@@ -364,12 +658,25 @@ function update(real: number) {
   $('ring').textContent = game.running ? `Ring ${game.gate} of ${game.gates.length - 1}${game.falls ? `, ${game.falls} ${game.falls === 1 ? 'fall' : 'falls'}` : ''}` : '';
   splitT -= real; if (splitT <= 0) { $('split').textContent = ''; $('split').className = ''; }
   callT -= real; if (callT <= 0) $('call').classList.remove('on');
-  $('touch').hidden = input.device !== 'touch' || !playing;
+  ui.update(real, a);
+  hud();
   if (settings.telemetry && playing) telemetry();
 }
+function hud() {
+  const k = story()?.talk ?? null;
+  $('hud').classList.toggle('cine', shots.length > 0 || !!film);
+  $('hud').classList.toggle('chat', !!k);
+  $('touch').hidden = input.device !== 'touch' || !playing || !!film || !!k;
+  $('skip').hidden = !film || !playing;
+  const how = input.device === 'touch' ? '' : input.device === 'gamepad' ? 'A' : 'Space'; if (how !== reel) { reel = how; $('skipKey').textContent = how; $('skipKey').hidden = !how; }
+  ui.talk(k);
+}
+if (rules.free) $('menuText').textContent = 'Three hubs, a dozen or more golden hats in each. Every hub and boss is open: start anywhere.';
 if (input.device === 'touch') $('menuText').textContent += ' Left thumb moves, right thumb looks.';
 showBest();
 requestAnimationFrame(frame);
 
 // A handle for automated playtests and console tinkering.
-Object.assign(window, { gym: { game, camera, input, tuning, settings, view, setPlaying, startCourse, update } });
+const handle = { camera, input, tuning, settings, hero, progress, setPlaying, startCourse, goHub, update, skipShots: () => { shots = []; cheer = null; near = 0; hero.cheer(0, -1, drawn, 0); cut(); back = 1; struck?.dispose(); struck = null; }, roll, cut, draw };
+Object.defineProperties(handle, { game: { get: () => game }, view: { get: () => view }, fx: { get: () => fx }, fading: { get: () => fadeAt }, shots: { get: () => shots.length }, cheering: { get: () => !!cheer }, film: { get: () => film } });
+Object.assign(window, { gym: handle });

@@ -1,6 +1,6 @@
-# 3D platformer: movement gym
+# Space-cowboy 3D platformer
 
-A greybox prototype for getting the controls right before any art or level design. Runs in a browser with keyboard and mouse, gamepad or touch.
+A space cowboy 3D platformer that runs in a browser with keyboard and mouse, gamepad or touch. Three ways to play: the adventure (three hubs, 36 golden hats, three bosses; plan in [docs/ADVENTURE.md](docs/ADVENTURE.md)), four timed obstacle courses, and the movement gym the controls were built in.
 
 ```bash
 npm install
@@ -12,6 +12,7 @@ npm run build    # one self-contained dist/index.html, works from file://
 ## How it's put together
 
 - `src/sim/` is the game: a kinematic character controller, triangle collision and the level. It ticks at a fixed 120 Hz, has no rendering or DOM code, and is deterministic, so tests and bots drive it directly.
+- `src/sim/hubs/` holds the three adventure hubs and their bosses, and `src/sim/adventure.ts` the rules around them: hats, gear, hearts, saving.
 - `src/view/` draws it: interpolation, camera, procedural animation and effects. Nothing here affects the simulation.
 - `src/sim/tuning.ts` holds every feel constant. The in-game panel (Tab) edits them live, and "Copy values" exports JSON to paste back into `DEFAULTS`.
 

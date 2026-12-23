@@ -1,7 +1,15 @@
 import * as THREE from 'three';
 import type { Game } from '../sim/game';
 import type { Level, Sign } from '../sim/level';
+import type { HubLevel } from '../sim/adventure';
 import { DRONE_R } from '../sim/player';
+import { City, coat } from './city';
+import { Frontier } from './frontier';
+import { parting, who } from './paint';
+import { scuffs } from './scuffs';
+import type { Stage } from './stage';
+import { Sunport } from './sunport';
+import { PropsView } from './props';
 
 const C = {
   top: 0xf3ead9, wall: 0x2f6f86, steep: 0xf2a93b, mover: 0x8fdcc6, spring: 0xffc93c, gate: 0xf0503c,
@@ -23,7 +31,9 @@ function gridMaterial(top: number, wall: number) {
     s.uniforms.uHaze = { value: new THREE.Color(C.haze) };
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vP; varying vec3 vN; varying float vY;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position; vN = normal; vY = (modelMatrix * vec4(position, 1.)).y;');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position; vN = normal; vY = (modelMatrix * vec4(position, 1.)).y;')
+      // Sides sit a hair behind the tops they meet, or joins between floors show as dotted lines.
+      .replace('#include <project_vertex>', '#include <project_vertex>\nif (abs(normal.y) < .3) gl_Position.z += min(5e-4 * max(gl_Position.w, .5), .06 / max(gl_Position.w, .5));');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vP; varying vec3 vN; varying float vY;
@@ -115,18 +125,27 @@ export class SceneView {
   private beam: THREE.Mesh;
   private blob: THREE.Mesh;
   private ring: THREE.Mesh;
-  private sky: THREE.Mesh;
+  private sky: THREE.Object3D;
   private gateHot = new THREE.MeshStandardMaterial({ color: C.gate, emissive: C.gate, emissiveIntensity: 0.55, roughness: 0.4 });
   private gateCold = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, roughness: 0.6 });
   private down = new THREE.Vector3(0, -1, 0);
 
-  constructor(canvas: HTMLCanvasElement, private level: Level) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  private rails: THREE.Object3D[][] = [];
+  private winds: THREE.Object3D[][] = [];
+  private props: PropsView | null = null;
+  private stage: Stage | null;
+
+  /** Levels come and go; the renderer is handed on from one to the next. */
+  constructor(canvas: HTMLCanvasElement, private level: Level, renderer?: THREE.WebGLRenderer) {
+    this.renderer = renderer ?? new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.NoToneMapping;
     const s = this.scene;
-    s.fog = new THREE.Fog(C.haze, 60, 210);
+    const hub = 'boss' in level ? (level as HubLevel) : null;
+    const stage: Stage | null = this.stage = hub?.index === 2 ? new City(hub) : hub?.index === 1 ? new Sunport(hub) : hub?.index === 0 ? new Frontier(hub) : null;
+    if (this.stage && hub!.index < 2) parting(this.stage.root);
+    s.fog = stage?.fog ?? new THREE.Fog(C.haze, 60, 210);
 
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 16), new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
@@ -138,20 +157,30 @@ export class SceneView {
         }`,
     }));
     this.sky.frustumCulled = false;
+    if (stage) { this.sky = stage.sky; s.add(stage.root); }
     s.add(this.sky);
 
-    s.add(new THREE.HemisphereLight(0xd8f0ff, 0xe0a878, 1.35));
+    s.add(stage ? new THREE.HemisphereLight(stage.hemi.sky, stage.hemi.ground, stage.hemi.power) : new THREE.HemisphereLight(0xd8f0ff, 0xe0a878, 1.35));
+    if (stage) { this.sun.color.set(stage.sun.color); this.sun.intensity = stage.sun.power; }
+    if (stage?.sun.rim) {
+      const rim = new THREE.DirectionalLight(stage.sun.rim, 1.1); rim.position.set(-30, 18, -40); s.add(rim);
+    }
     const cam = this.sun.shadow.camera;
     cam.left = cam.bottom = -26; cam.right = cam.top = 26; cam.near = 1; cam.far = 110;
     this.sun.shadow.mapSize.set(2048, 2048);
-    this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.04;
+    this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.07;
     this.sun.castShadow = true;
     s.add(this.sun, this.sun.target);
 
     const shade = (m: THREE.Mesh) => { m.castShadow = m.receiveShadow = true; s.add(m); return m; };
-    shade(new THREE.Mesh(level.groundGeometry, gridMaterial(C.top, C.wall)));
-    const mm = gridMaterial(C.mover, 0x1f8a78);
-    for (const m of level.movers) this.movers.push(shade(new THREE.Mesh(m.geometry, mm)));
+    const town = stage?.surface() ?? null;
+    shade(new THREE.Mesh(level.groundGeometry, town ?? gridMaterial(C.top, C.wall)));
+    const looks: Record<string, THREE.Material> = { plain: gridMaterial(C.mover, 0x1f8a78), shaky: gridMaterial(0xf6c78a, 0xb9672c), door: gridMaterial(0xe59a4c, 0x9a4a2a), train: gridMaterial(0x5b6b74, 0x33434c), bomb: gridMaterial(0x5a2a2a, 0x2a1a22), crack: gridMaterial(0xc9b088, 0x7d6748), plate: gridMaterial(0xffd66b, 0xc48a1c), hot: gridMaterial(0xe8603c, 0x8c2f1c) };
+    // Something in the props stands in for it.
+    const hidden = new THREE.MeshBasicMaterial({ visible: false });
+    for (const m of level.movers) { const skin = stage?.look(m.look) ?? null; if (town && skin) coat(m.geometry, skin); this.movers.push(shade(new THREE.Mesh(m.geometry, skin === 'clear' ? hidden : town && skin ? town : looks[m.look ?? 'plain']))); }
+
+    scuffs(level.scuffs, (q) => (q.body ? this.movers[level.movers.findIndex((m) => m.body === q.body)] : s));
 
     const pad = new THREE.MeshStandardMaterial({ color: C.spring, roughness: 0.45 });
     const base = new THREE.MeshStandardMaterial({ color: 0x17323d, roughness: 0.7 });
@@ -183,15 +212,21 @@ export class SceneView {
     }
     const steel = new THREE.MeshStandardMaterial({ color: 0xe8f1f2, roughness: 0.25, metalness: 0.1, emissive: 0x7fd4c0, emissiveIntensity: 0.25 });
     for (const r of level.rails) {
+      // A rail with no end draws itself.
+      if ('endless' in r) { this.rails.push([]); continue; }
       // The rider's feet are on the curve, so the tube sits just beneath it.
       const m = new THREE.Mesh(new THREE.TubeGeometry(r.curve, Math.ceil(r.length * 1.5), 0.1, 10).translate(0, -0.1, 0), steel);
       m.castShadow = true;
       s.add(m);
+      const bits: THREE.Object3D[] = [m];
+      this.rails.push(bits);
+      if (r.closed) continue;
       for (const [p, q] of [[r.pts[0], r.pts[1]], [r.pts[r.pts.length - 1], r.pts[r.pts.length - 2]]]) {
         const end = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.07, 10, 24), gold);
         end.position.copy(p).y -= 0.1;
         end.lookAt(q.x, q.y - 0.1, q.z);
         s.add(end);
+        bits.push(end);
       }
     }
     for (const v of level.vents) {
@@ -201,6 +236,7 @@ export class SceneView {
       const air = new THREE.Mesh(new THREE.CylinderGeometry(v.radius, v.radius * 0.9, v.height, 40, 1, true), this.airMat);
       air.position.copy(v.pos).y += v.height / 2;
       s.add(grate, air);
+      this.winds.push([grate, air]);
     }
     const shell = new THREE.MeshStandardMaterial({ color: 0x3aa394, roughness: 0.4 }), eye = new THREE.MeshStandardMaterial({ color: C.gate, emissive: C.gate, emissiveIntensity: 0.6 });
     for (const d of level.drones) {
@@ -231,7 +267,7 @@ export class SceneView {
     this.reticle = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.74, 40), new THREE.MeshBasicMaterial({ color: C.gate, transparent: true, depthTest: false }));
     this.reticle.renderOrder = 5;
     const hemp = new THREE.MeshStandardMaterial({ color: 0xc98a3c, roughness: 0.8 });
-    this.rope = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1, 8, 24), hemp);
+    this.rope = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1, 8, 24), hemp);
     this.loop = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.035, 8, 24), hemp);
     this.rope.frustumCulled = false;
     this.rope.castShadow = true;
@@ -265,6 +301,7 @@ export class SceneView {
       }),
     );
     s.add(this.beam);
+    if ('hats' in level) this.props = new PropsView(s, level as HubLevel);
 
     // The landing marker. A true drop shadow, because the sun's shadow can't show where you'll land.
     const flat = (g: THREE.BufferGeometry, o: number) => {
@@ -274,7 +311,18 @@ export class SceneView {
       return m;
     };
     this.blob = flat(new THREE.CircleGeometry(0.42, 32), 0.5);
-    this.ring = flat(new THREE.RingGeometry(0.56, 0.62, 48), 0.6);
+    this.ring = flat(new THREE.RingGeometry(0.56, stage ? 0.66 : 0.62, 48), stage?.ring.opacity ?? 0.6);
+    if (stage) (this.ring.material as THREE.MeshBasicMaterial).color.set(stage.ring.color);
+  }
+
+  dispose() {
+    this.scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.geometry || m.userData.keep) return;
+      if (!m.geometry.userData.shared) m.geometry.dispose();
+      for (const q of [m.material].flat()) { (q as THREE.MeshBasicMaterial).map?.dispose(); q.dispose(); }
+    });
+    this.sun.shadow.map?.dispose();
   }
 
   /** Signs draw text to canvases, so they wait for the font. */
@@ -299,7 +347,7 @@ export class SceneView {
     this.level.hooks.forEach((h, i) => {
       this.hooks[i].position.lerpVectors(h.prev, h.pos, alpha);
       // A hook you've just passed can end up right against the lens.
-      this.hooks[i].visible = h === p.hook || this.hooks[i].position.distanceTo(cam.position) > 4.5;
+      this.hooks[i].visible = !h.off && (h === p.hook || this.hooks[i].position.distanceTo(cam.position) > 4.5);
       if (h === p.hook) this.lastHook.copy(this.hooks[i].position);
       if (h === p.target) this.reticle.position.copy(this.hooks[i].position).y += 0.36;
     });
@@ -343,6 +391,8 @@ export class SceneView {
     for (const m of [this.cores, this.glows, this.ends]) m.instanceMatrix.needsUpdate = true;
   }
 
+  /** Nobody home: no shadow to find your feet by. */
+  bare = false;
   update(dt: number, alpha: number, game: Game, pos: THREE.Vector3, cam: THREE.Camera, hand: THREE.Object3D) {
     this.drawLasso(dt, alpha, game, hand, cam);
     this.level.drones.forEach((d, i) => {
@@ -353,12 +403,17 @@ export class SceneView {
       g.scale.setScalar(d.down > 0 ? 1 - d.down / 0.35 : 1);
       g.rotation.y = Math.sin(game.time * 0.8 + i) * 0.4;
     });
+    this.pads.forEach((g, i) => { g.visible = !this.level.launchers[i].off; });
+    this.level.rails.forEach((r, i) => { for (const o of this.rails[i]) o.visible = !r.hidden; });
+    this.level.vents.forEach((v, i) => { this.winds[i][1].visible = v.on !== false; if (v.bare) this.winds[i][1].position.copy(v.pos).y += v.height / 2; this.winds[i][0].visible = !v.bare; });
+    this.props?.update(dt, alpha, game.time + alpha / 120, cam);
     this.pads.forEach((g) => g.children.slice(2).forEach((r, i) => {
       const t = (game.time * 0.9 + i / 3) % 1;
       r.position.y = 0.15 + t * 1.9;
       r.scale.setScalar(Math.max(0.01, 1 - t));
     }));
     this.level.movers.forEach((m, i) => {
+      this.movers[i].visible = !m.body.off;
       this.movers[i].position.lerpVectors(m.body.prevPos, m.body.pos, alpha);
       this.movers[i].quaternion.slerpQuaternions(m.body.prevQuat, m.body.quat, alpha);
     });
@@ -370,7 +425,7 @@ export class SceneView {
     this.drawLasers(game, pos);
     // Undersides fade relative to how low the current course has taken you.
     haze.value += (Math.min(0, game.player.safe.y) - haze.value) * Math.min(1, dt * 2);
-    const next = game.gates[game.gate], first = this.level.courses.slice(0, game.course).reduce((n, c) => n + c.gates.length, 0);
+    const next = game.gates[game.gate] as (typeof game.gates)[0] | undefined, first = this.level.courses.slice(0, game.course).reduce((n, c) => n + c.gates.length, 0);
     this.gates.forEach((g, i) => {
       const at = i - first, hot = at === game.gate;
       g.material = hot ? this.gateHot : this.gateCold;
@@ -378,13 +433,14 @@ export class SceneView {
       const k = hot ? 1 + Math.sin(game.time * 5) * 0.02 : 0.9;
       g.scale.setScalar(k);
     });
-    this.beam.position.copy(next.pos).y += 30 + next.radius;
     this.beam.visible = game.running;
+    if (next) this.beam.position.copy(next.pos).y += 30 + next.radius;
 
     const o = pos.clone(); o.y += 0.5;
     let h = game.world.raycast(o, this.down, 60);
     // A rail under you counts as a landing spot too.
     for (const r of this.level.rails) {
+      if (r.hidden || !game.player.gear.boots) continue;
       const at = r.nearest(o, game.player.T.railReach, 30, 0);
       if (at < 0) continue;
       const p = new THREE.Vector3(), t = new THREE.Vector3();
@@ -400,8 +456,8 @@ export class SceneView {
       if (!h || p.y > h.point.y) h = { t: o.y - p.y, point: p, normal: new THREE.Vector3(0, 1, 0), body: this.level.ground };
     }
     const airborne = !game.player.grounded;
-    this.blob.visible = !!h;
-    this.ring.visible = !!h && airborne && h.t > 1.2;
+    this.blob.visible = !!h && !this.bare;
+    this.ring.visible = !!h && !this.bare && airborne && h.t > 1.2;
     if (h) {
       const drop = Math.max(0, h.t - 0.5);
       for (const m of [this.blob, this.ring]) {
@@ -416,7 +472,8 @@ export class SceneView {
     const texel = 52 / 2048, S = (v: number) => Math.round(v / texel) * texel;
     this.sun.target.position.set(S(pos.x), S(pos.y), S(pos.z));
     this.sun.position.copy(this.sun.target.position).add(new THREE.Vector3(18, 44, 22));
-    this.sky.position.copy(cam.position);
+    who.value.set(pos.x, pos.y + 0.9, pos.z);
+    if (this.stage) this.stage.update(game.time, cam.position); else this.sky.position.copy(cam.position);
   }
 }
 

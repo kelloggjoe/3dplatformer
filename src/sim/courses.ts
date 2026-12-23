@@ -24,6 +24,7 @@ export interface Kit {
   mover(g: BufferGeometry, motion: (t: number, b: Body) => void): Body;
   signs: Sign[]; springs: Spring[]; hooks: Hook[]; vents: Vent[]; rails: Rail[]; lasers: Laser[];
   drones: Drone[]; launchers: Launcher[];
+  scuff(a: Vector3, b: Vector3, n: Vector3): void;
 }
 
 type L3 = [f: number, s: number, u: number];
@@ -413,6 +414,7 @@ class Track {
     for (let i = 0; i < n; i++) {
       const f = 3 + i * len, s = i % 2 ? -1 : 1;
       this.block(f, f + len + 1.5, s * face, s * (face + 1), -5 + i * 2, high + i * 3.4);
+      this.k.scuff(this.P(f + 0.6, s * face, 2.4 + i * 3.25), this.P(f + len + 0.5, s * face, 3.1 + i * 3.25), this.dir(0, -s));
     }
     this.sign('Wall run', 'Kick to the other side');
     const a = this.P(-0.4), e = 3 + n * len + 5, u = (n - 1) * 2, to = this.P(e + 5, 0, u), o = this.P(0), fwd = this.dir(1, 0);

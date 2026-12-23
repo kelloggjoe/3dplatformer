@@ -1,4 +1,8 @@
-import { BufferAttribute, BufferGeometry, CapsuleGeometry, Color, DoubleSide, Group, Mesh, MeshStandardMaterial, Object3D, SphereGeometry, TorusGeometry, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, RepeatWrapping, SRGBColorSpace, TorusGeometry, Vector3 } from 'three';
+import cloth from '../../assets/character/poncho.png?inline';
+import model from './character-model.json';
+import { patchArt } from './antlers';
+import { badge, hatGeometry } from './props';
 import type { Player } from '../sim/player';
 
 const TAU = Math.PI * 2;
@@ -8,15 +12,35 @@ const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 const SEG = 28, RINGS = 6;
 type P3 = [number, number, number];
 
+const bytes = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+/** One part of the packed model (see scripts/pack-character.mjs). */
+function part(name: keyof typeof model) {
+  const m = model[name], p = Float32Array.from(new Int16Array(bytes(m.position).buffer), (v) => v / 30000), c = bytes(m.color), g = new BufferGeometry();
+  const col = new Float32Array(c.length), k = new Color();
+  for (let i = 0; i < c.length; i += 3) k.setRGB(c[i] / 255, c[i + 1] / 255, c[i + 2] / 255, SRGBColorSpace).toArray(col, i);
+  g.setAttribute('position', new BufferAttribute(p, 3));
+  g.setAttribute('color', new BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** A pose for the camera. Hands and feet are measured from the waist. */
+export interface Stance { at: P3; yaw: number; tilt: P3; head: P3; drop: number; H: [P3, P3]; F: [P3, P3]; squash?: number; fall?: number; wind?: number }
+
 /**
- * A stand-in body, fully procedural. Floating hands and feet make every state readable at a
- * glance without a rig, and nothing here feeds back into the simulation.
+ * The Masked Drifter. Loose parts, posed in code: floating hands and feet make every state readable
+ * at a glance without a rig, and nothing here feeds back into the simulation.
  */
 export class Character {
   root = new Group();
   private spin = new Group();
   private body = new Group();
   hands: Object3D[] = [];
+  private head: Object3D;
+  private patches: Object3D[];
+  private nod = 0;
+  private glance = 0;
+  private stand = new Vector3();
   private feet: Object3D[] = [];
   private mats: MeshStandardMaterial[] = [];
 
@@ -43,28 +67,31 @@ export class Character {
   private idle = 0;
 
   constructor() {
-    const mat = (color: number, roughness = 0.55) => {
-      const m = new MeshStandardMaterial({ color, roughness });
-      this.mats.push(m);
-      return m;
-    };
-    const coral = mat(0xf0503c), cream = mat(0xfff3e0), dark = mat(0x20303a, 0.25);
-    const add = (parent: Object3D, g: SphereGeometry | CapsuleGeometry, m: MeshStandardMaterial, p: P3, s: P3 = [1, 1, 1]) => {
-      const o = new Mesh(g, m);
-      o.position.set(...p); o.scale.set(...s);
+    const skin = new MeshStandardMaterial({ vertexColors: true, roughness: 0.88 });
+    this.mats.push(skin);
+    const add = (name: keyof typeof model) => {
+      const o = new Mesh(part(name), skin);
+      o.position.fromArray(model[name].pivot);
       o.castShadow = true;
-      parent.add(o);
+      this.body.add(o);
       return o;
     };
-    const ball = new SphereGeometry(1, 24, 16);
-    add(this.body, new CapsuleGeometry(0.27, 0.24, 8, 24), coral, [0, -0.06, 0]);
-    add(this.body, ball, cream, [0, 0.45, 0], [0.31, 0.29, 0.3]);
-    add(this.body, ball, dark, [0, 0.47, 0.13], [0.25, 0.13, 0.2]);
-    add(this.body, ball, coral, [0, 0.62, -0.05], [0.27, 0.15, 0.27]);
-    for (const s of [-1, 1]) {
-      this.hands.push(add(this.body, ball, cream, [s * 0.42, -0.08, 0], [0.11, 0.11, 0.11]));
-      this.feet.push(add(this.body, ball, dark, [s * 0.16, -0.68, 0], [0.12, 0.1, 0.19]));
-    }
+    add('body');
+    this.head = add('head');
+    // Room on the crown for a patch from each hub: one behind, one on either side.
+    this.patches = [0, 1, 2].map((i) => {
+      const g = badge(i), a = Math.PI + [0, 1.25, -1.25][i], holder = new Group();
+      g.scale.setScalar(0.24);
+      g.position.set(0, 0.525, 0.262);
+      g.rotation.x = -0.12;
+      holder.rotation.y = a;
+      holder.add(g);
+      holder.visible = false;
+      this.head.add(holder);
+      return holder;
+    });
+    this.hands.push(add('hand_R'), add('hand_L'));
+    this.feet.push(add('foot_R'), add('foot_L'));
     this.buildPoncho();
     this.buildTwigs();
     // The pivot sits at the waist so flips turn around the body's centre.
@@ -75,7 +102,7 @@ export class Character {
 
   /** The tumbleweed: a loose ball of hoops that gathers round you when you roll. */
   private buildTwigs() {
-    const m = new MeshStandardMaterial({ color: 0xb5823f, roughness: 0.95 });
+    const m = new MeshStandardMaterial({ color: 0xbd8952, roughness: 0.95 });
     this.mats.push(m);
     for (let i = 0; i < 11; i++) {
       const h = new Mesh(new TorusGeometry(0.44 + (i % 3) * 0.035, 0.02, 5, 26), m);
@@ -89,19 +116,19 @@ export class Character {
 
   /** A ring of cloth from the neck: a cape at rest, a canopy when gliding. */
   private buildPoncho() {
-    const g = (this.poncho = new BufferGeometry()), n = SEG * RINGS, idx: number[] = [], col = new Float32Array(n * 3);
+    // One extra column doubles up at the back, so the pattern can wrap.
+    const g = (this.poncho = new BufferGeometry()), W = SEG + 1, n = W * RINGS, idx: number[] = [], uv = new Float32Array(n * 2);
     g.setAttribute('position', new BufferAttribute(new Float32Array(n * 3), 3));
-    const main = new Color(0x2a8c82), stripe = new Color(0xffd35c);
-    for (let r = 0; r < RINGS; r++) for (let i = 0; i < SEG; i++) {
-      (r === RINGS - 2 ? stripe : main).toArray(col, (r * SEG + i) * 3);
-      if (r + 1 < RINGS) {
-        const a = r * SEG + i, b = r * SEG + ((i + 1) % SEG);
-        idx.push(a, a + SEG, b, b, a + SEG, b + SEG);
-      }
+    for (let r = 0; r < RINGS; r++) for (let i = 0; i < W; i++) {
+      uv.set([i / SEG, 1 - r / (RINGS - 1)], (r * W + i) * 2);
+      if (r + 1 < RINGS && i < SEG) { const a = r * W + i; idx.push(a, a + W, a + 1, a + 1, a + W, a + W + 1); }
     }
-    g.setAttribute('color', new BufferAttribute(col, 3));
+    g.setAttribute('uv', new BufferAttribute(uv, 2));
     g.setIndex(idx);
-    const m = new MeshStandardMaterial({ vertexColors: true, side: DoubleSide, roughness: 0.85 });
+    const c = document.createElement('canvas'), map = (this.weave = new CanvasTexture(c)); c.width = 1024; c.height = 512;
+    map.colorSpace = SRGBColorSpace; map.wrapS = RepeatWrapping; map.anisotropy = 8;
+    this.plain.onload = () => this.stitch(); this.plain.src = cloth;
+    const m = new MeshStandardMaterial({ map, side: DoubleSide, roughness: 0.88 });
     this.mats.push(m);
     const mesh = new Mesh(g, m);
     mesh.castShadow = true;
@@ -117,18 +144,36 @@ export class Character {
     const back = clamp(p.speed / 22, 0, 0.8) * (1 - k);
     for (let r = 0; r < RINGS; r++) {
       const t = r / (RINGS - 1);
-      for (let i = 0; i < SEG; i++) {
-        const a = (i / SEG) * TAU, s = Math.sin(a), c = Math.cos(a);
+      for (let i = 0; i <= SEG; i++) {
+        const a = (i / SEG - 0.5) * TAU, s = Math.sin(a), c = Math.cos(a);
         const flap = Math.sin(this.idle * (9 + k * 8) + a * 3 + t * 3) * t * (0.012 + 0.05 * k + 0.02 * p.speed / 15);
         const wide = 0.17 + t * (0.27 + 0.1 * air + k * 0.85) * (1 - this.curl * 0.6), deep = 0.17 + t * (0.2 + 0.1 * air + k * 0.45) * (1 - this.curl * 0.5);
         const y = 0.25 - t * t * (0.36 - air * 0.55 - k * 0.4) + flap - k * t * t * s * s * 0.12;
-        pos.setXYZ(r * SEG + i, s * wide, y + (c < 0 ? -c * back * t * 0.22 : 0), c * deep - (c < 0.2 ? back * t * 0.38 : 0));
+        pos.setXYZ(r * (SEG + 1) + i, s * wide, y + (c < 0 ? -c * back * t * 0.22 : 0), c * deep - (c < 0.2 ? back * t * 0.38 : 0));
       }
     }
     pos.needsUpdate = true;
     this.poncho.computeVertexNormals();
+    const N = this.poncho.getAttribute('normal');
+    for (let r = 0; r < RINGS; r++) {
+      const a = r * (SEG + 1), b = a + SEG;
+      tmp.set(N.getX(a) + N.getX(b), N.getY(a) + N.getY(b), N.getZ(a) + N.getZ(b)).normalize();
+      N.setXYZ(a, tmp.x, tmp.y, tmp.z); N.setXYZ(b, tmp.x, tmp.y, tmp.z);
+    }
   }
 
+  private weave!: CanvasTexture;
+  private plain = new Image();
+  private sewn = [false, false, false];
+  /** Patches from Antlers Pearson, sewn on across the back where you can see them: which of the three you have. */
+  sew(got: boolean[]) { this.sewn = got; this.stitch(); }
+  private stitch() {
+    const x = (this.weave.image as HTMLCanvasElement).getContext('2d')!; x.clearRect(0, 0, 1024, 512); if (this.plain.width) x.drawImage(this.plain, 0, 0, 1024, 512);
+    // The seam is down the middle of the back, so whatever sits on it is drawn at both ends. Cloth is longer than it is tall, hence the squeeze.
+    this.sewn.forEach((on, i) => { if (on) for (const at of [0, 1024]) { x.save(); x.translate(at + [-122, 0, 122][i], [292, 262, 292][i]); x.rotate([-0.14, 0.05, 0.12][i]); x.scale(1.02, 1.95); x.translate(-50, -50); patchArt(x, i); x.restore(); } });
+    this.weave.needsUpdate = true;
+  }
+  wear(found: boolean[]) { this.patches.forEach((g, i) => { g.visible = found[i]; }); }
   reset(p: Player) { this.yaw = p.facing; this.pop = 0; this.flipT = 1; this.squash = 1; this.squashV = 0; }
   addPop(y: number) { this.pop = clamp(this.pop - y, -0.6, 0.6); }
   kick(v: number) { this.squashV += v; }
@@ -156,6 +201,43 @@ export class Character {
     else if (move === 'Wall jump') this.tumble('y', 1, 0.36);
   }
 
+  /** What he's holding up, and the light behind it. */
+  private prize = new Group();
+  private rays = new Mesh(new BufferGeometry(), new MeshBasicMaterial({ color: 0xffd968, transparent: true, opacity: 0.5, depthWrite: false, side: DoubleSide }));
+  private trophies: Object3D[] = [];
+  private trophy(what: number) {
+    if (!this.trophies.length) {
+      const gold = new MeshStandardMaterial({ color: 0xffc21f, roughness: 0.25, metalness: 0.25, emissive: 0xff9d00, emissiveIntensity: 0.4 }), band = new MeshStandardMaterial({ color: 0xf0503c, roughness: 0.6 }), hat = new Group();
+      for (const g of hatGeometry()) hat.add(new Mesh(g, gold)); const b = new Mesh(new TorusGeometry(0.352, 0.03, 8, 28).rotateX(Math.PI / 2), band); b.position.y = 0.09; hat.add(b); hat.rotation.x = 0.3;
+      this.trophies = [hat, badge(0), badge(1), badge(2)]; this.prize.add(...this.trophies);
+      const p: number[] = []; for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU, r = i % 2 ? 2.1 : 2.7; p.push(0, 0, 0, Math.sin(a - 0.1) * r, Math.cos(a - 0.1) * r, 0, Math.sin(a + 0.1) * r, Math.cos(a + 0.1) * r, 0); }
+      this.rays.geometry.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); this.rays.frustumCulled = false; this.root.add(this.prize, this.rays);
+    }
+    this.trophies.forEach((o, i) => { o.visible = i === what; });
+  }
+  /** Everything stops, he turns to you and holds it up. `what` is 0 for a hat, 1 to 3 for a patch. `t` in seconds, or below 0 to put it away. */
+  cheer(dt: number, t: number, at: Vector3, yaw: number, what = 0) {
+    if (t < 0) { this.prize.visible = this.rays.visible = false; return; }
+    this.trophy(what);
+    // Down, round, and up on his toes.
+    const dip = Math.sin(clamp(t / 0.3, 0, 1) * Math.PI), up = clamp((t - 0.24) / 0.24, 0, 1), e = 1 + 1.9 * (up - 1) ** 3 + 0.9 * (up - 1) ** 2, turn = (1 - clamp(t / 0.46, 0, 1)) ** 2 * TAU, hop = Math.sin(clamp((t - 0.24) / 0.4, 0, 1) * Math.PI) * 0.45, beat = t > 1.2 ? Math.max(0, Math.sin((t - 1.2) * 9)) * Math.exp(-(t - 1.2) * 2.6) : 0;
+    this.act({ at: [at.x, at.y + hop, at.z], yaw: yaw + turn, tilt: [-0.1 * e, 0, 0.09 * e], head: [-0.12 * e, 0, -0.14 * e], drop: -0.26 * dip - beat * 0.05, squash: 1 + e * 0.05 - dip * 0.12 + beat * 0.05,
+      H: [[-0.36 - 0.02 * e, -0.05 + 0.95 * e, 0.12], [0.42 + 0.03 * e, -0.02 + 0.03 * e, 0.06]], F: [[-0.16, -0.68, 0.02], [0.16 + 0.06 * e, -0.68 + 0.2 * e, 0.02 - 0.16 * e]], wind: 2 }, dt);
+    const s = Math.max(0.001, e); this.prize.visible = true; this.prize.position.set(-0.4, 1.72 + (e - 1) * 0.3 + beat * 0.12, 0.14); this.prize.scale.setScalar((what ? 0.6 : 0.72) * (0.35 + 0.65 * s)); this.prize.rotation.set(0, Math.sin(t * 2.2) * 0.35, 0.1);
+    this.rays.visible = up > 0; this.rays.position.set(-0.4, 1.85, -0.75); this.rays.rotation.z = t * 0.6; this.rays.scale.setScalar(s * 0.8);
+  }
+
+  /** On film: put exactly where the script says. */
+  act(q: Stance, dt: number) {
+    this.idle += dt;
+    this.root.visible = true; this.root.position.set(...q.at); this.root.rotation.set(0, q.yaw, 0);
+    const s = q.squash ?? 1; this.root.scale.set(1 / Math.sqrt(s), s, 1 / Math.sqrt(s));
+    this.spin.rotation.set(q.tilt[0], q.tilt[1], q.tilt[2]); this.spin.position.y = 0.78 + q.drop; this.twigs.visible = false;
+    this.head.rotation.set(...q.head);
+    for (let i = 0; i < 2; i++) { this.hands[i].position.set(...q.H[i]); this.feet[i].position.set(...q.F[i]); }
+    this.drape(dt, { state: 'air', grounded: !q.fall, vel: { y: -(q.fall ?? 0) }, speed: q.wind ?? 0 } as unknown as Player);
+  }
+
   setOpacity(o: number) {
     this.root.visible = o > 0.02;
     for (const m of this.mats) { m.transparent = o < 0.99; m.opacity = o; m.depthWrite = o > 0.5; }
@@ -165,15 +247,21 @@ export class Character {
     const s = p.state, sp = p.speed, run = sp / p.T.runSpeed;
     this.idle += dt;
     this.pop = damp(this.pop, 0, 18, dt);
-    this.root.position.set(pos.x, pos.y + this.pop, pos.z);
+    // The hat brim is wider than the body, so stand off a little from any wall we're against.
+    const off = s === 'wall' || s === 'ledge' || s === 'wallrun' ? 0.16 : 0;
+    this.stand.lerp(tmp.set(p.wallN.x * off, 0, p.wallN.z * off), 1 - Math.exp(-16 * dt));
+    this.root.position.set(pos.x + this.stand.x, pos.y + this.pop, pos.z + this.stand.z);
 
     const turn = wrap(p.facing - this.yaw);
     this.yaw = wrap(this.yaw + turn * (1 - Math.exp(-26 * dt)));
     this.root.rotation.y = this.yaw;
 
     // Squash and stretch as a damped spring around 1.
-    this.squashV += (-(this.squash - 1) * 420 - this.squashV * 26) * dt;
-    this.squash = clamp(this.squash + this.squashV * dt, 0.55, 1.4);
+    for (let left = Math.min(dt, 0.25); left > 0; left -= 1 / 120) {
+      const h = Math.min(left, 1 / 120);
+      this.squashV += (-(this.squash - 1) * 420 - this.squashV * 26) * h;
+      this.squash = clamp(this.squash + this.squashV * h, 0.55, 1.4);
+    }
     let sy = this.squash;
     if (!p.grounded && (s === 'air' || s === 'pound')) sy *= 1 + clamp(Math.abs(p.vel.y) * 0.006, 0, 0.13);
     const sxz = 1 / Math.sqrt(sy);
@@ -325,6 +413,10 @@ export class Character {
       this.roll + (this.flipAxis === 'z' ? this.flip : 0),
     );
     this.spin.position.y = 0.78 + this.drop;
+    // Eyes on where we're going: the head undoes most of the body's pitch, and leads into turns.
+    this.nod = damp(this.nod, this.flipT < 1 || curled ? 0 : clamp(-(this.pitch + this.lean) * 0.6, -0.8, 0.5), 14, dt);
+    this.glance = damp(this.glance, clamp(turn * 2.2, -0.5, 0.5), 10, dt);
+    this.head.rotation.set(this.nod, this.glance, 0);
     const k = 1 - Math.exp(-rate * dt);
     for (let i = 0; i < 2; i++) {
       this.hands[i].position.lerp(tmp.set(...H[i]), k);
