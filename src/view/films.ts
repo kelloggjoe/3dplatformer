@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { champion } from './bull';
-import { B, band, C, type Cue, ease, Film, flail, level, lin, mix, patron, pose, put, S, stool, toss, track, type V3 } from './film';
+import { B, band, C, type Cue, type Cut, ease, Film, flail, level, lin, mix, mix3, patron, pose, put, S, stool, toss, type V3 } from './film';
 import type { HubLevel, Prop } from '../sim/adventure';
 import { canvas, cel, crest, CREST, fuse, N, neon, taper } from './paint';
 import { boss } from './vulture';
@@ -30,10 +30,14 @@ const ceiling = (to: THREE.Object3D, w: number, d: number, y: number, z: number,
 /** Everyone lands the same way: badly. Flight from behind the start line, face first, and a slide. */
 const landing = (t: number, from: V3): V3 => t < 0.8 ? toss(t, 0, 0.8, from, [0, 0, -2.6], 1.2) : [0, 0, mix(-2.6, 0, 1 - (1 - lin(t, 0.8, 1.5)) ** 2)];
 
+/** His impression of somebody at the end of the bar: a finger up either side of the hat. */
+const SNOUT: V3 = [0, 1.45, 2.75];
+const HORNS: [V3, V3] = [[-0.33, 0.84, 0.1], [0.33, 0.84, 0.1]];
+
 // ─────────────────────────────── 1. Milk ───────────────────────────────
 function milk(hub: HubLevel, spot: THREE.Vector3) {
   const f = new Film(spot, hub.spawnFacing, { top: 0x2b4a86, low: 0xf2a05a, hemi: 0xffe2b8, ground: 0x8a5a40, power: 2.3 }), g = f.set;
-  const wood = cel(0xffffff, { map: planks('#9a6238', '#8a5530') }), floor = cel(0xffffff, { map: planks('#7a4a2e', '#6c4028', 10) }), dark = cel(0x4a2a20), bar = cel(0x7c3f28), top = cel(0xb0703c), white = cel(0xfff8ea), glass = cel(0xdff4f8, { transparent: true, opacity: 0.3, depthWrite: false }), cream = glow(0xfff4e0), red = cel(0xe02a24, { emissive: 0x600808, side: THREE.DoubleSide }), clean = cel(0xfff8ea, { side: THREE.DoubleSide }), warm = glow(0xffd888), sand = cel(0xe8a868), brass = cel(0xffc23c, { emissive: 0x9a5a10, emissiveIntensity: 0.4 });
+  const wood = cel(0xffffff, { map: planks('#9a6238', '#8a5530') }), floor = cel(0xffffff, { map: planks('#7a4a2e', '#6c4028', 10) }), dark = cel(0x4a2a20), bar = cel(0x7c3f28), top = cel(0xb0703c), white = cel(0xfff8ea), glass = cel(0xdff4f8, { transparent: true, opacity: 0.3, depthWrite: false }), cream = glow(0xfff4e0), warm = glow(0xffd888), sand = cel(0xe8a868), brass = cel(0xffc23c, { emissive: 0x9a5a10, emissiveIntensity: 0.4 });
   // ── Inside ──
   const room = new THREE.Group(); g.add(room);
   put(room, B(20, 0.2, 13), floor, [0, -0.1, 0.8]); put(room, B(20, 6.4, 0.3), wood, [0, 3.2, -5.2]); for (const s of [-1, 1]) put(room, B(0.3, 6.4, 13), wood, [s * 9.6, 3.2, 0.8]); put(room, B(20, 6.4, 0.3), wood, [0, 3.2, 7]);
@@ -52,11 +56,7 @@ function milk(hub: HubLevel, spot: THREE.Vector3) {
   const bull = champion({ arena: { pos: { y: 0 } } } as HubLevel), bp = puppet(); g.add(bull.root);
   const pail = new THREE.Group(); g.add(pail); put(pail, C(0.55, 0.42, 0.75, 12), cel(0x8a92a0), [0, 0.38, 0]); put(pail, C(0.5, 0.5, 0.05, 12), white, [0, 0.7, 0]);
   const mug = () => { const m = new THREE.Group(); put(m, C(0.13, 0.11, 0.34, 10), glass, [0, 0.17, 0]); const fill = put(m, C(0.118, 0.1, 0.27, 10), cream, [0, 0.16, 0]); g.add(m); return { m, fill }; };
-  const first = mug(), second = mug();
-  // The handkerchief, and its better half.
-  const flag = (m: THREE.Material) => { const o = put(g, new THREE.PlaneGeometry(0.9, 0.75, 8, 6), m); o.geometry.translate(0.4, -0.3, 0); return o; }, hanky = flag(red), truce = flag(clean);
-  put(truce, new THREE.RingGeometry(0.17, 0.27, 24), red, [0.4, -0.3, 0.05]); put(truce, new THREE.CircleGeometry(0.09, 16), red, [0.4, -0.3, 0.05]); for (const c of [...truce.children]) { const d = (c as THREE.Mesh).clone(); d.position.z = -0.05; truce.add(d); }
-  const wave = (o: THREE.Mesh, t: number, k: number) => { const p = o.geometry.getAttribute('position'); for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * 6 - t * 13) * 0.13 * p.getX(i) * k); p.needsUpdate = true; o.geometry.computeVertexNormals(); };
+  const milk = mug(), rag = put(g, B(0.3, 0.05, 0.24), cel(0xf0e0c0));
   // ── Out in the street ──
   const X = 60, out = new THREE.Group(); out.position.x = X; g.add(out);
   put(out, B(90, 0.2, 60), sand, [0, -0.1, 14]); put(out, B(13, 6, 0.4), wood, [0, 3, 0]); put(out, B(14.5, 0.9, 0.5), dark, [0, 6.2, 0.1]); put(out, B(9, 2.2, 0.35), wood, [0, 7.2, 0]);
@@ -71,12 +71,24 @@ function milk(hub: HubLevel, spot: THREE.Vector3) {
   const weed = new THREE.Group(); g.add(weed); for (let i = 0; i < 9; i++) put(weed, new THREE.TorusGeometry(0.42 + (i % 3) * 0.04, 0.022, 4, 18), cel(0xb08048), [0, 0, 0], [i * 1.9, i * 2.7, i]);
   const puff = dust(g, 0xf0d0a0);
   // ── And in the hub ──
+  // Written in one long run; `skip` is where the scissors went. `on` turns a time in the script into a time on screen.
+  const skip = [[21.62, 22.95], [25.3, 26.4]] as const, on = (t: number) => skip.reduce((s, [a, b]) => s - Math.max(0, Math.min(t, b) - a), t), off = (t: number) => { for (const [a, b] of skip) if (t >= a - 1e-6) t += b - a; return t; };
   const T = 26.4, tail = f.tail, late = new THREE.Group(), lm = mug(), ls = stool(0.98), land = dust(tail, 0xf4d4a4), thud = dust(tail, 0xf4d4a4); tail.add(late, ls); late.add(lm.m);
   const H = f.hero, steam = Array.from({ length: 6 }, () => { const o = put(g, new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xfff6e6, transparent: true, opacity: 0.7 })); o.castShadow = false; return o; });
+  const skin = cel(0xc08050), fingers = H.hands.map((h, i) => { const q = new THREE.Group(), o = i ? 1 : -1; put(q, C(0.05, 0.062, 0.2, 8), skin, [o * 0.03, 0.12, 0], [0, 0, -o * 0.35]); put(q, C(0.036, 0.05, 0.17, 8), skin, [o * 0.05, 0.27, 0], [0, 0, o * 0.12]); put(q, S(0.037, 8, 6), skin, [o * 0.04, 0.355, 0]); h.add(q); return q; });
   const at: V3 = [-1.6, 0.68, -1.2], hand = new THREE.Vector3(), grip = (o: THREE.Object3D, i: number, p: V3 = [0, 0, 0]) => { H.root.updateMatrixWorld(true); hand.set(...p); H.hands[i].localToWorld(hand); o.parent!.worldToLocal(hand); o.position.copy(hand); };
   f.sun.position.set(6, 12, 9);
-  const act = (t: number, dt: number) => {
-    const inside = t < 21.8, u = t - T;
+  // One good bang, for one good moment.
+  const spark = (r: number, k: number, m: THREE.Material) => { const s = new THREE.Shape(); for (let i = 0; i < 22; i++) { const a = (i / 22) * Math.PI * 2, q = i % 2 ? r * k : r * (0.8 + 0.2 * Math.sin(i * 5)); s[i ? 'lineTo' : 'moveTo'](Math.sin(a) * q, Math.cos(a) * q); } const o = new THREE.Mesh(new THREE.ShapeGeometry(s), m); return o; }, pow = new THREE.Group(); { const o = spark(1.5, 0.55, glow(0xff8a2c)), w = spark(1.05, 0.55, glow(0xfffbe8)); w.position.z = 0.02; pow.add(o, w); g.add(pow); }
+  // Who, him?
+  const jab = new THREE.Group(); g.add(jab); put(jab, S(0.16, 9, 7), skin); put(jab, C(0.05, 0.065, 0.3, 8), skin, [0.04, 0.24, 0]); put(jab, S(0.05, 7, 5), skin, [0.04, 0.39, 0]); put(jab, C(0.13, 0.16, 0.2, 8), cel(0x4a2f20), [-0.02, -0.18, 0]);
+  // The keeper only has the one laugh, but he puts his whole face into it.
+  const lids = [-1, 1].map((s) => { const o = new THREE.Group(); o.position.set(s * 0.12, 0.07, 0.2); keep.head.add(o); put(o, S(0.1, 8, 6), cel(0x9a8a4a)); put(o, new THREE.TorusGeometry(0.062, 0.018, 5, 10, Math.PI), cel(0x1c1018), [0, -0.02, 0.09]); return o; }), maw = new THREE.Group(); maw.position.set(0, -0.14, 0.36); keep.head.add(maw); put(maw, S(0.14, 10, 8), cel(0x3a0c18), [0, 0, 0], [0, 0, 0], [1, 1, 1.1]); put(maw, S(0.09, 8, 6), cel(0xe06070), [0, -0.05, 0.07]);
+  const HIT = 21.42;
+  const act = (real: number, dt: number) => {
+    const t = off(real), inside = t < 21.8, u = t - T;
+    pow.visible = t > HIT && t < 21.8; pow.position.set(-2.15, 1.5, -0.55); pow.rotation.set(0, -1.75, t * 2, 'YXZ'); pow.scale.setScalar(0.15 + 0.38 * ease(t, HIT, HIT + 0.07));
+    jab.visible = t > 7 && t < 8.35; jab.position.set(-1.05 + Math.sin(t * 13) * 0.025, 2.42 + Math.sin(t * 13) * 0.05, -2.3); jab.rotation.set(-0.35, 0, -0.62);
     f.sun.position.set(inside ? 5 : X + 9, 12, inside ? 8 : 16); f.sun.target.position.set(inside ? 0 : X, 0, 0);
     room.visible = inside; bull.root.visible = pail.visible = inside; seat.visible = inside || (t > 24.6 && u < 0);
     // Himself.
@@ -86,31 +98,38 @@ function milk(hub: HubLevel, spot: THREE.Vector3) {
       if (u > 4.55 && u < 4.8) p.drop = (p.drop ?? 0) + Math.sin(lin(u, 4.55, 4.8) * Math.PI) * 0.35; if (u > 5.3) p.head = [0, Math.sin((u - 5.3) * 7) * 0.4 * (1 - lin(u, 5.3, 6.3)), 0];
       H.act({ at: landing(u, [-1.6, 6, -15]), yaw: u < 2.5 ? 0 : 0, ...p }, dt);
     } else if (inside) {
-      const p = pose(t, [[0, 'lean'], [4.9, 'reach', 0.25], [5.9, 'lean', 0.4], [7.5, 'reach', 0.2], [8.3, 'drink', 0.4], [10.6, 'lean', 0.25], [11.6, 'wipe', 0.35], [15.6, 'wipe'], [16.4, 'hide', 0.5], [18.4, 'twirl', 0.35]]);
-      p.head = [p.head[0], p.head[1] + level(t, [[3.7, 0.95], [5.1, 0.6], [5.7, -0.95], [6.7, -0.95], [7.1, 0.9], [7.8, 0], [15.6, 0], [15.9, -0.5], [16.1, -0.5], [16.5, -1.0], [18.2, -0.9], [21.8, -1]]), p.head[2]];
-      if (t > 11.9 && t < 15.6) { p.H[1] = [0.1 + Math.sin(t * 9) * 0.34, 0.5 + Math.cos(t * 9) * 0.1, 0.5]; p.tilt = [0.05, Math.sin(t * 9 + 0.6) * 0.2, 0]; }
-      if (t > 10.7 && t < 11.2) p.drop = Math.sin((t - 10.7) * 6.28) * 0.12;
-      if (t > 18.7) { p.H[1] = [0.42 + Math.sin(t * 8) * 0.2, 0.84, 0.12]; p.tilt = [0, -0.4, Math.sin(t * 8) * 0.06]; }
-      if (t > 20.4) p.tilt = [-0.2, -0.4, Math.sin(t * 40) * 0.03];
-      H.act({ at: [at[0], at[1], at[2]], yaw: Math.PI + level(t, [[15.7, 0], [16.4, -0.5], [18, -0.5], [18.5, -1.1]]), ...p }, dt);
+      // A good story, told with both hands, about somebody who isn't listening. Yet.
+      const p = pose(t, [[0, 'lean'], [18.9, 'sit', 0.3], [20.05, 'hide', 0.25]]), talk = ease(t, 3.2, 3.6) * (1 - ease(t, 6.2, 6.5)), point = ease(t, 6.4, 6.65) * (1 - ease(t, 8.3, 8.55)), pong = ease(t, 10.5, 10.75) * (1 - ease(t, 11.5, 11.7)), horns = ease(t, 8.5, 8.8) * (1 - ease(t, 20, 20.2)) * (1 - pong), fun = horns * (1 - ease(t, 18.5, 19.1));
+      const say = (i: number): V3 => [(i ? 1 : -1) * (0.34 + 0.16 * Math.sin(t * 7.4 + i * 2)), 0.32 + 0.2 * Math.sin(t * 9.1 + i * 2.6), 0.42 + 0.1 * Math.cos(t * 6.3 + i)];
+      const droop = ease(t, 19.7, 19.95);
+      p.H = [0, 1].map((i) => { let h = p.H[i]; h = mix3(h, say(i), talk); h = mix3(h, i ? [0.2, 0.72 + Math.sin(t * 11) * 0.05, 0.62] : [-0.42, 0.05, 0.2], point); h = mix3(h, i ? [0.34 + Math.sin(t * 19) * 0.2, 0.5, 0.52] : [-0.06, 0.44, 0.46], pong); return mix3(h, [HORNS[i][0], HORNS[i][1] + Math.sin(t * 13 + i * 3) * 0.03 * fun, HORNS[i][2]], horns); }) as [V3, V3];
+      const butt = (a: number) => Math.sin(lin(t, a, a + 0.5) * Math.PI) ** 2, charge = butt(9.5) + butt(12.0) + butt(12.8) + butt(16.7) + butt(17.5);
+      p.tilt = [p.tilt[0] + talk * Math.sin(t * 4.1) * 0.08 + point * -0.12 + charge * 0.32, talk * Math.sin(t * 2.7) * 0.16 + fun * Math.sin(t * 6.5) * 0.2, fun * Math.sin(t * 6.5) * 0.1];
+      p.head = [talk * Math.sin(t * 8) * 0.08 - point * 0.28 + charge * 0.3 + pong * -0.1, talk * Math.sin(t * 3.3) * 0.25 + pong * 0.45, fun * Math.sin(t * 6.5 + 0.8) * 0.16];
+      p.drop = -Math.abs(Math.sin(t * 6.5)) * 0.05 * fun; if (t > 19.3) p.head = [-0.3 * ease(t, 19.3, 19.7), 0, 0]; if (t > 20.4) p.tilt = [-0.2, 0, Math.sin(t * 40) * 0.03];
+      fingers.forEach((q, i) => { q.visible = horns > 0.4; q.rotation.z = (i ? -1 : 1) * droop * 1.5 * (i ? 1 : ease(t, 19.8, 20.05)); });
+      H.act({ at: [at[0], at[1], at[2]], yaw: Math.PI + level(t, [[18.9, 0], [19.5, -2]]), ...p, ...(t > HIT ? { squash: 0.72, tilt: [-0.5, 0, 0.2] as V3, H: [[-0.7, 0.6, 0.3], [0.7, 0.6, 0.3]] as [V3, V3] } : {}) }, dt);
     } else {
       const k = t - 23.3, p = flail(pose(0, [[0, 'fly']]), t); p.tilt = [-0.35 + k * 0.5, Math.sin(k * 7) * 0.7, k * 1.6];
-      H.act({ at: toss(k, 0, 1.25, [X, 1.3, -1], [X + 1.2, 3.6, 15.5], 1), yaw: 0, ...p }, dt); H.root.visible = k > 0 && k < 1.25;
+      H.act({ at: toss(k, 0, 1.25, [X, 1.3, -1], [X + 1.1, 2.1, 15.2], 0.75), yaw: 0, ...p }, dt); H.root.visible = k > 0 && k < 1.25;
     }
-    // The glasses: one for him, by way of somebody else.
-    first.m.visible = inside && t > 3.9; first.m.position.set(level(t, [[4, 3.9], [4.01, 3.9]]) ? mix(-6, 2.3, 1 - (1 - lin(t, 4, 6.1)) ** 2) : 0, 1.16, -2.35);
-    second.m.visible = inside && t > 6.7; if (t < 8.2) second.m.position.set(mix(-6, at[0], 1 - (1 - lin(t, 6.8, 7.7)) ** 2), 1.16, -2.2); else if (t < 10.7) grip(second.m, 1, [-0.17, -0.2, 0.14]); else second.m.position.set(at[0] + 0.35, 1.16, -2.2);
-    second.m.rotation.x = t > 8.2 && t < 10.7 ? level(t, [[8.4, 0], [8.9, 0.9], [10, 1.5], [10.6, 0]]) : 0; second.fill.scale.y = 1 - 0.92 * lin(t, 8.8, 10.3); second.fill.position.y = 0.16 - 0.12 * lin(t, 8.8, 10.3);
-    hanky.visible = inside && t > 11.6 && t < 16.95; grip(hanky, 1, [0, 0.05, 0.1]); hanky.rotation.y = 0.3; wave(hanky, t, t < 15.6 ? 1.3 : 0.15); hanky.scale.setScalar(ease(t, 11.6, 11.9));
-    truce.visible = inside && t > 18.4; grip(truce, 1, [0, 0.1, 0]); truce.rotation.y = 2.75; wave(truce, t, 0.6); truce.scale.set(ease(t, 18.4, 18.7), ease(t, 18.4, 19.6) * 0.75 + 0.25, 1); truce.children.forEach((c) => { c.visible = t > 19.4; });
-    // The keeper has seen this before. He goes under the bar.
-    set(keep.root, [level(t, [[2, -5.6], [4, -5.6], [7.2, -4.9], [8.4, 2.4]]), level(t, [[16.6, 0], [17.2, -1.7]]), -3.6], [0, 0.4, 0]); keep.arms[0].rotation.x = -Math.sin(lin(t, 3.7, 4.1) * Math.PI) * 1.2 - Math.sin(lin(t, 6.5, 6.9) * Math.PI) * 1.2; keep.head.rotation.y = level(t, [[15, 0], [15.3, 0.9]]);
+    if (!inside || u >= 0) for (const q of fingers) q.visible = false;
+    milk.m.visible = inside; milk.m.position.set(at[0] + 0.42, 1.16 + 0.05 * Math.max(0, Math.sin((t - 17.05) * 6.3)) * (t > 17 && t < 18.6 ? 1 : 0), -2.12);
+    // The keeper polishes the same spot he always does, until it gets too good. Then he sees who's coming.
+    const mirth = ease(t, 11.9, 12.3) * (1 - ease(t, 17.2, 17.35)), oh = ease(t, 17.25, 17.4), duck = ease(t, 18.05, 18.4), ha = Math.sin(t * 17), bang = Math.max(0, Math.sin((t - 12.5) * 12.5)) * mirth;
+    set(keep.root, [-0.75 + 0.05 * Math.sin(t * 1.3) * (1 - oh), -1.8 * duck - 0.11 * mirth * Math.abs(ha), -3.45 + 0.12 * mirth], [mirth * (-0.16 + 0.1 * ha) - 0.1 * oh, -0.42 + 1.35 * oh, 0]);
+    keep.head.rotation.set(mirth * (-0.5 + 0.14 * ha) + 0.05 * Math.sin(t * 3), 0.15 * Math.sin(t * 0.9) * (1 - mirth), mirth * 0.14 * Math.sin(t * 4)); keep.head.position.y = 1.66 + mirth * Math.abs(ha) * 0.05 + oh * 0.07;
+    const giggle = mirth > 0.35; lids.forEach((o) => { o.visible = giggle; }); maw.visible = mirth > 0.1 || oh > 0.5; maw.scale.set(1 + oh * -0.3, Math.max(0.15, mirth * (0.75 + 0.45 * ha) + oh * 0.8), 1);
+    keep.arms[0].rotation.set(mirth * -1.7 * bang - oh * 1.7, 0, 0); keep.arms[1].rotation.set(-0.25 * (1 - mirth) - oh * 0.4, mirth * -0.5, 0); rag.visible = inside; rag.position.set(-0.35 + Math.sin(t * 6) * 0.12 * (1 - ease(t, 11.6, 11.9)), 1.19, -2.72 + Math.cos(t * 6) * 0.05 * (1 - ease(t, 11.6, 11.9)));
     stare(crowd, t, 15.1);
     // The champion: at peace with his bucket, until he isn't.
-    set(bull.root, [3.4, level(t, [[20.4, 0], [20.6, 0.35], [20.8, 0]]), track(t, [[20.7, [1.6, 0, 0]], [21.8, [-0.4, 0, 0]]])[0]], [0, Math.PI + level(t, [[14.4, 0], [15.5, 0.55], [18.2, 0.62], [18.6, 0.95]]), 0]); bull.root.position.x = level(t, [[20.7, 3.4], [21.8, 1.5]]);
-    pail.position.set(3.4, 1.16, -2.35); bp.pos.set(0, 0, 0); bp.prev.copy(bp.pos); bp.a = t < 14.4 ? 0.45 + Math.sin(t * 2.4) * 0.12 : t < 16 ? 0 : t < 19 ? 0.7 * ease(t, 16, 17) : t < 20.2 ? 0.7 - ease(t, 19, 19.4) * 0.6 : 1; bp.b = t > 20.3 ? (t - 20.3) * 2.2 : 0;
+    const walk = ease(t, 16.6, 18.5), step = t > 16.6 && t < 18.5 ? Math.abs(Math.sin((t - 16.6) * 6.6)) * 0.13 : 0;
+    set(bull.root, t < 20.4 ? [mix(3.5, 2.2, walk), step, mix(0, 0.35, walk)] : [level(t, [[20.7, 2.2], [21.05, 2.7], [HIT, 1.15], [21.8, 1.05]]), level(t, [[20.4, 0], [20.6, 0.35], [20.8, 0]]), 0.35 - 0.3 * ease(t, 21.1, HIT)], [0, Math.PI + level(t, [[14.9, 0], [15.6, 0.75], [16.5, 0.8], [18, 1.08]]), 0]);
+    pail.position.set(3.4, 1.16, -2.35); bp.pos.set(0, 0, 0); bp.prev.copy(bp.pos); bp.a = t < 14.9 ? 0.45 + Math.sin(t * 2.4) * 0.12 : t < 16.5 ? 0 : t < 19 ? 0.7 * ease(t, 16.5, 18) : t < 20.2 ? 0.7 - ease(t, 19, 19.4) * 0.5 : 1; bp.b = t > 20.3 ? (t - 20.3) * 2.2 : 0;
     bull.sync(bp, t, Math.min(dt, 0.05));
-    steam.forEach((o) => { o.visible = false; });
+    // Out of his ears, or near enough.
+    const hot = lin(t, 15.7, 16.4) || lin(t, 19.35, 20.1), blow = t < 17 ? t - 15.7 : t - 19.35; bull.root.updateMatrixWorld(true);
+    steam.forEach((o, i) => { const k = Math.min(1, Math.max(0, blow * 1.3 - (i >> 1) * 0.16)); o.visible = inside && hot > 0 && k > 0 && k < 1; if (!o.visible) return; const sd = i % 2 ? 1 : -1; hand.set(sd * (0.28 + k * 0.9), SNOUT[1] + k * 0.5, SNOUT[2] + k * 0.5); bull.root.localToWorld(hand); o.position.copy(hand); o.scale.setScalar(0.08 + k * 0.24); (o.material as THREE.MeshBasicMaterial).opacity = 0.75 * (1 - k); });
     set(seat, inside ? [at[0], 0, at[2]] : toss(t, 24.6, 25.7, [X, 1.6, 0], [X - 1.5, 0.3, 13], 1.8), inside ? [0, 0, 0] : [t * 9, t * 3, 0]);
     // Doors, tumbleweed, and what comes after him.
     const w = Math.max(0, t - 23.35); doors.forEach((d, i) => { d.rotation.y = (i ? 1 : -1) * Math.exp(-w * 1.1) * Math.cos(w * 7) * (w ? 1.5 : 0) * (i ? 1 : 1); });
@@ -119,25 +138,25 @@ function milk(hub: HubLevel, spot: THREE.Vector3) {
     land(u - 0.8, [0, 0, -1.8]); thud(u - 4.62, [-1.3, 0, -0.5]); lm.fill.scale.y = 1 - 0.9 * lin(u, 3.4, 4.3);
     late.visible = u > 1.3; if (u < 3) set(late, toss(u, 1.3, 2.05, [0.3, 9, -6], [0.85, 0, 0.7], 0), [0, u < 2.05 ? u * 9 : 0, 0]); else if (u < 4.5) { grip(late, 1, [-0.1, -0.16, 0.24]); late.rotation.set(level(u, [[3.2, 0], [3.6, -1.2], [4.3, -1.6], [4.5, 0]]), 0, 0); } else set(late, toss(u, 4.7, 5.4, [0.4, 0.9, 0.4], [3.4, 0, -5], 2.6), [u * 11, 0, u * 7]); if (u > 5.4) late.visible = false;
     ls.visible = u > 3.9; set(ls, u < 4.62 ? toss(u, 3.9, 4.62, [-0.6, 10, -6], [-1.3, 0, -0.5], 0) : [-1.3, 0, -0.5], u < 4.62 ? [u * 8, u * 3, 0] : [0, 0, Math.sin((u - 4.62) * 16) * 0.24 * Math.exp(-(u - 4.62) * 4)]);
-    if (u > 0) for (const o of [first.m, second.m, hanky, truce]) o.visible = false;
   };
   const tune = [0, null, 4, null, 7, 4, null, 7, 9, null, 7, null, 4, null, 2, null, 5, null, 9, null, 12, 9, null, 12, 11, null, 9, 7, null, 5, 2, null];
-  const cues: Cue[] = [...band(0.2, 14.9, 0.155, 262, [0, 0, 5, 7], tune), [3.95, 'slide'], [6.05, 'clink'], [6.75, 'slide'], [7.7, 'clink'], [8.9, 'glug'], [9.3, 'glug'], [9.7, 'glug'], [10.1, 'glug'], [10.65, 'clink'], [10.85, 'hic'], [11.65, 'whip'], [12.2, 'squeak'], [12.9, 'squeak'], [13.6, 'squeak'], [14.3, 'squeak'], [14.95, 'scratch'], [15.2, 'gasp'], [16.2, 'snort'], [17.2, 'thunk'], [18.45, 'whip'], [18.9, 'squeak'], [19.5, 'boing'], [20.4, 'snort'], [20.9, 'charge'], [21.75, 'bonk'], [23.3, 'smash'], [23.4, 'yell'], [23.9, 'squeak'], [24.6, 'whip'], [T + 0.05, 'yell'], [T + 0.8, 'poundLand'], [T + 0.95, 'slide'], [T + 2.05, 'clink'], [T + 3.5, 'glug'], [T + 3.9, 'glug'], [T + 4.62, 'bonk'], [T + 5.4, 'smash']];
-  f.script = { length: T + 6.5, act, cues, cuts: [
+  const chat: Cue[] = []; for (let i = 0; i < 17; i++) if (i % 6 !== 5) chat.push([3.3 + i * 0.17, 'mumble', 2]); for (let i = 0; i < 6; i++) chat.push([6.5 + i * 0.15, 'mumble', 2]); for (let i = 0; i < 4; i++) chat.push([10.7 + i * 0.16, 'mumble', 2]);
+  const cues: Cue[] = [...band(0.2, 14.9, 0.155, 262, [0, 0, 5, 7], tune), ...chat, [7.35, 'boing'], [8.55, 'whip'], [8.8, 'squeak'], [9.15, 'moo'], [9.3, 'moo'], [9.72, 'thunk'], [10.1, 'moo'], [10.6, 'whip'], [11.75, 'whip'], [12.05, 'moo'], [12.35, 'laugh'], [12.62, 'thunk'], [13.12, 'thunk'], [13.4, 'laugh'], [13.63, 'thunk'], [14.95, 'scratch'], [15.2, 'gasp'], [15.75, 'snort'], [16.45, 'laugh'], [16.9, 'moo'], [16.95, 'clack', 1.6], [17.35, 'gasp'], [17.42, 'clack', 1.8], [17.7, 'moo'], [17.9, 'clack', 2], [18.1, 'slide'], [18.38, 'clack', 2], [18.95, 'squeak'], [19.35, 'snort'], [19.72, 'boing'], [20.4, 'snort'], [20.9, 'charge'], [HIT, 'bonk'], [HIT, 'smash'], [23.3, 'smash'], [23.4, 'yell'], [23.9, 'squeak'], [24.6, 'whip'], [T + 0.05, 'yell'], [T + 0.8, 'poundLand'], [T + 0.95, 'slide'], [T + 2.05, 'clink'], [T + 3.5, 'glug'], [T + 3.9, 'glug'], [T + 4.62, 'bonk'], [T + 5.4, 'smash']]; for (const c of cues) c[0] = on(c[0]);
+  f.script = { length: on(T + 6.5), act, cues, cuts: [
     { at: 0, from: [X + 5, 2.2, 20], to: [X + 1, 2.2, 13], look: [X, 4.9, 0], lookTo: [X, 3.2, 0] },
-    { at: 2.8, from: [-6.5, 2.9, 5.2], to: [-5.4, 2.5, 3.6], look: [0.6, 1.5, -2.2], fov: 44 },
-    { at: 4.7, from: [-0.6, 2.1, -4.4], to: [-0.2, 2.1, -4.5], look: [-1.2, 1.35, -1], lookTo: [-0.6, 1.4, -1], fov: 48 },
-    { at: 5.5, from: [-3.1, 2.4, -4.2], to: [-2.9, 2.3, -4.1], look: [1.2, 1.5, -1.1], fov: 50 },
-    { at: 6.6, from: [-3.2, 1.9, -4.2], to: [-2.5, 1.9, -4.3], look: [-1.8, 1.4, -1.3], fov: 42 },
-    { at: 11.4, from: [-1.7, 1.7, -4.5], to: [-1.6, 1.6, -3.9], look: [-1.55, 1.5, -1.2], fov: 38 },
-    { at: 14.2, from: [0.1, 2.2, -4.2], to: [0.7, 2.2, -3.6], look: [3, 2, 0], fov: 46 },
-    { at: 15.6, from: [-4.6, 2.1, -4.3], to: [-4.2, 2, -4.1], look: [0.6, 1.5, 0], fov: 50 },
-    { at: 18.3, from: [0.4, 2.1, -4.2], to: [0.2, 2.1, -4.05], look: [-1.8, 1.85, -1.2], fov: 52 },
-    { at: 20.2, from: [-4.7, 2.5, -1.9], to: [-4.2, 2.4, -1.8], look: [2.4, 1.7, -0.2], fov: 42, shake: 0.02 },
-    { at: 21.8, from: [X + 1.2, 1.7, 14.5], look: [X, 2.9, 0], fov: 44 },
+    { at: 2.8, from: [-6.5, 2.9, 5.2], to: [-5.6, 2.6, 4], look: [0.6, 1.5, -2.2], fov: 44 },
+    { at: 4.5, from: [-4.9, 2.1, -2.5], to: [-4.5, 2.05, -2.5], look: [0, 1.65, -1.9], fov: 40 },
+    { at: 7.1, from: [-0.8, 2.7, -0.7], to: [-0.5, 2.8, -1.4], look: [0, 3.02, -4.6], fov: 46 },
+    { at: 8.35, from: [-3, 1.95, -4.3], to: [-2.7, 1.9, -3.9], look: [-1.55, 1.75, -1.2], fov: 40 },
+    { at: 12.15, from: [-3.1, 1.95, -2.1], to: [-2.75, 1.9, -2.25], look: [-0.85, 1.6, -3.35], fov: 40 },
+    { at: 14.4, from: [-0.9, 2.3, -4.5], to: [-0.4, 2.2, -4.1], look: [2.9, 1.75, -0.6], fov: 46 },
+    { at: 16.4, from: [-5.2, 2.2, -0.3], to: [-4.8, 2.15, -0.3], look: [0, 1.75, -1.45], fov: 42, shake: 0.008 },
+    { at: 18.55, from: [-3.9, 1.9, -3.9], to: [-3.6, 1.9, -3.7], look: [-0.7, 1.85, -0.5], fov: 46 },
+    { at: 20.2, from: [-4.1, 1.45, 1.2], to: [-3.7, 1.5, 1], look: [0.8, 1.75, -0.75], fov: 44, shake: 0.025 },
+    { at: 22.95, from: [X + 1.2, 1.7, 14.5], look: [X, 2.9, 0], fov: 44 },
     { at: T, hub: true, from: [-5.2, 1.5, 2.6], look: [0.6, 1.9, -4], lookTo: [0, 0.7, -0.6], fov: 46 },
     { at: T + 2.2, hub: true, from: [1.5, 1.1, 3.7], to: [1.1, 1.2, 3.4], look: [0, 0.75, 0], fov: 42 },
-  ] };
+  ].map((c) => ({ ...c, at: on(c.at) }) as Cut) };
   return f;
 }
 

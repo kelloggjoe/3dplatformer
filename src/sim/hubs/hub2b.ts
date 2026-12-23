@@ -1,5 +1,6 @@
 import { BoxGeometry } from 'three';
 import { EAST, type HubKit, NORTH, SOUTH, V, WEST } from './kit';
+import { breakout } from './lessons';
 import { tumble } from './tumble';
 
 const TICK = 1 / 120, mod = (x: number, n: number) => ((x % n) + n) % n;
@@ -14,11 +15,13 @@ export const SHEDS: [number, number, number, number, number, 'flats' | 'cargo'][
 export const DRAIN = { x: -8, half: 2.5, mouth: 52, end: -14, gap: 5.6, speed: 15 }, ALCOVES: [number, number][] = [[42, 1], [30, -1], [18, 1], [6, -1], [-6, 1]];
 export const surge = (t: number, i: number) => DRAIN.end - 6 + mod(t * DRAIN.speed + i * DRAIN.speed * DRAIN.gap, DRAIN.speed * DRAIN.gap * 2);
 export const SKIFFS: [number, number][] = [[17, 78], [22, 85.2], [30.2, 82], [35.6, 89], [43.6, 93]];
+/** A back room under the plaza, behind a window in the corner nobody goes to. */
+export const ROOM = { x0: 23, x1: 31.4, z0: 28.4, z1: 36.4 };
 export const PILE = V(46.4, -12.4, 86);
 export const BELLS = [0, 1, 2, 3].map((i) => V(-52 + Math.sin(-0.9 + i * 0.6) * 9, QUAY, 26 - Math.cos(-0.9 + i * 0.6) * 9)), KEEPER = V(-52, QUAY, 26);
 
 /** What stands about on the quay: lamps (x, z, which way they lean), and barrels by the three. */
-export const POSTS = [[-60, 12, 0], [-60, 38, 0], [-60, 70, 0], [-44, -6, 3.14], [-6, 66, 0], [6, 88, 3.14], [30, 56, 1.57], [58, 66, 3.14], [60, 20, 3.14], [60, -32, 3.14], [36, -30, 1.57], [0, -30, -1.57], [-20, -44, 0], [-34, 58, 0], [-13, 55, 0]], BARRELS = [[-59, 57], [-37, 56], [-1.6, 98], [24, 54], [58.6, 52], [59, -20], [38, -57], [-22, -30], [-41, 14], [-34.6, -12], [34, 28]];
+export const POSTS = [[-60, 12, 0], [-60, 38, 0], [-60, 70, 0], [-44, -6, 3.14], [-6, 66, 0], [6, 88, 3.14], [30, 56, 1.57], [58, 66, 3.14], [60, 20, 3.14], [60, -32, 3.14], [36, -30, 1.57], [0, -30, -1.57], [-20, -44, 0], [-34, 58, 0], [-13, 55, 0]], BARRELS = [[-59, 57], [-37, 56], [-1.6, 98], [24, 54], [58.6, 52], [59, -20], [38, -57], [-22, -30], [-41, 14], [-34.6, -12], [36.6, 37]];
 export const BOLLARDS: [number, number][] = []; for (let z = -12; z < 98; z += 11) BOLLARDS.push([-61, z]); for (let z = -55; z < 98; z += 11) BOLLARDS.push([61, z]); for (let x = -18; x < 60; x += 11) BOLLARDS.push([x, -59]); for (let x = 14; x < 56; x += 10) BOLLARDS.push([x, 69.2], [x, 101]); for (const z of [73, 83, 93]) BOLLARDS.push([9.2, z]);
 
 export const EXPRESS: [number, number, number][] = [[84, 20, -52], [98, 19, -58], [116, 17.4, -72], [126, 15.4, -94], [118, 13.2, -116], [98, 11, -127], [76, 9, -122], [60, 7, -106], [46, 5, -89], [28, 2.8, -79], [8, 0.6, -77], [-10, -1.8, -78], [-22, -4, -73], [-26, -5.9, -61], [-18, -7.8, -51], [-5, -9.2, -46.4], [6, -10.3, -45], [13, -10.5, -45]];
@@ -34,7 +37,7 @@ export function docks(k: HubKit) {
   // What the plaza stands on, with the drain running in under it.
   k.paint('flats');
   const lo = QUAY, hi = -4, L = D.x - D.half, R = D.x + D.half;
-  box(-32, lo, D.end, L - 3.4, hi, 39); box(-40, lo, 39, L - 3.4, hi, D.mouth); box(R + 3.4, lo, D.end, 32, hi, 39); box(R + 3.4, lo, 39, 40, hi, D.mouth); box(39.9, lo, 29, 47.8, hi, 52); box(32, lo, 14, 38, hi, 26);
+  box(-32, lo, D.end, L - 3.4, hi, 39); box(-40, lo, 39, L - 3.4, hi, D.mouth); box(R + 3.4, lo, D.end, ROOM.x0, hi, 39); box(ROOM.x0, lo, D.end, 32, hi, ROOM.z0); box(ROOM.x0, lo, ROOM.z1, 32, hi, 39); box(ROOM.x0, lo + 4.6, ROOM.z0, 32, hi, ROOM.z1); box(R + 3.4, lo, 39, 40, hi, D.mouth); box(39.9, lo, 29, 47.8, hi, 52); box(32, lo, 14, 38, hi, 26);
   box(-32, lo, -26, -14, hi, D.end); box(-2, lo, -26, 32, hi, D.end); box(-14, lo, -26, -2, hi, -23);
   k.paint('quay'); box(L - 3.4, -6, D.end, R + 3.4, hi, D.mouth); box(-14, -6, -23, -2, hi, D.end); box(-14, lo, D.end - 0.8, L, hi, D.end); box(R, lo, D.end - 0.8, -2, hi, D.end);
   // Stone inside as well as out: the room at the end, and the backs of the alcoves.
@@ -88,7 +91,6 @@ export function docks(k: HubKit) {
       way: EXPRESS.map((q) => V(...q)), half: 4.4, time: 15.5, posts: [[84, 1.8], [126, -1.8], [164, 1.8], [204, -1.6], [240, 1.6]], road: 'flyover', deck: 'deck', legs: 'pier', foot: (x, z) => (z > -60 && x < 62 && x > -24 ? QUAY - 0.5 : SEA - 3),
       home: [V(6, 0.2, -18), 10, 2.6], again: [34, 4.4] });
     launcher(V(56, lo, -42), V(74, 20.2, -47), 9, 2.8, EAST);
-    k.prop('trail', V(0, 0, 0)).path = Array.from({ length: 8 }, (_, i) => { const t = i / 7; return V(56 + 18 * t, lo + 1 + 31 * t + 4 * 9 * t * (1 - t), -42 - 5 * t); });
   }
 
   // ───────────── Handle With Care ─────────────
@@ -96,6 +98,16 @@ export function docks(k: HubKit) {
     const hat = k.hat({ id: 'care', name: 'Handle With Care', hint: 'On the north quay somebody has stacked crates by the wall. One of them didn\'t travel well.', solve: 'Jump on top of the cracked crate and ground pound it.' }, V(41.6, lo + 1.3, -33.4), V(41, lo, -40));
     for (const [x, z, y, r, s] of [[38.6, -33, 0, 0.1, 2.6], [44.6, -32.6, 0, -0.12, 2.6], [47.6, -34, 0, 0.3, 2.2], [38.9, -32.8, 2.6, 0.35, 2], [44.4, -36.6, 0, 0.6, 1.8]]) k.crate(V(x, lo + y, z), s, undefined, r);
     k.crate(V(41.6, lo, -33.4), 2.4, hat, -0.06);
+  }
+
+  // ───────────── After Hours ─────────────
+  // The dead end under the south-east corner of the plaza: one window with a light on.
+  {
+    const { x0, x1, z0, z1 } = ROOM, m = (z0 + z1) / 2, at = V(31.8, lo + 2.1, m);
+    k.paint('quay'); box(x1, lo, z0, 32, lo + 4.6, m - 1.7); box(x1, lo, m + 1.7, 32, lo + 4.6, z1); box(x1, lo, m - 1.7, 32, lo + 0.9, m + 1.7); box(x1, lo + 3.3, m - 1.7, 32, lo + 4.6, m + 1.7);
+    const hat = k.hat({ id: 'pane', name: 'After Hours', secret: true, hint: 'In a dead end under the south-east corner of the plaza, one window still has a light on.', solve: 'On the quay, go round behind the old walls east of the plaza to the corner with the lit window. Run at it, jump, and dive through the glass.' }, V(x0 + 2.6, lo + 1.3, m), V(37, lo, m));
+    breakout(k, at, Math.PI / 2, 'pane', hat);
+    k.paint('cargo'); box(x0, lo, z0, x0 + 1.6, lo + 1.1, z1); k.crate(V(x1 - 1.4, lo, z0 + 1.2), 1.6, undefined, 0.2); k.prop('lantern', V(x0 + 4, lo + 3.8, m), 1);
   }
 
   // ───────────── Harbour Bells ─────────────

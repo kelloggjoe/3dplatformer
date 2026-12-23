@@ -113,6 +113,7 @@ export const hub2: Record<string, (b: Rider) => void> = {
   },
   express(b) { const p = b.p; b.path([20, 30], [28, 20], [36, 12]); b.go(48, 10, () => p.pos.y < -10 && p.grounded); b.path([46, 2], [50.5, -4], [50.5, -36]); b.pad(56, -42); const r = race(b, express); b.log.push(`clock ${JSON.stringify(r)}`); b.take('express'); if (!b.has('express')) b.fail('lost: ' + JSON.stringify(r)); },
   care(b) { const p = b.p; b.path([20, 30], [28, 20], [36, 12]); b.go(48, 10, () => p.pos.y < -10 && p.grounded); b.path([46, 2], [50.5, -4], [50.5, -41], [41, -40]); b.settle(41.4, -37.6); b.jumpTo(at(41.6, -33.4)); b.settle(41.6, -33.4); b.pound(); b.take('care'); },
+  pane(b) { const p = b.p; b.path([20, 30], [28, 20], [36, 12]); b.go(48, 10, () => p.pos.y < -10 && p.grounded); b.path([48.6, 20], [43, 27.4], [38.6, 27.6]); b.settle(38.8, 32.4); b.runTo(at(37, 32.4)); b.jump(20, 32.4); for (let i = 0; i < 22; i++) b.tick({ x: -1, jumpHeld: true }); b.tick({ x: -1, dive: true }); b.go(26, 32.4, () => b.has('pane')); },
   bells(b) {
     const p = b.p;
     b.path([-24, 30], [-30, 24]); b.go(-40, 24, () => p.pos.y < -10 && p.grounded); b.settle(KEEPER.x + 1, KEEPER.z); b.settle(KEEPER.x, KEEPER.z);

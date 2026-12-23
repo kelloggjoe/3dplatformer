@@ -1,22 +1,13 @@
 import * as THREE from 'three';
 import type { Prop } from '../sim/adventure';
 import { canvas, cel, fuse, taper } from './paint';
+import { teamArt } from './patches';
 
 type V3 = [number, number, number];
 
-/** The three patches for the poncho, in a 100 x 100 box: a hoofprint, a coat button, a sleigh bell. */
-export function patchArt(x: CanvasRenderingContext2D, i: number) {
-  x.lineCap = x.lineJoin = 'round';
-  x.fillStyle = ['#c98a3a', '#8a4a5c', '#2f6f86'][i]; x.beginPath();
-  if (i === 0) x.roundRect(8, 8, 84, 84, 14); else if (i === 1) x.arc(50, 50, 43, 0, 7); else { for (let k = 0; k < 8; k++) { const a = (k * Math.PI) / 4 + 0.39; x.lineTo(50 + Math.cos(a) * 45, 50 + Math.sin(a) * 45); } x.closePath(); }
-  x.fill(); x.strokeStyle = '#3a2016'; x.lineWidth = 4; x.stroke();
-  x.strokeStyle = '#fff0d0'; x.lineWidth = 3.6; x.setLineDash([8, 7]); x.save(); x.translate(50, 50); x.scale(0.84, 0.84); x.translate(-50, -50); x.stroke(); x.restore(); x.setLineDash([]);
-  x.fillStyle = '#fff0d0';
-  if (i === 0) for (const s of [-1, 1]) { x.beginPath(); x.moveTo(50 + s * 4, 26); x.bezierCurveTo(50 + s * 22, 30, 50 + s * 24, 62, 50 + s * 13, 74); x.bezierCurveTo(50 + s * 5, 78, 50 + s * 3, 60, 50 + s * 4, 26); x.fill(); }
-  else if (i === 1) { x.beginPath(); x.arc(50, 50, 25, 0, 7); x.fill(); x.strokeStyle = '#3a2016'; x.lineWidth = 3; x.beginPath(); x.arc(50, 50, 18, 0, 7); x.stroke(); x.fillStyle = '#3a2016'; for (const [a, b] of [[-6, -6], [6, -6], [-6, 6], [6, 6]]) { x.beginPath(); x.arc(50 + a, 50 + b, 3.4, 0, 7); x.fill(); } }
-  else { x.fillStyle = '#ffd05a'; x.beginPath(); x.arc(50, 52, 24, 0, 7); x.fill(); x.strokeStyle = '#3a2016'; x.lineWidth = 3.4; x.stroke(); x.beginPath(); x.moveTo(28, 55); x.lineTo(72, 55); x.stroke(); x.beginPath(); x.moveTo(50, 60); x.lineTo(50, 73); x.stroke(); for (const s of [-1, 1]) { x.beginPath(); x.arc(50 + s * 10, 63, 3, 0, 7); x.fillStyle = '#3a2016'; x.fill(); } x.beginPath(); x.arc(50, 24, 5, 0, 7); x.stroke(); }
-}
-const card = (i: number) => new THREE.MeshToonMaterial({ map: canvas(128, 128, (x) => { x.scale(1.28, 1.28); patchArt(x, i); }), transparent: true, alphaTest: 0.4, side: THREE.DoubleSide });
+/** The three patches for the poncho, in a 100 x 100 box. */
+export const patchArt = (x: CanvasRenderingContext2D, i: number) => teamArt(x, 3 + i);
+const card = (i: number) => new THREE.MeshToonMaterial({ map: canvas(256, 256, (x) => { x.scale(2.56, 2.56); patchArt(x, i); }), transparent: true, alphaTest: 0.4, side: THREE.DoubleSide });
 
 /** A deer in a trench coat. The coat is doing most of the work. */
 export function pearson() {

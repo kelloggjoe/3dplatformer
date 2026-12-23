@@ -7,7 +7,8 @@ import { car, thief } from './outlaw';
 import { block, line } from './race';
 import { EXTRA } from './extras';
 import { TUMBLE } from './tumble';
-import { bill } from './paint';
+import { bill, canvas } from './paint';
+import { teamArt } from './patches';
 import { boss, statue } from './vulture';
 
 const mat = (color: number, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, ...extra });
@@ -41,15 +42,14 @@ export function starShape(r = 0.4, inner = 0.45, points = 5) {
   for (let i = 0; i < points * 2; i++) { const a = (i / points) * Math.PI, k = i % 2 ? r * inner : r; s[i ? 'lineTo' : 'moveTo'](Math.sin(a) * k, Math.cos(a) * k); }
   return new THREE.ExtrudeGeometry(s, { depth: 0.06, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 1 }).translate(0, 0, -0.03);
 }
-/** One badge per hub: horseshoe, wheel, feather. Shared by the pickup and the player's hat. */
+/** One badge per hub, a New York club on each. Shared by the pickup and the player's hat. */
 export function badge(i: number) {
-  const g = new THREE.Group(), back = mat([0xc15333, 0x345447, 0x3a5a8c][i], { roughness: 0.9 }), thread = mat(0xfff0d0, { roughness: 0.8 });
-  const m = (geo: THREE.BufferGeometry, k: THREE.Material, z = 0) => { const o = new THREE.Mesh(geo, k); o.position.z = z; o.castShadow = true; g.add(o); return o; };
-  m(new THREE.CylinderGeometry(0.5, 0.5, 0.08, 28).rotateX(Math.PI / 2), back);
-  m(new THREE.TorusGeometry(0.45, 0.035, 8, 28), thread, 0.04);
-  if (i === 0) m(new THREE.TorusGeometry(0.22, 0.07, 8, 20, Math.PI * 1.45).rotateZ(-Math.PI * 0.225 - Math.PI / 2 + Math.PI / 2), thread, 0.06);
-  else if (i === 1) { m(new THREE.TorusGeometry(0.24, 0.05, 8, 24), thread, 0.06); for (let k = 0; k < 3; k++) m(new THREE.BoxGeometry(0.46, 0.05, 0.05).rotateZ((k * Math.PI) / 3), thread, 0.06); }
-  else { const f = m(new THREE.SphereGeometry(0.3, 14, 8), thread, 0.05); f.scale.set(0.35, 1, 0.2); f.rotation.z = -0.6; m(new THREE.BoxGeometry(0.04, 0.7, 0.05).rotateZ(-0.6), thread, 0.07); }
+  const g = new THREE.Group(), rim = mat([0x0f2347, 0xf26a21, 0xc5ccd3][i], { roughness: 0.9 }), art = canvas(256, 256, (x) => { x.scale(2.56, 2.56); teamArt(x, i); }); art.anisotropy = 8;
+  // Drawn again once the lettering has arrived.
+  void document.fonts?.load('700 40px "Barlow Condensed"').then(() => { const x = (art.image as HTMLCanvasElement).getContext('2d')!; x.setTransform(2.56, 0, 0, 2.56, 0, 0); teamArt(x, i); art.needsUpdate = true; }).catch(() => {});
+  const face = new THREE.MeshStandardMaterial({ map: art, roughness: 0.85, emissive: 0xffffff, emissiveMap: art, emissiveIntensity: 0.18 }), m = (geo: THREE.BufferGeometry, k: THREE.Material, z = 0) => { const o = new THREE.Mesh(geo, k); o.position.z = z; o.castShadow = true; g.add(o); return o; };
+  m(new THREE.CylinderGeometry(0.5, 0.5, 0.08, 28).rotateX(Math.PI / 2), rim); m(new THREE.TorusGeometry(0.5, 0.03, 8, 32), rim, 0.02);
+  m(new THREE.CircleGeometry(0.5, 32), face, 0.045); m(new THREE.CircleGeometry(0.5, 32).rotateY(Math.PI), face, -0.045);
   return g;
 }
 
@@ -88,16 +88,12 @@ const KINDS: Record<string, (q: Prop, hub: HubLevel) => Drawn> = {
     parts.push(mesh(spin, new THREE.TorusGeometry(0.352, 0.03, 8, 28).rotateX(Math.PI / 2), band, [0, 0.09, 0]));
     spin.scale.setScalar(1.15);
     root.add(spin);
-    const beam = mesh(root, new THREE.CylinderGeometry(0.28, 0.28, 34, 16, 1, true), glowMat, [0, 17.6, 0]);
-    beam.castShadow = false;
     return { root, sync: (p, t, _dt, cam) => {
       spin.position.y = Math.sin(t * 2.2) * 0.12;
       spin.rotation.z = 0.14;
       const had = p.a > 0;
       parts.forEach((m, i) => { m.material = had ? ghost : i < 2 ? gold : band; m.castShadow = !had; });
-      // Secrets don't give themselves away.
-      // Looking straight down one it's only a smear across the view.
-      root.getWorldPosition(seen); spin.visible = !had || !cam || cam.position.distanceTo(seen) > 6; beam.visible = !had && !q.b && !(cam && cam.position.y > seen.y + 3 && Math.hypot(cam.position.x - seen.x, cam.position.z - seen.z) < 7);
+      root.getWorldPosition(seen); spin.visible = !had || !cam || cam.position.distanceTo(seen) > 6;
     } };
   },
   patch(q, hub) {
@@ -112,7 +108,7 @@ const KINDS: Record<string, (q: Prop, hub: HubLevel) => Drawn> = {
     mesh(root, can, mat(INK), [0, 0.03, 0], [0.8, 0.06, 0.8]).castShadow = false;
     const ring = new THREE.Mesh(new THREE.RingGeometry(1.25, 1.5, 40).rotateX(-Math.PI / 2), flat(GOLD, 0.8));
     ring.position.y = 0.03;
-    const beam = mesh(root, new THREE.CylinderGeometry(0.2, 0.2, 18, 12, 1, true), glowMat, [0, 10, 0]);
+    const beam = mesh(root, new THREE.CylinderGeometry(0.42, 0.2, 1.7, 12, 1, true), glowMat, [0, 2, 0]);
     beam.castShadow = false;
     root.add(post, ring);
     return { root, sync: (p, t) => { post.position.y = -0.95 * p.a; ring.visible = beam.visible = p.a < 0.5; ring.scale.setScalar(1 + Math.sin(t * 5) * 0.06); lit.emissiveIntensity = p.a < 0.5 ? 0.5 : 0; } };
@@ -195,8 +191,7 @@ const KINDS: Record<string, (q: Prop, hub: HubLevel) => Drawn> = {
   /** Rides the rail in a stolen hat, sack over the shoulder. */
   thief() {
     const gold = mat(0xffc21f, { roughness: 0.25, metalness: 0.25, emissive: 0xff9d00, emissiveIntensity: 0.35 }), hat = new THREE.Group(); for (const q of hatGeometry()) mesh(hat, q, gold);
-    const beam = mesh(new THREE.Group(), new THREE.CylinderGeometry(0.28, 0.28, 34, 16, 1, true), glowMat, [0, 19, 0]); beam.castShadow = false;
-    return thief(hat, beam);
+    return thief(hat);
   },
   water(q) {
     const root = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0x2b86a8, roughness: 0.15, transparent: true, opacity: 0.86, emissive: 0x0f4a63, emissiveIntensity: 0.6 });
@@ -223,7 +218,6 @@ const KINDS: Record<string, (q: Prop, hub: HubLevel) => Drawn> = {
   vulture: () => boss(),
   spark() {
     const root = new THREE.Group(), core = mesh(root, new THREE.IcosahedronGeometry(0.45), new THREE.MeshBasicMaterial({ color: 0xfff1b0 })), hot = mesh(root, new THREE.IcosahedronGeometry(0.8), new THREE.MeshBasicMaterial({ color: 0xff7a1c, transparent: true, opacity: 0.6 }));
-    const beam = mesh(root, new THREE.CylinderGeometry(0.25, 0.25, 20, 12, 1, true), glowMat, [0, 10, 0]); beam.castShadow = false;
     return { root, sync: (_, t) => { core.rotation.set(t * 9, t * 13, 0); hot.rotation.set(-t * 11, t * 7, t * 5); hot.scale.setScalar(1 + Math.sin(t * 31) * 0.25); } };
   },
   fuse(q) {

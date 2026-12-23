@@ -1,6 +1,6 @@
 # Adventure: design plan
 
-Three hubs, with sixteen, thirteen and twelve golden hats. Any five hats open that hub's boss arena, which you can see from the moment you arrive. Hats can be taken in any order.
+Three hubs, with seventeen, fourteen and thirteen golden hats. Any five hats open that hub's boss arena, which you can see from the moment you arrive. Hats can be taken in any order.
 
 ## Rules every hat follows
 
@@ -38,13 +38,14 @@ A town on a mesa in the bottom of a canyon. Every place is one hop off the main 
 | The Big Wheel | Timing a moving hook | One fixed ring over a net, two over the canyon, then ride a windmill blade over the top |
 | Shoo, Fly | Bounces that grow with the chain | Three drones on solid ground, a crossing, then a spiral only a live chain can climb |
 | Pound for Pound | Planning a route through town | One stake starts the clock, four more wait on roofs, ledges and across a gap |
-| *The Dry Well* (secret) | Ground pound | Drop down the well: one crate at the bottom is cracked, and only a pound opens it |
+| *The Wishing Well* (secret) | Crawling | Four caves under the town, joined by three crawls. Scorpions in each, and the hat in the last |
+| *Fallen Off a Wagon* (secret) | Ground pound | A shelf under the edge of the south yard, out of sight from above, with one cracked crate |
 | *Spurs Required* (secret, needs boots) | Coming back | A rail runs off the tower to a hat you can see from the start |
-| Stampede | Moving stepping stones | Five steers in a row along the herd, faster than you run, and each one bucks if you stay |
+| Cow Tipping | Ground pound on something that runs | Five cows and one very quick calf, each with a target on its back. Tip them all |
 | Rolling Stone | Being chased | A red button at the top lets the boulder go. Fences down a steep cutting, and one pocket to dodge into |
 | Jackalope | Cutting off a runner | It is faster than you. Heading it off tires it, and only a dive holds it |
 | Under the Wire | Teaches the tumbleweed roll | A shutter drops, and only a roll gets under it |
-| Learning the Ropes | Teaches the lasso | One hook between two stands |
+| Learning the Ropes | Teaches the lasso | A ring over the canyon off the corner of the south yard, and a lone rock too far to jump to |
 | Nobody Home | Teaches the dive | Dive through the boards |
 | Tumbleweed Derby | Tumbleweed race | A corkscrew round a mast against a tumbleweed |
 | High Dive | Steering a fall | Three hoops between a board and a pond |
@@ -71,6 +72,7 @@ A railway plaza built out over a harbour, with the outlaw train waiting at the e
 | Handle With Care | Ground pound | One cracked crate in a yard of whole ones |
 | Harbour Bells | Memory | Three notes, then four, then six, played with ground pounds |
 | Heavy Lifting | Changing lifts | Containers on a crane that pass each other |
+| *After Hours* (secret) | Dive | One lit window in the corner under the plaza. It breaks |
 | *Storm Drain* (secret) | Reading a rhythm in a tunnel | Run between surges, wait in the alcoves |
 
 **Boss, the Outlaw Train.** A race along three rails that never ends. The train pulls out, you're on the line behind it, and the track throws things up: barriers (change rail), low bars (jump), mint arrows (speed), and barrels lobbed onto whichever rail lights up red. Get within ten metres and the brass ring on the last cart lights up: lasso it and tear the cart off. Three carts, each with its own back end, then the engine is too light for the next bend. Crashing costs a heart and lets the train pull away; every cart gives one back.
@@ -95,6 +97,7 @@ A casino city at night inside a turning colony wheel, joined by wind. The Vultur
 | Red and Black | The jump itself changes the world | Smaller cards that slide, swap colour each time you leave the ground, and drop if you wait |
 | High Roller | Tumbleweed race, hard | Narrow, with trip wires to hop and a stretch with no kerbs |
 | Loaded Dice | Balance | A die shivers, then rolls. Hop as it goes and land on the new face, five times |
+| *Bird's Eye* (secret) | Looking down | The Vulture's painted eye has a light in it. Ground pound it |
 | Neon Cowboy | Climbing something alive | Hand to belt to hand to hat brim, as he waves |
 
 **Boss, the Vulture.** Sits on his throne over a poker table the size of a plaza until you land on it. Shoves you with gusts full of banknotes, then dives. From the second round he also drags a croupier's rake down a marked lane: jump it or step out. A missed dive leaves him upside down with the seat of his trousers in the air and opens a vent. Ride it, glide over him, ground pound the gold ring. After each hit more of the table falls away, and the rails and walls become the way to the vent.
@@ -102,15 +105,15 @@ Exit: the end.
 
 ## Patches
 
-One cloth patch per hub, apart from the hats and much harder to reach. A found patch is sewn onto the hat for good.
+One cloth patch per hub, apart from the hats and much harder to reach. A found patch is sewn onto the hat for good. All six patches in the game are for New York clubs, drawn from scratch in their colours (`src/view/patches.ts`).
 
 | Patch | Where |
 |---|---|
-| Windmill | Ride a blade to the very top, leap onto the mill, and swing from the ring behind it to a rock nobody in town can see |
-| Wagon wheel | Off the loop line, along the outside of the tall shaft, then a wall jump up the gap behind it |
-| Feather | South from the top of the big wind to one lone chip, then down into the dark to a second |
+| Bronx baseball (hub 1, windmill) | Ride a blade to the very top, leap onto the mill, and swing from the ring behind it to a rock nobody in town can see |
+| Queens baseball (hub 2) | Off the loop line, along the outside of the tall shaft, then a wall jump up the gap behind it |
+| Garden basketball (hub 3) | South from the top of the big wind to one lone chip, then down into the dark to a second |
 
-Antlers Pearson gives out three more, for the back of the poncho: a hoofprint, a coat button and a sleigh bell.
+Antlers Pearson gives out three more, for the back of the poncho: Broadway hockey, Big Blue football and Gang Green football.
 
 ## People
 
@@ -125,7 +128,7 @@ A short wordless film plays the first time you reach a hub, and again from the p
 
 | Film | What happens |
 |---|---|
-| Milk | A quiet drink, a very red handkerchief, and the Bull at the next stool |
+| Milk | He tells the bartender what he thinks of bulls, with a finger up either side of his hat. The bartender laughs. Then the bartender stops laughing |
 | Noodles | Every passing train slides his supper down the bar to a walrus. He lassoes it back, and gets the walrus's toupee |
 | Aces | Two aces against seven. Then the rest fall out of the Vulture's sleeves |
 
@@ -136,6 +139,24 @@ Every hub is dressed without touching what you collide with. `HubKit.paint()` re
 ## Boss rules
 
 Three hearts, in boss fights only. One mistake costs one heart, even if it knocks you off the edge. Lose them and the fight restarts at once in the same place. Every attack is shown on the floor, in the pose and in the sound before it can hurt. Aimed attacks lead a moving target, so running in circles is not an answer.
+
+## Music
+
+Two themes a hub, one for walking about and one for the boss (`src/music.ts`). Each is a minute that loops, padded at both ends so the join never lands on a decoder's silence. The boss's starts from the top when the fight does, and the hub's picks up where it left off. Films have a band of their own, so the soundtrack steps back for them, and for hat fanfares and the harbour bells. While paused you hear it through a wall.
+
+| Hub | Theme | Boss |
+|---|---|---|
+| The Golden Frontier | Rings at Noon | Longhorn Law |
+| Sunport | Platform Seven | Rush Hour Riot |
+| The Lonesome Strip | House Edge | Carrion Call |
+
+## The menu
+
+`src/view/title.ts` draws the Drifter against a lamp post in silhouette. His smoke is a few hundred soft puffs drawn into a small texture; the city behind is a painting that a shader only shows where that texture is thick.
+
+## Gates
+
+The Vulture's gate always needs five hats. In free play (`rules.free`) the first two stand open.
 
 ## Words on screen
 

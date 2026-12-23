@@ -14,18 +14,66 @@ const ringMat = (color: number, opacity = 0.8) => new THREE.MeshBasicMaterial({ 
 export const EXTRA: Record<string, (q: Prop) => Drawn> = {
   /** One of the herd: big, woolly and in a hurry. Flat enough on top to ride. */
   beast(q) {
-    const root = new THREE.Group(), body = new THREE.Group(), lead = q.a === 0; root.add(body);
-    const hide = cel(lead ? 0x8a4a3a : [0xa8683c, 0x8e5636, 0xbf8450][q.a % 3]), wool = cel(lead ? 0x5a2c34 : 0x6a3e2e), horn = cel(0xf2e2bc), dark = cel(0x2e1c24), pad = cel(lead ? 0xb5472f : 0x3f8a8c);
+    const root = new THREE.Group(), body = new THREE.Group(), small = q.size < 1, S = q.size; root.add(body); root.scale.setScalar(S);
+    const hide = cel(small ? 0xf0d8b0 : [0xa8683c, 0x8e5636, 0xbf8450][q.a % 3]), wool = cel(small ? 0xd8a878 : 0x6a3e2e), horn = cel(0xf2e2bc), dark = cel(0x2e1c24), fringe = cel(0xf2e2bc);
     put(body, facet(new THREE.DodecahedronGeometry(1, 0).scale(1.25, 0.85, 2.1)), hide, [0, 1.25, -0.4]); put(body, facet(new THREE.IcosahedronGeometry(1, 1).scale(1.4, 1.05, 1.3)), wool, [0, 1.25, 1]);
-    // A blanket, so there's no doubt where feet go.
-    put(body, B(2.3, 0.16, 3), pad, [0, 2.03, -0.3]); for (const z of [-1.7, 1.1]) put(body, B(2.34, 0.18, 0.22), horn, [0, 2.04, z]); for (const s of [-1, 1]) put(body, B(0.1, 0.8, 2.7), pad, [s * 1.18, 1.7, -0.3], [0, 0, s * 0.12]);
-    const head = new THREE.Group(); head.position.set(0, 1.35, 2.3); body.add(head);
-    put(head, facet(new THREE.DodecahedronGeometry(0.62, 0).scale(1, 1, 1.2)), wool); put(head, C(0.4, 0.28, 0.8, 6), hide, [0, -0.25, 0.65], [1.35, 0, 0]);
-    for (const s of [-1, 1]) { put(head, taper([[s * 0.4, 0.2, 0], [s * 1.1, 0.25, 0.1], [s * 1.35, 0.9, 0.2]], [0.2, 0.15, 0.02], 6), horn); put(head, new THREE.OctahedronGeometry(0.1), cel(0xffd070, { emissive: 0xff9030 }), [s * 0.42, 0.12, 0.55]); }
-    fuse(head);
+    // A poncho over the back, woven with a target and a boot heel: this is where you come down.
+    const cloth = canvas(256, 320, (x) => {
+      x.fillStyle = '#fff0d2'; x.fillRect(0, 0, 256, 320);
+      for (const [y, h, c] of [[0, 14, '#c8442e'], [18, 10, '#1f6f5c'], [32, 5, '#e8a020'], [306, 14, '#c8442e'], [292, 10, '#1f6f5c'], [283, 5, '#e8a020']] as const) { x.fillStyle = c; x.fillRect(0, y, 256, h); }
+      [[104, '#c8442e'], [82, '#fff0d2'], [62, '#c8442e'], [40, '#ffd23c']].forEach(([r, c]) => { x.fillStyle = c as string; x.beginPath(); x.arc(128, 160, r as number, 0, 7); x.fill(); });
+      x.lineWidth = 5; x.strokeStyle = '#4a1c1c'; for (const r of [104, 62]) { x.beginPath(); x.arc(128, 160, r, 0, 7); x.stroke(); }
+      // Four arrows, all pointing in.
+      x.fillStyle = '#4a1c1c'; for (let i = 0; i < 4; i++) { x.save(); x.translate(128, 160); x.rotate((i * Math.PI) / 2 + 0.785); x.beginPath(); x.moveTo(0, -46); x.lineTo(-19, -78); x.lineTo(-8, -78); x.lineTo(-8, -98); x.lineTo(8, -98); x.lineTo(8, -78); x.lineTo(19, -78); x.fill(); x.restore(); }
+    });
+    const top = new THREE.PlaneGeometry(3.1, 3.5, 12, 1).rotateX(-Math.PI / 2), v = top.getAttribute('position'); for (let i = 0; i < v.count; i++) { const x = Math.abs(v.getX(i)); v.setY(i, x > 1 ? -((x - 1) ** 1.4) * 1.1 : 0); } top.computeVertexNormals();
+    put(body, top, new THREE.MeshToonMaterial({ map: cloth, side: THREE.DoubleSide, emissiveMap: cloth, emissive: 0xffffff, emissiveIntensity: 0.18 }), [0, 2.2, -0.35]);
+    put(body, B(2, 0.1, 3.3), fringe, [0, 2.1, -0.35]);
+    const head = new THREE.Group(); head.position.set(0, 1.35, 2.3); body.add(head); if (small) head.scale.setScalar(1.35);
+    put(head, facet(new THREE.DodecahedronGeometry(0.62, 0).scale(1, 1, 1.2)), wool); put(head, C(0.4, 0.28, 0.8, 6), small ? cel(0xf0a0a0) : hide, [0, -0.25, 0.65], [1.35, 0, 0]);
+    for (const s of [-1, 1]) { if (!small) put(head, taper([[s * 0.4, 0.2, 0], [s * 1.1, 0.25, 0.1], [s * 1.35, 0.9, 0.2]], [0.2, 0.15, 0.02], 6), horn); else { put(head, C(0.02, 0.09, 0.3, 5), horn, [s * 0.3, 0.6, 0]); put(head, new THREE.SphereGeometry(0.24, 6, 5).scale(1.3, 0.6, 0.4), wool, [s * 0.75, 0.2, -0.05], [0, 0, s * -0.3]); }
+      put(head, new THREE.SphereGeometry(0.16, 8, 6), horn, [s * 0.36, 0.14, 0.52]); put(head, new THREE.SphereGeometry(0.085, 6, 5), dark, [s * 0.38, 0.14, 0.65]); }
     const legs = [[-0.7, 1.2], [0.7, 1.2], [-0.7, -1.5], [0.7, -1.5]].map(([x, z]) => { const l = new THREE.Group(); l.position.set(x, 1.05, z); put(l, C(0.24, 0.16, 1.1, 6), dark, [0, -0.5, 0]); body.add(l); return l; });
-    fuse(body, false, [head, ...legs]);
-    return { root, sync: (p, t) => { const w = t * 9 + q.a * 1.7; body.position.y = Math.abs(Math.sin(t * 24)) * 0.28 * p.b; body.rotation.z = Math.sin(t * 38) * 0.09 * p.b; head.rotation.x = Math.sin(w) * 0.12; body.rotation.x = Math.sin(w) * 0.03 + Math.sin(t * 24) * 0.1 * p.b; legs.forEach((l, i) => { l.rotation.x = Math.sin(w + [0, 0.7, 3.2, 3.9][i]) * 0.75; }); } };
+    fuse(head); fuse(body, false, [head, ...legs]);
+    let run = 0; const was = new THREE.Vector3().copy(q.pos);
+    return { root, sync: (p, t, dt) => {
+      run += Math.min(0.6, was.distanceTo(p.pos)) * (small ? 2.4 : 1.35); was.copy(p.pos);
+      // Over it goes, legs out, with one bounce.
+      const c = p.c, fall = c < 0.75 ? (c / 0.75) ** 2 : 1 - Math.sin(((c - 0.75) / 0.25) * Math.PI) * 0.1, up = p.b && !c ? 1 : 0;
+      body.rotation.z = fall * 1.62; body.position.set(-fall * 0.9, fall * 0.15 + (c ? 0 : Math.abs(Math.sin(run)) * 0.14), 0); body.rotation.x = c || up ? 0 : Math.sin(run) * 0.05;
+      head.rotation.x += ((up ? -0.75 : c ? 0.3 : Math.sin(run) * 0.12) - head.rotation.x) * Math.min(1, dt * 12); head.rotation.z = c ? Math.sin(t * 2) * 0.1 : 0;
+      legs.forEach((l, i) => { l.rotation.x = c ? (i < 2 ? -0.5 : 0.5) + Math.sin(t * 9 + i * 2) * 0.16 * (c === 1 ? 1 : 0) : up ? 0 : Math.sin(run + [0, 0.7, 3.2, 3.9][i]) * 0.85; });
+    } };
+  },
+  /** Six legs, a shell, a sting and no manners. */
+  mite() {
+    const root = new THREE.Group(), g = new THREE.Group(), shell = cel(0x7a4a8a), belly = cel(0xe8a060), dark = cel(0x2a1a34), hot = cel(0xff6a3c, { emissive: 0xff3a10, emissiveIntensity: 0.7 }), eye = new THREE.MeshBasicMaterial({ color: 0xffe07a }); root.add(g);
+    put(g, facet(new THREE.IcosahedronGeometry(0.55, 1).scale(1, 0.72, 1.15)), shell, [0, 0.5, -0.05]); put(g, new THREE.SphereGeometry(0.44, 8, 6).scale(1, 0.5, 1.1), belly, [0, 0.32, 0.05]);
+    for (const z of [-0.3, 0, 0.3]) put(g, new THREE.TorusGeometry(0.46 - Math.abs(z) * 0.3, 0.05, 4, 10, Math.PI), dark, [0, 0.52, z]);
+    for (const s of [-1, 1]) { put(g, new THREE.SphereGeometry(0.13, 8, 6), eye, [s * 0.2, 0.58, 0.52]); put(g, new THREE.SphereGeometry(0.06, 6, 5), dark, [s * 0.18, 0.58, 0.63]); put(g, B(0.26, 0.06, 0.1), dark, [s * 0.2, 0.72, 0.54], [0, 0, s * 0.45]); put(g, taper([[s * 0.3, 0.3, 0.45], [s * 0.42, 0.28, 0.8], [s * 0.16, 0.28, 0.95]], [0.1, 0.08, 0.03], 5), hot); }
+    const tail = new THREE.Group(); tail.position.set(0, 0.6, -0.5); g.add(tail); put(tail, taper([[0, 0, 0], [0, 0.45, -0.45], [0, 0.95, -0.2], [0, 0.95, 0.2]], [0.16, 0.13, 0.09, 0.05], 6), shell); put(tail, new THREE.ConeGeometry(0.11, 0.36, 6), hot, [0, 0.86, 0.32], [2.1, 0, 0]);
+    const legs = Array.from({ length: 6 }, (_, i) => { const l = new THREE.Group(), s = i % 2 ? 1 : -1; l.position.set(s * 0.35, 0.36, 0.34 - Math.floor(i / 2) * 0.34); put(l, B(0.42, 0.08, 0.08), dark, [s * 0.2, 0.04, 0], [0, 0, s * 0.2]); put(l, B(0.08, 0.38, 0.08), dark, [s * 0.4, -0.15, 0]); g.add(l); return l; });
+    return { root, sync: (p, t) => { const f = t * (p.b ? 22 : 9) + p.pos.x; legs.forEach((l, i) => { l.rotation.y = Math.sin(f + i * 2.1) * 0.35; l.position.y = 0.36 + Math.max(0, Math.cos(f + i * 2.1)) * 0.07; }); tail.rotation.x = Math.sin(t * 5) * 0.12 - (p.b ? 0.25 : 0); g.scale.set(1 + p.a * 0.5, 1 - p.a * 0.92, 1 + p.a * 0.5); } };
+  },
+  /** An arrow somebody scratched on the floor with chalk, and it glows. */
+  arrow() {
+    const root = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }), v = new THREE.Shape(); v.moveTo(0, 0.7); v.lineTo(0.62, -0.1); v.lineTo(0.4, -0.3); v.lineTo(0, 0.22); v.lineTo(-0.4, -0.3); v.lineTo(-0.62, -0.1);
+    const g = [0, 1].map((i) => { const o = put(root, new THREE.ShapeGeometry(v).rotateX(Math.PI / 2), m, [0, 0.03, i * 0.95 - 0.5]); o.castShadow = false; return o; });
+    return { root, sync: (_, t) => { g.forEach((o, i) => { o.position.z = i * 0.95 - 0.5 + Math.sin(t * 3) * 0.12; }); } };
+  },
+  /** Stones, posts, a shingled roof, and a bucket that hasn't been wet in years. */
+  well() {
+    const root = new THREE.Group(), stones = [cel(0xc49a78), cel(0xa87c62), cel(0xd8b48c)], wood = cel(0x8a5c38), dark = cel(0x54341f), rope = cel(0xd8b070), iron = cel(0x5c5058), roof = cel(0xb5472f), roof2 = cel(0x9a3a2a);
+    for (let row = 0; row < 3; row++) for (let i = 0; i < 14; i++) { const a = ((i + (row % 2) * 0.5) / 14) * Math.PI * 2, o = put(root, facet(new THREE.BoxGeometry(0.9 - (i % 3) * 0.05, 0.33, 0.66)), stones[(i * 5 + row * 2) % 3], [Math.sin(a) * 1.86, 0.16 + row * 0.31, Math.cos(a) * 1.86], [0, a, 0]); o.scale.z = 1 + ((i * 7 + row) % 4) * 0.05; }
+    for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; put(root, facet(new THREE.BoxGeometry(1.02, 0.16, 0.86)), stones[(i + 1) % 3], [Math.sin(a) * 1.88, 1.0, Math.cos(a) * 1.88], [0, a, 0]); }
+    put(root, new THREE.CylinderGeometry(1.52, 1.52, 1, 24, 1, true), cel(0x4a2c26, { side: THREE.BackSide }), [0, 0.5, 0]);
+    for (const s of [-1, 1]) { put(root, B(0.24, 4.4, 0.24), wood, [s * 1.95, 2.2, 0]); put(root, B(0.16, 1, 0.16), wood, [s * 1.6, 4.1, 0], [0, 0, s * -0.8]); }
+    put(root, B(4.6, 0.2, 0.2), wood, [0, 4.4, 0]); put(root, C(0.13, 0.13, 4.1, 8).rotateZ(Math.PI / 2), dark, [0, 3.3, 0]); put(root, C(0.24, 0.24, 1.3, 10).rotateZ(Math.PI / 2), rope, [0, 3.3, 0]);
+    put(root, B(0.08, 0.6, 0.08), iron, [2.2, 3.05, 0]); put(root, B(0.4, 0.08, 0.08), iron, [2.38, 2.78, 0]);
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) put(root, B(5.1, 0.1, 0.62), i % 2 ? roof : roof2, [0, 5.42 - i * 0.34, s * (0.24 + i * 0.42)], [s * 0.68, 0, 0]);
+    put(root, B(5.2, 0.16, 0.3), dark, [0, 5.62, 0]); fuse(root);
+    const bucket = new THREE.Group(); bucket.position.set(0, 3.3, 0); root.add(bucket); put(bucket, C(0.025, 0.025, 1, 5), rope, [0, -0.5, 0]); put(bucket, C(0.3, 0.23, 0.46, 10), wood, [0, -1.36, 0]); for (const y of [-1.2, -1.5]) put(bucket, new THREE.TorusGeometry(0.28, 0.03, 5, 14).rotateX(Math.PI / 2), iron, [0, y, 0]); put(bucket, new THREE.TorusGeometry(0.28, 0.02, 5, 12, Math.PI), iron, [0, -1.14, 0]);
+    return { root, sync: (_, t) => { bucket.rotation.z = Math.sin(t * 1.3) * 0.07; bucket.rotation.x = Math.cos(t * 1.1) * 0.05; } };
   },
   boulder(q) {
     const root = new THREE.Group(), g = new THREE.IcosahedronGeometry(q.size, 2), p = g.getAttribute('position');

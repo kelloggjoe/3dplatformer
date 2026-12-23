@@ -19,6 +19,8 @@ export const holed = (f: (typeof FANS)[number], t: number, x: number, z: number,
   const r = Math.hypot(x, z), step = (Math.PI * 2) / f[2], a = mod(Math.atan2(x, z) - f[4] - t * f[1] + step / 2, step) - step / 2;
   return r > 0.7 && Math.abs(a) < f[3] - (0.2 + slack) / r;
 };
+/** The eye of the vulture painted on the street. */
+export const EYE = V(5, 0, 22);
 export const SPIRE = V(-17, 0, 2);
 /** The rock all three statues point at. */
 export const SPOT = 2;
@@ -54,6 +56,14 @@ export function buildHub3(): HubLevel {
     else k.pillar(f.P(-0.75, w / 2 - 0.9).x, 1.15, f.P(-0.75, w / 2 - 0.9).z, 0.6, 1.15, 10);
   }
   { const p = front(ALLEY), f = k.frame(p.x, 0, p.z, ALLEY); k.paint('street'); f.block(-1, 5, -1.9, 1.9, -5, 0); k.paint('wood'); f.block(4.6, 5.4, -2.2, 2.2, -7, 6.5); }
+
+  // ───────────── Bird's Eye ─────────────
+  // His face is painted on the street. It's looking at you.
+  {
+    const hat = k.hat({ id: 'eye', name: 'Bird\'s Eye', secret: true, hint: 'The Vulture had his own face painted on the street, right where you came in. Look him in the eye.', solve: 'A small red light glows in the eye of the painted vulture near the start. Jump over it and ground pound.', shown: false }, V(EYE.x, 1.5, EYE.z), V(0, 0, 30));
+    const s = k.stake(EYE, (a) => { a.say('poof', EYE); a.reveal(hat); }, true, 'glint'); s.reach = 1.3;
+    k.scripts.push((a) => { if (a.has(hat)) { hat.shown = true; s.down = true; } });
+  }
 
   // ───────────── The Long Drop ─────────────
   {
@@ -148,7 +158,6 @@ export function buildHub3(): HubLevel {
     const c = V(-54, 0, -42);
     launcher(V(-22.6, 0, 12), c.clone().add(V(12, 0.1, 10)), 9, 2, NORTH + 0.4);
     // The way over, dotted in the air.
-    k.prop('trail', V(0, 0, 0)).path = Array.from({ length: 8 }, (_, i) => { const t = i / 7, b = c.clone().add(V(12, 0, 10)); return V(-22.6 + (b.x + 22.6) * t, 1 + 4 * 9 * t * (1 - t), 12 + (b.z - 12) * t); });
     k.paint('carpet');
     pillar(c.x, 0, c.z, 24, 4, 12);
     const P = (x: number, y: number, z: number) => V(c.x + x, y, c.z + z);

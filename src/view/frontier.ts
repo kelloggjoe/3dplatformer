@@ -3,6 +3,7 @@ import type { HubLevel } from '../sim/adventure';
 import { dress, type Skin } from '../sim/hubs/kit';
 import { circle, crag, facet, join, type Pt } from '../sim/hubs/crag';
 import { BRUSHES, canvas, cel, dice, fuse, glsl, painted, taper } from './paint';
+import { LAMPS } from '../sim/hubs/well';
 import { brink, CACTI, FLOOR, floor, height, LAND, PEN, POND, RING, rocks, WRECK } from '../sim/hubs/canyon';
 import type { Stage } from './stage';
 
@@ -172,7 +173,10 @@ export function surface() {
         }
         // Whatever the sun misses goes violet, and the canyon keeps its own dusk.
         base *= mix(vec3(.66, .5, .74), vec3(1.), lit);
-        if (skin == 20. || skin == 28.) base = mix(base, base * vec3(.5, .4, .72) + SHADE * .12, smoothstep(-6., -34., vW.y) * .8);`, 'ext.w > 21.5 && abs(ext.w - 28.) > .5 ? .02 : 0.');
+        if (skin == 20. || skin == 28.) base = mix(base, base * vec3(.5, .4, .72) + SHADE * .12, smoothstep(-6., -34., vW.y) * .8);
+        // Down the well there's no sun, only lamps.
+        { float in0 = step(-37., vW.x) * step(vW.x, -4.9) * step(-18.1, vW.z) * step(vW.z, 17.1) * step(-14.3, vW.y) * step(vW.y, -8.4);
+          if (in0 > .5) { float warm = 0.; ${LAMPS.map(([x, z]) => `warm += pow(max(0., 1. - distance(vW, vec3(${x.toFixed(1)}, -11., ${z.toFixed(1)})) / 11.), 2.);`).join(' ')} vec3 was = base; float sky = max(0., 1. - length(vW.xz - vec2(-13., 10.)) / 5.) * .5; base = was * vec3(.3, .24, .42) * (1. + sky); glow += was * (vec3(1., .56, .24) * min(1.1, warm) * .8 + vec3(.05, .04, .1)); } }`, 'ext.w > 21.5 && abs(ext.w - 28.) > .5 ? .02 : 0.');
 }
 
 // ───────────── Sky ─────────────
@@ -293,7 +297,7 @@ export class Frontier implements Stage {
       for (const q of g) green.push(facet(q.rotateY(k * 1.7).scale(s, s, s).translate(x, y, z)));
     };
     CACTI.forEach(([x, y, z, s], i) => cactus(x, y, z, s, i));
-    for (const [x, z, s, k] of [[-44.6, 27, 1.1, 0], [37.4, 45.6, 1.2, 1], [47.4, 30, 0.9, 2], [-42.6, -31, 1.1, 3], [43.6, -30, 1, 4], [-28, 46, 0.8, 5]]) cactus(x, 0, z, s, k);
+    for (const [x, z, s, k] of [[-44.6, 27, 1.1, 0], [46.4, 53.4, 1.2, 1], [47.4, 30, 0.9, 2], [-42.6, -31, 1.1, 3], [43.6, -30, 1, 4], [-28, 46, 0.8, 5]]) cactus(x, 0, z, s, k);
     for (const [x, y, z, s, k] of [[63.4, 18, -51.6, 1, 1], [79, 18, -52, 0.8, 2], [57.4, 1, 88, 1, 1], [73, 1, 58.6, 0.8, 0], [-136, 10, -11, 0.7, 1]]) cactus(x, y, z, s, k);
     const plants = new THREE.Mesh(join(green), cel(F.cactus)); plants.castShadow = true; this.root.add(plants);
     // Things that never grew on Earth: lantern stalks, fan coral, a barrel with a beak.
@@ -302,11 +306,11 @@ export class Frontier implements Stage {
       else if (k === 1) for (let i = 0; i < 6; i++) { const a = (i - 2.5) * 0.42; on(new THREE.CircleGeometry(1, 5).scale(0.5, 1.7, 1).translate(0, 1.7, 0).rotateZ(a).rotateY(q() * 0.7 + x), 2); on(new THREE.CircleGeometry(1, 5).scale(0.5, 1.7, 1).translate(0, 1.7, 0).rotateZ(a).rotateY(q() * 0.7 + x + Math.PI), 2); }
       else { on(new THREE.SphereGeometry(1.1, 9, 6).scale(1, 0.85, 1).translate(0, 0.7, 0), 0); on(new THREE.ConeGeometry(0.75, 1.3, 7).translate(0, 1.9, 0), 2); for (let i = 0; i < 6; i++) on(new THREE.ConeGeometry(0.16, 0.7, 4).rotateX(1.9).translate(0, 0.8, 1.2).rotateY(i * 1.05), 1); } };
     { const q = dice(417); for (let i = 0; i < 46; i++) { const a = q() * 6.3, d = 50 + q() * 100, x = Math.sin(a) * d - 10, z = Math.cos(a) * d - 10, k = 0.9 + q() * 1.5; if (bare(x, z, 3)) grow(x, height(x, z), z, k, i % 3); } }
-    for (const [x, z, s, k] of [[-45.4, 22, 0.8, 1], [-43.6, 45, 0.9, 0], [46.6, 24.4, 0.9, 0], [44.6, -27, 0.8, 1], [-45, -24, 0.9, 0], [-30.5, -38, 0.7, 1], [30, 48.6, 0.8, 2], [-47.6, 34, 0.7, 2]]) grow(x, 0, z, s, k);
+    for (const [x, z, s, k] of [[-45.4, 22, 0.8, 1], [-43.6, 45, 0.9, 0], [46.6, 24.4, 0.9, 0], [44.6, -27, 0.8, 1], [-45, -24, 0.9, 0], [-30.5, -38, 0.7, 1], [30, 54.6, 0.8, 2], [-47.6, 34, 0.7, 2]]) grow(x, 0, z, s, k);
     odd.forEach((l, i) => { const o = new THREE.Mesh(join(l), cel([0x3f7f86, 0xf0a0b8, 0x7a5a98][i], i === 1 ? { emissive: 0xa04060, emissiveIntensity: 0.25 } : { side: THREE.DoubleSide })); o.castShadow = true; this.root.add(o); });
     // And things that shouldn't: glass bulbs that lean after the planet.
     const stem: THREE.BufferGeometry[] = [], bulb: THREE.BufferGeometry[] = [];
-    for (const [x, y, z] of [[-45.6, 0, 40], [38.8, 0, -33.8], [27, 0, 47.4], [-38, 0, -37.4], [-133, 10, -4.6], [79.4, 18, -38], [-47, -14, 5.4], [-48.6, -14, 15]]) for (let i = 0; i < 4; i++) { const h = 0.7 + ((i * 7) % 4) * 0.45, u = x + Math.sin(i * 2) * 0.6, w = z + Math.cos(i * 2) * 0.6; stem.push(new THREE.CylinderGeometry(0.05, 0.09, h, 5).translate(u, y + h / 2, w)); bulb.push(new THREE.OctahedronGeometry(0.3 - i * 0.03).scale(1, 1.5, 1).translate(u, y + h + 0.25, w)); }
+    for (const [x, y, z] of [[-45.6, 0, 40], [38.8, 0, -33.8], [24, 0, 55], [-38, 0, -37.4], [-133, 10, -4.6], [79.4, 18, -38], [-47, -14, 5.4], [-48.6, -14, 15]]) for (let i = 0; i < 4; i++) { const h = 0.7 + ((i * 7) % 4) * 0.45, u = x + Math.sin(i * 2) * 0.6, w = z + Math.cos(i * 2) * 0.6; stem.push(new THREE.CylinderGeometry(0.05, 0.09, h, 5).translate(u, y + h / 2, w)); bulb.push(new THREE.OctahedronGeometry(0.3 - i * 0.03).scale(1, 1.5, 1).translate(u, y + h + 0.25, w)); }
     this.root.add(new THREE.Mesh(join(stem), cel(0x5a4a5c)), new THREE.Mesh(join(bulb), cel(0x58c8bc, { emissive: 0x2a9088, emissiveIntensity: 0.6 })));
 
     // Dust devils, far off.

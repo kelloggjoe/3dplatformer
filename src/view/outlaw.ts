@@ -147,10 +147,10 @@ export function torn(q: Prop) {
   return { root };
 }
 /** A rider with somebody else's hat. */
-export function thief(hat: THREE.Object3D, beam: THREE.Object3D) {
+export function thief(hat: THREE.Object3D) {
   const root = new THREE.Group(), g = new THREE.Group(), coat = cel(0x6a4a8a), trim = cel(H.yellow), skin = cel(0xd09a78), dark = cel(0x2c2436), sack = cel(0xe4d2a4), red = cel(H.crimson);
   put(g, new THREE.ConeGeometry(0.52, 1.05, 7), coat, [0, 0.8, 0]); put(g, can(0.44, 0.52, 0.12, 7), trim, [0, 0.42, 0]); put(g, ball(0.3, 9, 7), skin, [0, 1.34, 0]); put(g, new THREE.ConeGeometry(0.33, 0.42, 4), red, [0, 1.16, 0.1], [PI, 0, 0]); for (const s of [-1, 1]) { put(g, ball(0.055, 6, 4), dark, [s * 0.11, 1.42, 0.26]); put(g, can(0.09, 0.1, 0.4, 6), dark, [0.02, 0.18, s * 0.26]); put(g, box(0.18, 0.12, 0.34), dark, [0.02, 0.03, s * 0.26 + 0.05]); put(g, can(0.08, 0.1, 0.55, 6), coat, [s * 0.46, 0.95, 0], [0, 0, s]); }
   put(g, ball(0.44, 8, 6), sack, [-0.3, 0.98, -0.42], [0, 0, 0], [0.9, 1.1, 0.9]); put(g, can(0.09, 0.2, 0.24, 6), sack, [-0.2, 1.5, -0.3], [0.4, 0, -0.3]); put(g, can(0.2, 0.2, 0.03, 8).rotateX(E), trim, [-0.34, 1, -0.84]); fuse(g, true);
-  hat.position.y = 1.52; hat.scale.setScalar(0.85); g.add(hat); root.add(beam, g);
+  hat.position.y = 1.52; hat.scale.setScalar(0.85); g.add(hat); root.add(g);
   return { root, sync: (p: Prop, t: number) => { g.rotation.z = Math.sin(t * 5) * 0.1; g.rotation.x = p.a ? 0.35 + Math.sin(t * 14) * 0.08 : 0.12; hat.rotation.y = t * 0.6; } };
 }

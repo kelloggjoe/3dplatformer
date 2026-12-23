@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { at, type Rider } from './rider';
-import { aboard, POND } from '../src/sim/hubs/canyon';
+import { CAVES } from '../src/sim/hubs/well';
+import { aboard, POND, STACK } from '../src/sim/hubs/canyon';
 import { DERBY, FENCES, HOOPS, RUN } from '../src/sim/hubs/hub1b';
 import { type Course, race } from './racer';
 
@@ -55,30 +56,31 @@ export const hub1: Record<string, (b: Rider) => void> = {
   },
   well(b) {
     b.path([-4, 14]); b.settle(-9.4, 10); b.jumpTo(at(-13, 10));
-    b.path([-22, 10]);
-    b.go(-38, 10, () => b.p.pos.x < -37, { crouch: true, crouchHeld: true }, 3000);
-    b.settle(-43.4, 10.6); b.jumpTo(at(-47, 13)); b.settle(-47, 13); b.pound(); b.waitFor(() => b.has('well') || b.p.grounded);
-    b.take('well');
-    b.go(-46, 7, () => b.p.move === 'Spring'); b.go(-37, 8, () => b.p.grounded);
+    const crawl = (x: number, z: number, done: () => boolean) => b.go(x, z, done, { crouchHeld: true, crouch: b.p.state === 'run' }, 3600), p = b.p;
+    b.waitFor(() => p.pos.y < -13 && p.grounded);
+    // Jump on everything in the cave, then move on.
+    const sweep = () => { const near = () => b.hub.props.filter((q) => q.kind === 'mite' && q.on && !q.a && Math.hypot(q.pos.x - p.pos.x, q.pos.z - p.pos.z) < 13 && CAVES.some(([x0, z0, x1, z1]) => [q.pos, p.pos].every((v) => v.x > x0 && v.x < x1 && v.z > z0 && v.z < z1)));
+      for (let n = 0; near().length; n++) { if (n > 4000) b.fail('stung to bits'); const q = near().sort((m, o) => m.pos.distanceTo(p.pos) - o.pos.distanceTo(p.pos))[0], d = Math.hypot(q.pos.x - p.pos.x, q.pos.z - p.pos.z); b.tick({ ...b.toward(q.pos.x, q.pos.z), jump: p.grounded && d < 4 && d > 2, jumpHeld: true }); } b.stop(); };
+    sweep(); b.path([-11, 6.4]); crawl(-11, -8, () => p.pos.z < -4.6);
+    b.path([-11, -7.5]); sweep(); b.path([-9, -9], [-16, -8]); b.settle(-17.6, -5.6); crawl(-31, -5.5, () => p.pos.x < -27.6);
+    b.path([-29.4, -4]); sweep(); b.path([-30.4, -3]); b.settle(-31, -0.6); crawl(-31, 12, () => p.pos.z > 7.6);
+    b.take('well'); b.wait(1);
+    b.path([-39, 11]); b.go(-46, 7, () => p.move === 'Spring'); b.go(-37, 8, () => p.grounded);
+  },
+  stash(b) {
+    const p = b.p; b.path([4, 52], [34, 53.6], [42, 53.6]); b.go(43, 60, () => p.pos.y < -7 && p.grounded); b.settle(41.4, 59.6, 0.5); b.jumpTo(at(43.6, 61)); b.settle(43.6, 61); b.pound(); b.take('stash');
+    b.path([41.6, 58.6]); b.go(38.2, 60.4, () => p.state === 'fling'); b.waitFor(() => p.grounded);
   },
   herd(b) {
-    const p = b.p, beasts = b.hub.props.filter((q) => q.kind === 'beast');
-    b.path([2, 41], [10, 44]); b.go(12, 60, () => p.pos.y < -10 && p.grounded); b.settle(14, 60); b.path([22, 60], [22, 66]); b.settle(19.4, 66); b.jumpTo(at(14, 66)); b.jumpTo(at(12, 66));
-    const dirX = Math.sign(beasts[0].pos.x - beasts[0].prev.x) || 1; void dirX;
-    b.settle(10, 66.8);
-    // The nearest thing coming that isn't the leader.
-    let k = -1; const v = (i: number) => beasts[i].pos.x - beasts[i].prev.x;
-    b.waitFor(() => (k = beasts.findIndex((q, i) => i > 3 && q.pos.z < 72 && Math.abs(v(i)) > 0.03 && (p.pos.x - q.pos.x) * Math.sign(v(i)) > 0.5 && (p.pos.x - q.pos.x) * Math.sign(v(i)) < 3.5)) >= 0);
-    const chase = (i: number, up: boolean) => {
-      for (let n = 0; n < 400; n++) {
-        const q = beasts[i], lead = 0.18, x = q.pos.x + (q.pos.x - q.prev.x) * 120 * lead, z = q.pos.z + (q.pos.z - q.prev.z) * 120 * lead;
-        const d = Math.hypot(x - p.pos.x, z - p.pos.z); b.tick({ x: (x - p.pos.x) / Math.max(1, d), z: (z - p.pos.z) / Math.max(1, d), jump: n === 0 && up, jumpHeld: up });
-        if (n > 8 && p.grounded) { if (p.pos.y < -17) b.fail('fell off the herd'); return; }
-      }
-    };
-    b.held0(); chase(k, true);
-    while (k > 0) { for (let n = 0; n < 70; n++) { const q = beasts[k], x = q.pos.x - p.pos.x + Math.sin(q.yaw) * 1.4, z = q.pos.z - p.pos.z + Math.cos(q.yaw) * 1.4, d = Math.hypot(x, z); b.tick({ x: x / Math.max(1.5, d), z: z / Math.max(1.5, d) }); } chase(--k, true); }
-    for (let n = 0; n < 500 && !b.has('herd'); n++) { const q = beasts[0], x = q.pos.x - p.pos.x, z = q.pos.z - p.pos.z, d = Math.hypot(x, z); b.tick({ x: x / Math.max(1.5, d), z: z / Math.max(1.5, d), jump: n > 40 && p.grounded && d < 0.7, jumpHeld: true }); }
+    const p = b.p, cows = b.hub.props.filter((q) => q.kind === 'beast');
+    b.go(9, 60, () => p.state === 'fling'); b.waitFor(() => p.grounded);
+    // Run the nearest one down, up, over it, and down.
+    for (let n = 0; n < 120 * 150 && cows.some((q) => !q.c); n++) {
+      const up = cows.filter((q) => !q.c), q = up.reduce((m, o) => (o.pos.distanceTo(p.pos) < m.pos.distanceTo(p.pos) ? o : m)), d = Math.hypot(q.pos.x - p.pos.x, q.pos.z - p.pos.z), lead = Math.min(0.35, d / 14) * 120, x = q.pos.x + (q.pos.x - q.prev.x) * lead, z = q.pos.z + (q.pos.z - q.prev.z) * lead;
+      b.tick({ ...b.toward(x, z), jump: p.grounded && d < 5 && p.state === 'run', jumpHeld: true, crouch: !p.grounded && p.state === 'air' && d < 2 && p.pos.y > cows[0].pos.y + 1.6 });
+    }
+    if (cows.some((q) => !q.c)) b.fail(`still up: ${cows.filter((q) => !q.c).length}`);
+    b.log.push(`clock ${b.g.time.toFixed(1)}`); b.take('herd');
   },
   boulder(b) {
     const p = b.p, y = RUN.z;
@@ -109,12 +111,11 @@ export const hub1: Record<string, (b: Rider) => void> = {
   },
   derby(b) { b.path([3, 10], [28, 9]); b.pad(33, 9); b.settle(71, -44); b.path([79.5, -52], [80, -64]); const r = race(b, derby); b.log.push(`clock ${JSON.stringify(r)}`); b.take('derby'); if (!b.has('derby')) b.fail('lost: ' + JSON.stringify(r)); },
   quick(b) {
-    b.path([3, 35], [4, 35]); b.settle(4.2, 35); b.jumpTo(at(6.8, 35)); b.jumpTo(at(10, 35)); b.settle(10, 35);
-    const n0 = b.g.time; roll(b, [[14, 35], [24, 35], [34, 35], [43, 35]]); b.log.push(`clock ${b.a.clock?.left.toFixed(2)} ${(b.g.time - n0).toFixed(2)}`); b.take('quick');
+    b.path([2, 50], [2.6, 46.5]); b.settle(2.8, 46.5); b.jumpTo(at(5.8, 46.5)); b.jumpTo(at(9, 46.5)); b.settle(9, 46.5);
+    const n0 = b.g.time; roll(b, [[13, 46.5], [23, 46.5], [33, 46.5], [42, 46.5]]); b.log.push(`clock ${b.a.clock?.left.toFixed(2)} ${(b.g.time - n0).toFixed(2)}`); b.take('quick');
   },
   swing(b) {
-    b.path([-5, 38], [-6, 35.6]); b.settle(-6, 35.6); b.jumpTo(at(-8.6, 35.6)); b.jumpTo(at(-11.6, 35.6)); b.settle(-11, 35.6);
-    const h = b.hub.hooks[b.hub.hooks.length - 1].pos; b.runTo(at(-13, 35.6)); b.jump(h.x, h.z); b.swing([h], at(-28.4, 35.6)); b.land(-28.4, 35.6); b.take('swing');
+    const h = b.hub.hooks[b.hub.hooks.length - 1].pos; b.path([-12, 54.5]); b.settle(-16, 55, 0.6); b.runTo(at(-21.4, 58.5)); b.jump(h.x, h.z); b.swing([h], at(STACK.x, STACK.z)); b.land(STACK.x, STACK.z); b.take('swing');
   },
   window(b) { b.path([-4, 14], [-10, 4], [-11, -8]); b.runTo(at(-11, -12)); b.jump(-11, -20); for (let i = 0; i < 24; i++) b.tick({ z: -1, jumpHeld: true }); b.tick({ z: -1, dive: true }); b.go(-11, -21.4, () => b.has('window')); },
   bones(b) {

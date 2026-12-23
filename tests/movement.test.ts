@@ -269,6 +269,12 @@ describe('rails', () => {
     expect(r.p.move).toBe('Rail jump');
     r.until(() => r.p.state === 'grind', { ...FWD, jumpHeld: true }, 150);
   });
+  it.each([0, 1, -1])('a dive from the rail goes up and off, never through it (sideways %s)', (x) => {
+    const r = on(line(0)); r.step({}, 30).step({ x, z: x ? 0 : 1, dive: true });
+    let low = 9; for (let i = 0; i < 90 && !r.p.grounded; i++) { r.step({ x, z: x ? 0 : 1 }); if (Math.abs(r.p.pos.x) < 0.5) low = Math.min(low, r.p.pos.y); }
+    expect(low).toBeGreaterThan(2.9);
+    if (x) expect(Math.abs(r.p.pos.x)).toBeGreaterThan(2);
+  });
   it('launches off the end with speed, with coyote time to jump', () => {
     const r = on(line(0)); r.until(() => r.p.state !== 'grind');
     expect(r.p.speed).toBeGreaterThan(10);
@@ -305,6 +311,12 @@ describe('lasso', () => {
     expect(r.p.move).toBe('Swing jump');
     expect(r.p.vel.y).toBeGreaterThan(10);
     expect(r.p.speed).toBeGreaterThan(T.runSpeed - 0.5);
+  });
+  it.each([[0.4, 2.2], [1, 1.5], [2, 1], [-0.5, 2], [1.5, -0.8], [0.8, 0.5]])('catches a ring that is right on top of you: %s m ahead, %s m up', (z, y) => {
+    const r = new Rig([boxGeo(-50, -42, -50, 50, -40, 50)]); r.p.spawn(new Vector3(0, 0, 0), 0); r.p.vel.set(0, 3, 6);
+    r.p.hooks = [{ pos: new Vector3(0, 1.5 + y, z), prev: new Vector3(0, 1.5 + y, z) }];
+    r.step({ ...FWD, lasso: true }); r.until(() => r.p.state === 'swing', FWD, 30);
+    r.step(FWD, 120); expect(Math.hypot(r.p.pos.x, r.p.pos.y + 1.5 - (1.5 + y), r.p.pos.z - z)).toBeGreaterThan(2.5);
   });
   it('can also be thrown from the ground, and ignores hooks out of range', () => {
     const r = settled(); r.p.hooks = [{ pos: new Vector3(0, 6, 4), prev: new Vector3(0, 6, 4) }];

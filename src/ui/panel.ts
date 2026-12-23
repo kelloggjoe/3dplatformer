@@ -2,9 +2,9 @@ import { DEFAULTS, GROUPS, PRESETS, type Tuning } from '../sim/tuning';
 
 export interface Settings {
   timeScale: number; telemetry: boolean; arcs: boolean;
-  sensitivity: number; invertY: boolean; follow: number; distance: number; shake: boolean; volume: number;
+  sensitivity: number; invertY: boolean; follow: number; distance: number; shake: boolean; volume: number; music: number;
 }
-export const SETTINGS: Settings = { timeScale: 1, telemetry: false, arcs: false, sensitivity: 1, invertY: false, follow: 0.6, distance: 8.2, shake: true, volume: 0.5 };
+export const SETTINGS: Settings = { timeScale: 1, telemetry: false, arcs: false, sensitivity: 1, invertY: false, follow: 0.6, distance: 8.2, shake: true, volume: 0.5, music: 0.5 };
 
 const KEY = 'platformer-gym-v1';
 export function load<T>(name: string, fallback: T): T {
@@ -12,6 +12,17 @@ export function load<T>(name: string, fallback: T): T {
 }
 export function save(name: string, value: unknown) {
   try { localStorage.setItem(`${KEY}:${name}`, JSON.stringify(value)); } catch { /* private mode: just don't persist */ }
+}
+
+/** The handful of settings anybody might want, for the menu. */
+export function buildOptions(root: HTMLElement, settings: Settings, onChange: () => void, more: () => void) {
+  const row = (text: string, k: 'music' | 'volume' | 'sensitivity' | 'follow' | 'distance', min: number, max: number, step: number) => {
+    const l = document.createElement('label'), o = document.createElement('output'), i = document.createElement('input'); i.type = 'range'; i.min = String(min); i.max = String(max); i.step = String(step);
+    const show = () => { i.value = String(settings[k]); o.textContent = max === 1 ? `${Math.round(settings[k] * 100)}%` : String(+settings[k].toFixed(2)); }; i.oninput = () => { settings[k] = +i.value; save('settings', settings); onChange(); show(); }; show(); l.append(text, o, i); return l;
+  };
+  const tick = (text: string, k: 'invertY' | 'shake') => { const l = document.createElement('label'), i = document.createElement('input'); l.className = 'check'; i.type = 'checkbox'; i.checked = settings[k]; i.onchange = () => { settings[k] = i.checked; save('settings', settings); onChange(); }; l.append(i, text); return l; };
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Tune the movement'; b.onclick = more;
+  root.replaceChildren(row('Music', 'music', 0, 1, 0.05), row('Sound effects', 'volume', 0, 1, 0.05), row('Look sensitivity', 'sensitivity', 0.2, 3, 0.05), row('Camera follow', 'follow', 0, 1, 0.05), row('Camera distance', 'distance', 4, 14, 0.1), tick('Invert vertical look', 'invertY'), tick('Camera shake', 'shake'), b);
 }
 
 /** Live sliders for every feel constant. Edits the tuning object in place, so changes apply next tick. */
@@ -79,7 +90,8 @@ export function buildPanel(root: HTMLElement, tuning: Tuning, settings: Settings
       range('Look sensitivity', 'sSens', '', 0.2, 3, 0.05, () => settings.sensitivity, (v) => { settings.sensitivity = v; }, 1),
       range('Follow strength', 'sFollow', 'How much the camera drifts behind you', 0, 1, 0.05, () => settings.follow, (v) => { settings.follow = v; }, 0.6),
       range('Distance', 'sDist', 'Metres', 4, 14, 0.1, () => settings.distance, (v) => { settings.distance = v; }, 8.2),
-      range('Volume', 'sVol', '', 0, 1, 0.05, () => settings.volume, (v) => { settings.volume = v; }, 0.5),
+      range('Sound effects', 'sVol', '', 0, 1, 0.05, () => settings.volume, (v) => { settings.volume = v; }, 0.5),
+      range('Music', 'sMusic', '', 0, 1, 0.05, () => settings.music, (v) => { settings.music = v; }, 0.5),
       check('Invert vertical look', 'sInvert', 'invertY'),
       check('Camera shake', 'sShake', 'shake')),
     ...GROUPS.map((g, i) => h('details', { open: i === 1 }, h('summary', { textContent: g.name }),

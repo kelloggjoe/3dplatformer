@@ -1,7 +1,7 @@
 /** Small synthesised sounds. Feedback only: every one confirms something the player just did. */
 export class Sound {
   volume = 0.5;
-  private ctx: AudioContext | null = null;
+  ctx: AudioContext | null = null;
   private out!: GainNode;
   private noiseBuf!: AudioBuffer;
 
@@ -19,6 +19,9 @@ export class Sound {
       void this.ctx.resume();
     } catch { this.ctx = null; }
   }
+
+  /** Nobody's looking, so nobody's listening. */
+  rest(on: boolean) { if (this.ctx) void (on ? this.ctx.suspend() : this.ctx.resume()); }
 
   private tone(f0: number, f1: number, dur: number, gain: number, type: OscillatorType = 'triangle', delay = 0) {
     const c = this.ctx;
@@ -65,6 +68,7 @@ export class Sound {
       case 'grind': this.noise(3200, 2200, 0.12, 0.35, 4); this.tone(980, 720, 0.1, 0.1, 'square'); break;
       case 'scrape': this.noise(2300 + power * 1500, 2000 + power * 1300, 0.12, 0.1 + power * 0.06, 5); break;
       case 'land': this.noise(420, 110, 0.09 + power * 0.07, 0.25 + power * 0.6); this.tone(130, 55, 0.1, 0.12 + power * 0.25, 'sine'); break;
+      case 'menu': this.tone(620, 760, 0.045, 0.09, 'triangle'); this.noise(2400, 1600, 0.03, 0.06); break;
       case 'step': this.noise(520 + Math.random() * 180, 220, 0.035, 0.1); break;
       case 'skid': this.noise(2100, 900, 0.2, 0.2, 2); break;
       case 'slide': this.noise(700, 1500, 0.22, 0.14); break;
