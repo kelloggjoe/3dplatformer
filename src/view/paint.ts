@@ -327,4 +327,4 @@ export function painted(key: string, uniforms: Record<string, THREE.IUniform>, c
   return m;
 }
 /** Repeatable dice. */
-export const dice = (seed: number) => { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; };
+export { dice } from '../sim/hubs/crag';

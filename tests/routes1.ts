@@ -1,5 +1,7 @@
 import { Vector3 } from 'three';
 import { at, type Rider } from './rider';
+import { aboard, POND } from '../src/sim/hubs/canyon';
+import { FENCES, HOOPS, RUN } from '../src/sim/hubs/hub1b';
 
 /** One full run at every hat in hub 1, from the front door. */
 export const hub1: Record<string, (b: Rider) => void> = {
@@ -55,6 +57,58 @@ export const hub1: Record<string, (b: Rider) => void> = {
     b.take('well');
     b.go(-46, 7, () => b.p.move === 'Spring'); b.go(-37, 8, () => b.p.grounded);
   },
+  herd(b) {
+    const p = b.p, beasts = b.hub.props.filter((q) => q.kind === 'beast');
+    b.path([6, 34], [10, 44]); b.go(12, 60, () => p.pos.y < -10 && p.grounded); b.settle(14, 60); b.path([22, 60], [22, 66]); b.settle(19.4, 66); b.jumpTo(at(14, 66)); b.jumpTo(at(12, 66));
+    const dirX = Math.sign(beasts[0].pos.x - beasts[0].prev.x) || 1; void dirX;
+    b.settle(10, 66.8);
+    // The nearest thing coming that isn't the leader.
+    let k = -1; const v = (i: number) => beasts[i].pos.x - beasts[i].prev.x;
+    b.waitFor(() => (k = beasts.findIndex((q, i) => i > 0 && i < 4 && q.pos.z < 72 && Math.abs(v(i)) > 0.03 && (p.pos.x - q.pos.x) * Math.sign(v(i)) > 0.5 && (p.pos.x - q.pos.x) * Math.sign(v(i)) < 3.5)) >= 0);
+    const chase = (i: number, up: boolean) => {
+      for (let n = 0; n < 400; n++) {
+        const q = beasts[i], lead = 0.18, x = q.pos.x + (q.pos.x - q.prev.x) * 120 * lead, z = q.pos.z + (q.pos.z - q.prev.z) * 120 * lead;
+        const d = Math.hypot(x - p.pos.x, z - p.pos.z); b.tick({ x: (x - p.pos.x) / Math.max(1, d), z: (z - p.pos.z) / Math.max(1, d), jump: n === 0 && up, jumpHeld: up });
+        if (n > 8 && p.grounded) { if (p.pos.y < -17) b.fail('fell off the herd'); return; }
+      }
+    };
+    b.held0(); chase(k, true);
+    while (k > 0) { for (let n = 0; n < 70; n++) { const q = beasts[k], x = q.pos.x - p.pos.x + Math.sin(q.yaw) * 1.4, z = q.pos.z - p.pos.z + Math.cos(q.yaw) * 1.4, d = Math.hypot(x, z); b.tick({ x: x / Math.max(1.5, d), z: z / Math.max(1.5, d) }); } chase(--k, true); }
+    for (let n = 0; n < 500 && !b.has('herd'); n++) { const q = beasts[0], x = q.pos.x - p.pos.x, z = q.pos.z - p.pos.z, d = Math.hypot(x, z); b.tick({ x: x / Math.max(1.5, d), z: z / Math.max(1.5, d), jump: n > 40 && p.grounded && d < 0.7, jumpHeld: true }); }
+  },
+  boulder(b) {
+    const p = b.p, y = RUN.z;
+    b.path([4, 20], [6, -10], [29, -27], [31, -36]); b.go(34, -52, () => p.pos.y < -10 && p.grounded); b.path([24, -52], [34, -84], [34, -108], [23, -122], [23, -136]);
+    b.go(36, y - 14, () => p.state === 'fling'); b.waitFor(() => p.grounded);
+    b.settle(RUN.x + RUN.len + 3, y);
+    for (const d of FENCES) { b.runTo(at(RUN.x + d + 2.6, y)); b.jump(RUN.x + d - 6, y); b.land(RUN.x + d - 6, y); }
+    b.runTo(at(RUN.x + 4.6, y)); b.go(RUN.x + 3.6, y - 6, () => p.pos.z < y - 5.6);
+    b.waitFor(() => !b.hub.movers.find((m) => m.look === 'crack' && Math.abs(m.body.pos.x - RUN.x) < 1)!.body.off ? false : true);
+    b.path([RUN.x + 3.4, y - 2]); b.go(RUN.x - 6, y, () => b.has('boulder'));
+  },
+  hare(b) {
+    const p = b.p, q = b.hub.props.find((m) => m.kind === 'hare')!;
+    b.path([-4, 14], [-26, 14], [-39, 21]); b.go(-46, 50, () => p.pos.y < -10 && p.grounded); b.path([-58, 44]);
+    for (let n = 0; n < 120 * 60 && !b.has('hare'); n++) b.tick(b.toward(q.pos.x, q.pos.z));
+    if (!b.has('hare')) b.fail('never caught it');
+  },
+  dive(b) {
+    const p = b.p;
+    b.path([3, 10], [28, 9]); b.pad(33, 9); b.settle(71.2, -50); b.runTo(at(71.2, -60)); b.stop();
+    b.runTo(at(71.1, -62.6));
+    for (const [x, y, z] of HOOPS) for (let n = 0; p.pos.y > y; n++) { if (n > 900 || p.grounded && p.pos.y < 10) b.fail('missed a hoop'); const dx = x - p.pos.x - p.vel.x * 0.2, dz = z - p.pos.z - p.vel.z * 0.2, d = Math.hypot(dx, dz); b.tick({ x: dx / Math.max(1, d), z: dz / Math.max(1, d) }); }
+    b.go(POND.x, POND.z, () => p.grounded); b.take('dive');
+  },
+  bones(b) {
+    const p = b.p, e = aboard(34, 0, -16), s = b.hub.springs.reduce((m, q) => (Math.hypot(q.pos.x - e.x, q.pos.z - e.z) < Math.hypot(m.pos.x - e.x, m.pos.z - e.z) ? q : m)).pos, up = aboard(30, 0, 0);
+    b.path([-4, 14], [-26, 14], [-39, 21]); b.go(-52, 34, () => p.pos.y < -10 && p.grounded); b.path([-50, 52], [e.x, e.z]);
+    b.go(s.x, s.z, () => p.move === 'Spring'); b.held0(); b.go(up.x, up.z, () => p.grounded, { jumpHeld: true });
+    const top = aboard(28, 0, 0); b.settle(top.x, top.z);
+    const bones = b.hub.props.filter((q) => q.kind === 'bone').map((q) => q.pos.clone());
+    const edge = aboard(26.4, 0, 0); b.runTo(at(edge.x, edge.z));
+    for (const q of [...bones, aboard(-38, 11, 0)]) { b.jump(q.x, q.z); b.land(q.x, q.z); }
+    b.take('bones');
+  },
   spurs(b) {
     hub1.tower(b);
     b.settle(17, -21); const r = b.hub.rails[0];
@@ -74,7 +128,7 @@ function windmill(b: Rider) {
   b.jump(-48, -8); b.swing([h[1].pos], at(-60, -8)); b.land(-60, -8);
   b.runTo(at(-66.6, -8)); b.jump(h[2].pos.x, h[2].pos.z); b.swing([h[2].pos, h[3].pos], at(-99, -8)); b.land(-99, -8);
   b.settle(-104.5, -8);
-  const p = b.p, blades = h.slice(4);
+  const p = b.p, blades = h.slice(4, 8);
   // Wait for a blade low on the near side and on its way up.
   let blade = blades[0];
   b.waitFor(() => !!(blade = blades.find((q) => q.pos.y > 6 && q.pos.y < 7.4 && q.pos.y > q.prev.y)!));
@@ -91,7 +145,10 @@ export function patch1(b: Rider) {
   b.go(-120, -18, () => b.p.hook!.pos.y > 18.4, {}, 900);
   b.go(-118.6, -24, () => b.p.vel.z < -1.5, {}, 600);
   b.jump(-118, -20);
-  b.go(-118, -15.4, () => b.a.progress.patches[0], {}, 400);
+  b.go(-118, -15.4, () => b.p.grounded, {}, 400);
+  const h = b.hub.hooks[8].pos;
+  b.settle(-118.4, -13.4); b.runTo(at(-118.8, -17.4)); b.jump(h.x, h.z); b.swing([h], at(-118, -41)); b.land(-118, -41);
+  b.go(-117.2, -43.4, () => b.a.progress.patches[0], {}, 400);
 }
 
 /** Hold crouch, press dive, keep pressing, and steer down a road. */

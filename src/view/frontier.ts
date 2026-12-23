@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import type { HubLevel } from '../sim/adventure';
 import { dress, type Skin } from '../sim/hubs/kit';
-import { box, circle, crag, facet, join, type Pt } from './crag';
+import { circle, crag, facet, join, type Pt } from '../sim/hubs/crag';
 import { BRUSHES, canvas, cel, dice, fuse, glsl, painted, taper } from './paint';
+import { brink, FLOOR, floor, height, LAND, PEN, POND, RING, rocks, WRECK } from '../sim/hubs/canyon';
 import type { Stage } from './stage';
 
 /** Monument Valley in outer space: hot rock, cool shade, and a sky that is already half night. */
@@ -10,7 +11,7 @@ export const F = {
   planet: 0xf5c563, sun: 0xe6a052, orange: 0xc86432, red: 0x983e28, sand: 0xf2d49a, turq: 0x76bcc0, indigo: 0x151d38,
   shade: 0x493044, wood: 0x795039, cactus: 0x71845a, bone: 0xf6e6c4, rust: 0x8a4426, cream: 0xefe0bd, iron: 0x3c3440, haze: 0xc8c4b4,
 };
-const FLOOR = -44, V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 type X = CanvasRenderingContext2D;
 
 // ───────────── Pictures ─────────────
@@ -96,11 +97,12 @@ export function surface() {
           return c * (1. + brush(p.xz) * .1);
         }`, `
         if (skin == 20. || skin == 21.) {
-          if (top) {
+          // Rubble at the foot of a cliff is still cliff.
+          if (top && !(skin == 20. && gn.y < .93 && vP.y < -6.)) {
             base = ground(vP);
             if (skin == 20.) {
               // Baked mud wherever the wind has cleared the sand off.
-              float bare = smoothstep(.55, .63, soft(vP.xz * .085 + 7.)) * (vP.y > -1. && vP.y < 1. ? smoothstep(4.6, 6.6, abs(vP.x)) : 1.); if (bare > 0.) { vec2 cp = vP.xz * .7; float d = crack(cp), f = fwidth(cp.x) * 1.5; base = mix(base, mix(SUN, SAND, .35) * (.94 + h2(floor(cp)) * .06), bare * .8); base *= 1. - (1. - smoothstep(.03, .07 + f, d)) * bare * .26 * (1. - smoothstep(.08, .3, f)); }
+              float bare = smoothstep(.55, .63, soft(vP.xz * .085 + 7.)) * step(-6., vP.y) * (vP.y > -1. && vP.y < 1. ? smoothstep(4.6, 6.6, abs(vP.x)) : 1.); if (bare > 0.) { vec2 cp = vP.xz * .7; float d = crack(cp), f = fwidth(cp.x) * 1.5; base = mix(base, mix(SUN, SAND, .35) * (.94 + h2(floor(cp)) * .06), bare * .8); base *= 1. - (1. - smoothstep(.03, .07 + f, d)) * bare * .26 * (1. - smoothstep(.08, .3, f)); }
               // The road through town, wide as a cattle drive.
               if (vP.y > -1. && vP.y < 1.) { float road = smoothstep(5.4, 3.6, abs(vP.x + sin(vP.z * .13) * .8 + (soft(vP.xz * .8) - .5) * 1.6)) * step(-41., vP.z); base = mix(base, mix(SUN, ORANGE, .3) * (1. + brush(vP.xz) * .16), road * .62); base *= 1. - stripe((abs(vP.x + sin(vP.z * .13) * .8) - 1.5) / 40., .0035) * road * .26; }
             } else { base = mix(base, mix(SUN, ORANGE, .35), .55); base *= 1. - step(.7, soft(vP.xz * vec2(1.6, .7))) * .1; }
@@ -228,51 +230,34 @@ export class Frontier implements Stage {
   private devils: THREE.Mesh[] = [];
   private weeds: THREE.Object3D[] = [];
   private ships: THREE.Object3D[] = [];
+  private beasts: { pos: THREE.Vector3; yaw: number }[] = [];
   private herd: { head: THREE.Object3D; tail: THREE.Object3D; k: number }[] = [];
 
   constructor(private level: HubLevel) {
+    this.beasts = level.props.filter((q) => q.kind === 'beast');
     this.land(); this.town();
     const puff = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), cel(0xe9bd84, { transparent: true, opacity: 0.8 }), 26); puff.frustumCulled = false; this.dust = puff; this.root.add(puff);
   }
   surface() { return surface(); }
-  look(l: string | undefined): Skin { return l === 'gate' || l === 'door' ? 'gate' : l === 'bomb' ? 'clear' : 'timber'; }
+  look(l: string | undefined): Skin { return l === 'gate' || l === 'door' ? 'gate' : l === 'bomb' || l === 'none' ? 'clear' : 'timber'; }
 
   /** Everything the town stands on, and everything on the horizon. */
   private land() {
-    const rock: THREE.BufferGeometry[] = [], put = (line: Pt[], top: number, o: Parameters<typeof crag>[3] = {}, floor = FLOOR) => rock.push(crag(line, top, floor, { seed: rock.length + 3, ...o }));
-    const c = this.level.arena.pos;
-    // Town, with a hollow in the west side for the balcony.
-    put([[-40, -34], [40, -34], [40, 40], [-40, 40], [-40, 18.6], [-35.8, 18.6], [-35.8, 1.4], [-40, 1.4]], -3.9, { flare: 7, jag: 0.7 });
-    for (const [x, z, r] of [[-34, 34, 15], [33, 33, 17], [34, -26, 13], [-32, -26, 14]]) put(circle(x, z, r - 0.1, 12), -3.9, { flare: 8 });
-    put(box(-49.8, 4.2, -36, 15.8), -15.4, { flare: 4 });
-    // West: stepping stones across the canyon.
-    put(box(-58, -12.8, -39, -3.2), -9.5, { flare: 5 }); put(box(-66.8, -11.8, -56.8, -4.2), -9.5, { flare: 5 }); put(box(-105.8, -12.3, -95.8, -3.7), -3.9, { flare: 7 }); put(box(-120.8, -17.8, -115.2, -12.6), -5.9, { flare: 9, cliff: 0.4 }); put(box(-137.8, -12.3, -128.2, -3.7), 6.1, { flare: 9 });
-    put(circle(-53, 24, 4.3, 9), -3.9, { flare: 5 });
-    // North-west: out to the mast.
-    put(box(-35.8, -58.8, -24.2, -34), -3.9, { flare: 6 }); put(box(-34.8, -97.8, -25.2, -87.7), -3.9, { flare: 7 }); put(circle(-30, -110, 3.4, 8), -4.6, { flare: 10, cliff: 0.45 });
-    put(box(-54, -38.6, -35, -34.8), 7, { cap: true, flare: 9, jag: 1.4, cliff: 0.75 });
-    put(circle(-60, -32, 3.3, 9), 7.7, { flare: 9, cliff: 0.75 });
-    put(circle(c.x, c.z, 25.3, 22), c.y - 6.9, { flare: 12, jag: 1.3 });
-    // East: the hill, and a ridge under the long road down.
-    put(box(61.2, -53.8, 80.8, -36.2), 14.1, { flare: 14, jag: 1.2 });
-    const way = [[71, 18, -39], [71, 17.4, -30], [74, 14.6, -16], [82, 11.4, -2], [82, 8.6, 14], [72, 6.4, 28], [65, 4.2, 42], [65, 4.8, 49.6]], L: Pt[] = [], Rr: Pt[] = [];
-    way.forEach(([x, y, z], i) => { const a = way[Math.max(0, i - 1)], b = way[Math.min(way.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[2] - a[2]), u = -(b[2] - a[2]) / l, w = (b[0] - a[0]) / l; L.push([x + u * 4.6, z + w * 4.6, y - 2.3]); Rr.push([x - u * 4.6, z - w * 4.6, y - 2.3]); });
-    put([...L, ...Rr.reverse()], 10, { flare: 11, jag: 1 });
-    put(box(55.2, 56.8, 74.8, 89.8), -3.9, { flare: 9 });
+    // The rock you can touch comes from the game itself, so what you see is what you stand on.
+    const near = rocks(this.level.arena.pos), rock: THREE.BufferGeometry[] = [...near.solid, ...near.drawn], put = (line: Pt[], top: number, o: Parameters<typeof crag>[3] = {}) => rock.push(crag(line, top, FLOOR - 4, { seed: rock.length + 3, ...o }));
     // Out there. Two mittens stand either side of the ring, and there's an arch off to the east.
     const far = (x: number, z: number, r: number, top: number, squash = 1, turn = 0, o: Parameters<typeof crag>[3] = {}) => put(circle(x, z, r, 11, squash, turn), top, { cap: true, flare: r * 0.9, jag: r * 0.11, step: r * 0.5, ledge: r * 0.05, cliff: 0.56, ...o });
     far(-150, -226, 30, 34, 0.7); far(-112, -236, 5, 26, 1, 0.4); far(70, -238, 26, 34, 0.6, 0.3); far(38, -236, 5, 25); far(-52, -250, 20, 2, 0.7); far(-8, -262, 24, -6, 0.6);
-    far(150, -190, 20, 30); far(196, -120, 34, 58, 0.55, 1.2); far(232, 30, 26, 36); far(150, 10, 7, 34); far(163, 22, 4.5, 24); far(190, 128, 40, 50, 0.6, 0.6); far(96, 176, 22, 26, 0.8); far(20, 206, 34, 40, 0.5); far(-62, 176, 12, 44); far(-78, 184, 6, 30); far(-150, 150, 36, 48, 0.6, -0.5); far(-206, 40, 30, 56, 0.6, 1.4); far(-168, -14, 9, 40); far(-182, -22, 5, 28); far(-190, -124, 32, 42, 0.7, 0.8); far(-138, -150, 12, 12);
-    far(118, 70, 12, 4, 0.8); far(-104, 78, 14, 2, 0.8); far(110, -70, 11, 0); far(-90, -84, 10, -8); far(28, 104, 13, -14); far(-34, 92, 10, -4);
+    far(150, -190, 20, 30); far(196, -120, 34, 58, 0.55, 1.2); far(232, 30, 26, 36); far(190, 128, 40, 50, 0.6, 0.6); far(96, 176, 22, 26, 0.8); far(20, 206, 34, 40, 0.5); far(-78, 184, 6, 30); far(-150, 150, 36, 48, 0.6, -0.5);
     for (let i = 0; i < 26; i++) { const a = i * 2.4 + 0.3, r = 285 + (i % 4) * 22; far(Math.sin(a) * r, Math.cos(a) * r, 18 + (i % 5) * 7, (Math.cos(a) < -0.6 ? -14 : 6) + ((i * 7) % 11) * (Math.cos(a) < -0.6 ? 1.6 : 4), 0.6, i); }
-    const arch = new THREE.Shape(); arch.moveTo(-26, 0); for (const [x, y] of [[-22, 18], [-17, 34], [-6, 42], [8, 43], [19, 36], [25, 20], [30, 0], [17, 0], [14, 16], [8, 27], [-1, 30], [-9, 25], [-13, 14], [-14, 0]]) arch.lineTo(x, y);
-    rock.push(new THREE.ExtrudeGeometry(arch, { depth: 9, bevelEnabled: true, bevelSize: 1.6, bevelThickness: 2.4, bevelSegments: 1 }).rotateY(-1.15).translate(138, FLOOR, -52));
     const all = join(rock); dress(all, [{ g: all, skin: 'rock' }]);
     const stone = new THREE.Mesh(all, surface()); stone.receiveShadow = true; this.root.add(stone);
 
     // The desert floor: dunes, a river that isn't there any more.
-    const sea = new THREE.PlaneGeometry(860, 860, 86, 86).rotateX(-Math.PI / 2), p = sea.getAttribute('position');
-    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), far2 = Math.min(1, Math.hypot(x, z) / 240); p.setY(i, FLOOR + 0.4 + (Math.sin(x * 0.045 + Math.sin(z * 0.03) * 2) + Math.sin(z * 0.07 + x * 0.02) * 0.6) * (1 + far2 * 3.4)); }
+    const wide = new THREE.PlaneGeometry(860, 860, 43, 43).rotateX(-Math.PI / 2).toNonIndexed(), p = wide.getAttribute('position'), out: number[] = [];
+    // Inside the walls it's the ground you walk on. Outside, only scenery.
+    for (let i = 0; i < p.count; i += 3) { const x = (p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3, z = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3; if (x > LAND.x0 && x < LAND.x1 && z > LAND.z0 && z < LAND.z1) continue; for (let k = 0; k < 3; k++) out.push(p.getX(i + k), FLOOR - 0.4, p.getZ(i + k)); }
+    const flat0 = floor(), have = flat0.getAttribute('position').array; const sea = new THREE.BufferGeometry(); sea.setAttribute('position', new THREE.Float32BufferAttribute([...have, ...out], 3)); sea.computeVertexNormals();
     const sand = cel(0xffffff); sand.onBeforeCompile = (s) => {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vP; ${BRUSHES}`).replace('#include <color_fragment>', `#include <color_fragment>
@@ -280,29 +265,34 @@ export class Frontier implements Stage {
         c *= 1. + sin(vP.x * .5 + soft(vP.xz * .05) * 14.) * .04;
         float bed = abs(vP.x + 72. + sin(vP.z * .021) * 26. + sin(vP.z * .06) * 6.), dry = smoothstep(13., 11., bed); if (dry > 0.) { float d = crack(vP.xz * .16); c = mix(c, ${glsl(0xf6e2b4)} * (.8 + .2 * smoothstep(.04, .1, d)), dry); } c *= 1. - ring(bed, 12.8, .9) * .3;
         // Something heavy goes round and round out there.
-        float tr = abs(length(vP.xz - vec2(0., -30.)) - 132. - soft(vP.xz * .03) * 14.); c *= 1. - smoothstep(3.4, 2., tr) * .16;
+        vec2 rg = abs(vP.xz - vec2(-4., 84.)) / vec2(33., 14.); float tr = abs(pow(pow(rg.x, 4.) + pow(rg.y, 4.), .25) - 1. - (soft(vP.xz * .3) - .5) * .06); c *= 1. - smoothstep(.2, .1, tr) * .2;
+        // The sides of the gorge are banded rock, going down into the dark.
+        if (vP.y < -19.5) { float y = vP.y + soft(vP.xz * .06) * 5., k = fract(y * .13); c = mix(mix(${glsl(F.orange)}, ${glsl(F.red)}, step(.45, k)), ${glsl(F.shade)}, step(.86, k) * .6); c = mix(c, ${glsl(F.shade)} * .5, smoothstep(-26., -58., vP.y) * .92); }
         diffuseColor.rgb = c;`);
     };
-    const flat = new THREE.Mesh(sea, sand); this.root.add(flat);
+    const flat = new THREE.Mesh(sea, sand); flat.receiveShadow = true; this.root.add(flat);
 
     // A ship nobody came back for, up to its ribs in sand.
     const bone = cel(0xb9a88c), hull = cel(0xb27a5c), hulk = new THREE.Group(), add = (g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(facet(g), m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); hulk.add(o); };
-    for (let i = 0; i < 8; i++) add(new THREE.TorusGeometry(11 - Math.abs(i - 3) * 0.9, 0.8, 5, 14, Math.PI), bone, i * 7 - 24, 0, 0, 0, Math.PI / 2, 0);
-     add(new THREE.CylinderGeometry(2.6, 8, 20, 4).scale(0.16, 1, 1), hull, 42, 14, 0, 0, 0, -0.35); add(new THREE.CylinderGeometry(2.7, 3.4, 2.4, 4).scale(0.17, 1, 1), bone, 45, 20.6, 0, 0, 0, -0.35); add(new THREE.ConeGeometry(8, 20, 9), hull, -38, 1, 0, 0, 0, Math.PI / 2 + 0.2); add(new THREE.BoxGeometry(56, 1, 1), bone, 0, 10.4, 0);
+    for (let i = 0; i < 8; i++) add(new THREE.TorusGeometry(11 - Math.abs(i - 3) * 0.9, 0.8, 5, 14, Math.PI), bone, i * 7 - 24, -1.4, 0, 0, Math.PI / 2, 0);
+     add(new THREE.CylinderGeometry(2.6, 8, 20, 4).scale(0.16, 1, 1), hull, 42, 14, 0, 0, 0, -0.35); add(new THREE.CylinderGeometry(2.7, 3.4, 2.4, 4).scale(0.17, 1, 1), bone, 45, 20.6, 0, 0, 0, -0.35); add(new THREE.ConeGeometry(8, 20, 9), hull, -38, 1, 0, 0, 0, Math.PI / 2 + 0.2);
     // The stern: painted once, portholes, three cold engines, all of it going under.
     { const tail = new THREE.Group(), cream = cel(0xe6d0a4), rust = cel(0x9c4a30), dark = cel(0x3a2a34), bell = cel(0x6e5a60), on = (g: THREE.BufferGeometry, m: THREE.Material, x: number, y = 0, z = 0) => { const o = new THREE.Mesh(facet(g), m); o.position.set(x, y, z); tail.add(o); }, hoop = (r0: number, r1: number, l: number) => new THREE.CylinderGeometry(r0, r1, l, 14).rotateZ(-Math.PI / 2);
       tail.position.set(38, 0, 0); hulk.add(tail); on(hoop(11, 9.2, 24), hull, 0); on(hoop(10.05, 9.75, 3), cream, -4.4); on(hoop(10.3, 10.1, 1.8), rust, -1.6); on(hoop(11.5, 11.4, 1.6), rust, 11.6); on(hoop(9.8, 9.8, 0.4), dark, 12.4); for (const d of [-9.6, 2.6, 7.4]) on(hoop(10.2 + d * 0.075, 10.2 + d * 0.075, 0.35), dark, d);
       for (const [y, z] of [[5, 0], [-1.6, 4.9], [-1.6, -4.9]]) { on(hoop(4, 2.4, 4.4), bell, 14.2, y, z); on(hoop(3.4, 3.4, 0.2), dark, 16.4, y, z); }
       for (const d of [-1, 5, 10]) for (const s of [-1, 1]) { const r = 10.1 + d * 0.075, a = 0.62; for (const [q, m, h] of [[1.35, cream, 0], [0.95, dark, 0.25]] as const) on(new THREE.CylinderGeometry(q, q, 0.6, 9).rotateX(s * (Math.PI / 2 - a)), m, d, Math.sin(a) * (r + h), s * Math.cos(a) * (r + h)); } }
-    fuse(hulk, true); hulk.position.set(-148, FLOOR + 3, 78); hulk.rotation.set(0.05, 0.9, 0.07); hulk.scale.setScalar(1.6); this.root.add(hulk);
+    fuse(hulk, true); hulk.position.set(WRECK.x, FLOOR, WRECK.z); hulk.rotation.y = WRECK.yaw; hulk.scale.setScalar(WRECK.k); this.root.add(hulk);
 
     // Things that grow here, on the desert floor and in the corners of town.
+    const solid = this.level.ground.collider, down = new THREE.Vector3(0, -1, 0), roof = (x: number, z: number) => 120 - solid.raycast(new THREE.Vector3(x, 120, z), down, 200);
+    /** Open sand: nothing overhead, not in anybody's way. */
+    const bare = (x: number, z: number, m: number) => { if (brink(x, z) < 5 || Math.hypot((x - RING.x) / 40, (z - RING.z) / 22) < 1 || Math.hypot(x - PEN.x, z - PEN.z) < 18 || Math.hypot(x - POND.x, z - POND.z) < 9 || Math.hypot(x - WRECK.x, z - WRECK.z) < 44) return false; for (const [a, b] of [[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]]) if (Math.abs(roof(x + a, z + b) - height(x + a, z + b)) > 0.7) return false; return true; };
     const green: THREE.BufferGeometry[] = [], cactus = (x: number, y: number, z: number, s: number, k: number) => {
       const g = [new THREE.CylinderGeometry(0.42, 0.5, 4.4, 7).translate(0, 2.2, 0), new THREE.SphereGeometry(0.42, 7, 4, 0, 7, 0, 1.6).translate(0, 4.4, 0)];
       for (const [d, h, l] of [[1, 1.7, 1.7], [-1, 2.4, 1.2]].slice(0, 1 + (k % 2))) g.push(new THREE.CylinderGeometry(0.27, 0.27, 1.2, 6).rotateZ(Math.PI / 2).translate(d * 0.7, h, 0), new THREE.CylinderGeometry(0.28, 0.27, l, 6).translate(d * 1.25, h + l / 2 - 0.12, 0), new THREE.SphereGeometry(0.28, 6, 3, 0, 7, 0, 1.6).translate(d * 1.25, h + l - 0.12, 0));
       for (const q of g) green.push(facet(q.rotateY(k * 1.7).scale(s, s, s).translate(x, y, z)));
     };
-    const r = dice(91); for (let i = 0; i < 70; i++) { const a = r() * 6.3, d = 70 + r() * 150; cactus(Math.sin(a) * d, FLOOR, Math.cos(a) * d - 20, 1.8 + r() * 2.4, i); }
+    const r = dice(91); for (let i = 0; i < 70; i++) { const a = r() * 6.3, d = 50 + r() * 110, x = Math.sin(a) * d - 10, z = Math.cos(a) * d - 10, q = 0.9 + r() * 1.5; if (bare(x, z, 3)) cactus(x, height(x, z), z, q, i); }
     for (const [x, z, s, k] of [[-44.6, 27, 1.1, 0], [37.4, 45.6, 1.2, 1], [47.4, 30, 0.9, 2], [-42.6, -31, 1.1, 3], [43.6, -30, 1, 4], [-28, 46, 0.8, 5]]) cactus(x, 0, z, s, k);
     for (const [x, y, z, s, k] of [[63.4, 18, -51.6, 1, 1], [79, 18, -52, 0.8, 2], [57.4, 1, 88, 1, 1], [73, 1, 58.6, 0.8, 0], [-136, 10, -11, 0.7, 1]]) cactus(x, y, z, s, k);
     const plants = new THREE.Mesh(join(green), cel(F.cactus)); plants.castShadow = true; this.root.add(plants);
@@ -311,7 +301,7 @@ export class Frontier implements Stage {
       if (k === 0) for (let i = 0; i < 5; i++) { const a = i * 1.26 + q(), l = 1.6 + q() * 2.4, u = Math.sin(a) * (0.3 + l * 0.22), w = Math.cos(a) * (0.3 + l * 0.22); on(taper([[0, 0, 0], [u * 0.5, l * 0.6, w * 0.5], [u, l, w]], [0.16, 0.1, 0.06], 5), 0); on(new THREE.SphereGeometry(0.42, 7, 5).scale(1, 1.3, 1).translate(u, l + 0.3, w), 1); }
       else if (k === 1) for (let i = 0; i < 6; i++) { const a = (i - 2.5) * 0.42; on(new THREE.CircleGeometry(1, 5).scale(0.5, 1.7, 1).translate(0, 1.7, 0).rotateZ(a).rotateY(q() * 0.7 + x), 2); on(new THREE.CircleGeometry(1, 5).scale(0.5, 1.7, 1).translate(0, 1.7, 0).rotateZ(a).rotateY(q() * 0.7 + x + Math.PI), 2); }
       else { on(new THREE.SphereGeometry(1.1, 9, 6).scale(1, 0.85, 1).translate(0, 0.7, 0), 0); on(new THREE.ConeGeometry(0.75, 1.3, 7).translate(0, 1.9, 0), 2); for (let i = 0; i < 6; i++) on(new THREE.ConeGeometry(0.16, 0.7, 4).rotateX(1.9).translate(0, 0.8, 1.2).rotateY(i * 1.05), 1); } };
-    { const q = dice(417); for (let i = 0; i < 46; i++) { const a = q() * 6.3, d = 62 + q() * 90; grow(Math.sin(a) * d, FLOOR, Math.cos(a) * d - 20, 2.6 + q() * 3.4, i % 3); } }
+    { const q = dice(417); for (let i = 0; i < 46; i++) { const a = q() * 6.3, d = 50 + q() * 100, x = Math.sin(a) * d - 10, z = Math.cos(a) * d - 10, k = 0.9 + q() * 1.5; if (bare(x, z, 3)) grow(x, height(x, z), z, k, i % 3); } }
     for (const [x, z, s, k] of [[-45.4, 22, 0.8, 1], [-43.6, 45, 0.9, 0], [46.6, 24.4, 0.9, 0], [44.6, -27, 0.8, 1], [-45, -24, 0.9, 0], [-30.5, -38, 0.7, 1], [30, 48.6, 0.8, 2], [-47.6, 34, 0.7, 2]]) grow(x, 0, z, s, k);
     odd.forEach((l, i) => { const o = new THREE.Mesh(join(l), cel([0x3f7f86, 0xf0a0b8, 0x7a5a98][i], i === 1 ? { emissive: 0xa04060, emissiveIntensity: 0.25 } : { side: THREE.DoubleSide })); o.castShadow = true; this.root.add(o); });
     // And things that shouldn't: glass bulbs that lean after the planet.
@@ -321,7 +311,7 @@ export class Frontier implements Stage {
 
     // Dust devils, far off.
     const air = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: clock }, vertexShader: 'varying vec2 u; uniform float t; void main(){ u = uv; vec3 p = position; p.x += sin(t * .7 + p.y * .07) * p.y * .1; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }', fragmentShader: `varying vec2 u; uniform float t; void main(){ float s = fract(u.x * 3. + u.y * 2.6 - t * .5), a = smoothstep(.0, .3, s) * smoothstep(1., .5, s); gl_FragColor = vec4(${glsl(0xf0c890)}, (.18 + a * .42) * smoothstep(1., .55, u.y) * smoothstep(0., .06, u.y)); \n#include <colorspace_fragment>\n}` });
-    for (const [x, z, h] of [[120, -140, 62], [-140, 100, 78], [170, 74, 54]]) { const o = new THREE.Mesh(new THREE.CylinderGeometry(h * 0.2, h * 0.035, h, 16, 8, true).translate(0, h / 2, 0), air); o.position.set(x, FLOOR, z); this.devils.push(o); this.root.add(o); }
+    for (const [x, z, h] of [[118, -96, 34], [-140, 108, 40], [96, 118, 30]]) { const o = new THREE.Mesh(new THREE.CylinderGeometry(h * 0.2, h * 0.035, h, 16, 8, true).translate(0, h / 2, 0), air); o.position.set(x, FLOOR, z); this.devils.push(o); this.root.add(o); }
   }
 
   /** Doors, signs, wires, livestock. Thin enough not to be mistaken for anything you can stand on. */
@@ -448,12 +438,12 @@ export class Frontier implements Stage {
     clock.value = t; this.sky.position.copy(cam);
     const D = this.dummy;
     this.devils.forEach((o, i) => { o.position.x += Math.sin(t * 0.05 + i * 2) * 0.02; o.rotation.y = -t * 1.6; });
-    this.weeds.forEach((o, i) => { const k = ((t * (3.4 + i * 0.5) + i * 31) % 130) - 65, z = [-29.4, -31.6, 47.4, -20][i], y = i === 3 ? FLOOR + 1 : 0; o.position.set(k, y + 0.55 + Math.abs(Math.sin(t * 3 + i)) * 0.5, z); o.visible = Math.abs(k) < (i % 2 ? 39 : 28) && !(i === 1 && k > 12) && i < 3; o.rotation.set(0.3, 0, -t * 5 - i); });
+    this.weeds.forEach((o, i) => { const k = ((t * (3.4 + i * 0.5) + i * 31) % 130) - 65, z = [-29.4, -31.6, 47.4, -20][i], y = 0; o.position.set(k, y + 0.55 + Math.abs(Math.sin(t * 3 + i)) * 0.5, z); o.visible = Math.abs(k) < (i % 2 ? 39 : 28) && !(i === 1 && k > 12) && i < 3; o.rotation.set(0.3, 0, -t * 5 - i); });
     this.ships.forEach((o, i) => { const s = ((t * (17 + i * 6) + i * 170) % 620) - 310, d = i === 1 ? -1 : 1; o.position.set(s * d, 74 + i * 22, -170 - i * 34); o.rotation.set(0, (d * Math.PI) / 2, 0); });
     this.herd.forEach(({ head, tail, k }) => { const g = Math.sin(t * 0.35 + k); head.rotation.x = Math.max(0, g) * 1.1 + Math.sin(t * 3 + k) * 0.05 * Math.max(0, g); head.rotation.y = Math.max(0, -g) * 0.6 * Math.sin(t * 0.8 + k); tail.rotation.z = Math.sin(t * 2.2 + k) * 0.4; });
-    // Something is running, a long way off, and it isn't tired.
-    const lap = t * 0.115;
-    for (let i = 0; i < 26; i++) { const a = lap - i * 0.013, k = i / 26, w = 132 + Math.sin(a * 5) * 5; D.position.set(Math.sin(a) * w + Math.sin(i * 7) * k * 5, FLOOR + 1.5 + k * 9 + Math.sin(i * 3) * 1.4, -30 + Math.cos(a) * w + Math.cos(i * 5) * k * 5); D.rotation.set(i, t * 0.6 + i, 0); D.scale.setScalar((1.6 + k * 5) * (1 - k * k * 0.8)); D.updateMatrix(); this.dust.setMatrixAt(i, D.matrix); }
+    // What the herd kicks up.
+    const beasts = this.beasts;
+    for (let i = 0; i < 26; i++) { const b = beasts[i % beasts.length], k = (t * 1.3 + i * 0.37) % 1, s = i % 2 ? 1 : -1; D.position.set(b.pos.x - Math.sin(b.yaw) * (2 + k * 4) + Math.cos(b.yaw) * s * (0.8 + k), FLOOR + 0.4 + k * 1.6, b.pos.z - Math.cos(b.yaw) * (2 + k * 4) - Math.sin(b.yaw) * s * (0.8 + k)); D.rotation.set(i, t * 0.6 + i, 0); D.scale.setScalar((0.35 + k * 0.9) * (1 - k * k)); D.updateMatrix(); this.dust.setMatrixAt(i, D.matrix); }
     this.dust.instanceMatrix.needsUpdate = true;
   }
 }

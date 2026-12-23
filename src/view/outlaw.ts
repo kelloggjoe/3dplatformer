@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Prop } from '../sim/adventure';
-import { facet } from './crag';
+import { facet } from '../sim/hubs/crag';
 import { bill, canvas, cel, fuse } from './paint';
 import { H, winged } from './sunport';
 

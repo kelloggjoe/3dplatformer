@@ -1,0 +1,183 @@
+import { BoxGeometry, CylinderGeometry, TorusGeometry, Vector3 } from 'three';
+import { clean } from '../builder';
+import { Rail } from '../rail';
+import { aboard, FLOOR, floor, PEN, POND, RING, rocks, WRECK } from './canyon';
+import { type HubKit, NORTH, V } from './kit';
+
+const TICK = 1 / 120, UP = V(0, 1, 0), mod = (x: number, n: number) => ((x % n) + n) % n;
+/** The boulder run: foot of the slope, its length, the top, and how wide. */
+export const RUN = { x: 40, z: -122, len: 66, top: -4, half: 3.5 };
+export const slope = (d: number) => FLOOR + (RUN.top - FLOOR) * Math.max(0, Math.min(1, (d - 6) / (RUN.len - 6)));
+/** Low fences across it. */
+export const FENCES = [52, 38, 24, 13];
+export const HERD = 6, STRIDE = 7.6;
+export const HOOPS: [number, number, number][] = [[71, 9, -65.4], [73, -0.5, -67.6], [71, -10, -70.6]];
+
+/** Down in the canyon: the floor itself, five more hats, and the ways back up to town. */
+export function canyon(k: HubKit, arena: Vector3) {
+  const { box, launcher } = k;
+  k.paint('clear');
+  k.parts.push(floor(), ...rocks(arena).solid);
+
+  // ───────────── Ways up ─────────────
+  launcher(V(0, FLOOR, 61), V(2, 0.2, 33), 9, 2.2, NORTH);
+  launcher(V(-66, FLOOR, 14), V(-34, 0.2, 15), 9, 2.3, Math.PI / 2);
+  launcher(V(35, FLOOR, -61), V(29, 0.2, -30), 9, 2.2, 0);
+  // And down, for anyone who'd rather not just jump.
+  launcher(V(-16, 0, 46), V(-22, FLOOR + 0.2, 64), 4, 1.8, 0);
+
+  // ───────────── Stampede ─────────────
+  {
+    const c = RING, loop = new Rail(Array.from({ length: 16 }, (_, i) => { const a = (i / 16) * Math.PI * 2, x = Math.sin(a), z = Math.cos(a), r = 1 / Math.max(Math.abs(x) ** 4 + Math.abs(z) ** 4, 0.0001) ** 0.25; return V(c.x + x * r * 33, FLOOR, c.z + z * r * 14); }), true);
+    const q = V(0, 0, 0), t = V(0, 0, 0), speed = 7.6;
+    const at = (time: number, i: number) => mod(time * speed - i * STRIDE, loop.length);
+    const beasts = Array.from({ length: HERD }, (_, i) => {
+      const prop = k.prop('beast', V(c.x, FLOOR, c.z)); prop.a = i;
+      // Flat enough on top to stand on.
+      k.mover(new BoxGeometry(2.7, 2.1, 5).translate(0, 1.05, 0), (time, b) => {
+        loop.at(at(time, i), q, t);
+        const yaw = Math.atan2(t.x, t.z);
+        b.pos.copy(q); b.pos.y += Math.max(0, Math.sin(time * 9 + i * 1.7)) * 0.1;
+        b.quat.setFromAxisAngle(UP, yaw);
+        prop.pos.copy(b.pos); prop.yaw = yaw; if (Math.abs(prop.yaw - prop.prevYaw) > Math.PI) prop.prevYaw = prop.yaw;
+      }, 'none');
+      return prop;
+    });
+    // A long ledge by the track to run along and step across from, at the height of their backs.
+    k.paint('timber'); box(c.x - 16, FLOOR - 1, c.z - 19.4, c.x + 18, FLOOR + 2.1, c.z - 16.4); box(c.x + 18, FLOOR - 1, c.z - 19.4, c.x + 20.4, FLOOR + 1, c.z - 16.4);
+    const hat = k.hat({ id: 'herd', name: 'Stampede', hint: 'Something heavy goes round and round under the south edge of town. The one in front is wearing a hat.', solve: 'Drop off the south edge. Wait on the long wooden ledge, step onto a passing back, then hop forward from one to the next until you reach the leader and jump for the hat.' },
+      V(c.x, FLOOR + 5.2, c.z), V(c.x, FLOOR, c.z - 22));
+    k.scripts.push((a) => {
+      const p = a.p;
+      hat.pos.copy(beasts[0].pos).y += 4.9;
+      if (!p.grounded || p.pos.y > FLOOR + 1) return;
+      for (const b of beasts) {
+        const f = V(Math.sin(b.yaw), 0, Math.cos(b.yaw)), x = p.pos.x - b.pos.x, z = p.pos.z - b.pos.z, d = x * f.x + z * f.z, s = x * f.z - z * f.x;
+        // In the way.
+        if (d > 0 && d < 4 && Math.abs(s) < 1.9) { p.knock(f.x * 9 + f.z * Math.sign(s || 1) * 7, f.z * 9 - f.x * Math.sign(s || 1) * 7, 8); a.say('bonk', p.pos); break; }
+      }
+    });
+  }
+
+  // ───────────── Rolling Stone ─────────────
+  {
+    const { x, z, len, half, top } = RUN, P = (d: number, y = 0, s = 0) => V(x + d, slope(d) + y, z + s);
+    k.paint('road'); k.profile([[0, FLOOR], [6, FLOOR], [len, top], [len + 16, top]], FLOOR - 3, z - half, z + half, (d, y, s) => V(x + d, y, s));
+    k.paint('rock');
+    // Sides, with a pocket to duck into just before the end.
+    for (const s of [-1, 1]) for (let d = 6; d < len + 16; d += 10) { const e = Math.min(len + 16, d + 10), a = s > 0 ? z + half : z - half - 1.6, b = s > 0 ? z + half + 1.6 : z - half; box(x + d, FLOOR - 2, a, x + e, slope(e) + 4, b); }
+    box(x + len + 16, FLOOR, z - half - 1.6, x + len + 18, top + 7, z + half + 1.6);
+    box(x - 10, FLOOR - 2, z + half, x + 6, FLOOR + 5, z + half + 1.6);
+    box(x - 10, FLOOR - 2, z - half - 1.6, x + 1, FLOOR + 5, z - half); box(x + 1, FLOOR - 2, z - half - 6, x + 7.6, FLOOR + 5.4, z - half - 4.4); box(x - 0.6, FLOOR - 2, z - half - 6, x + 1, FLOOR + 5.4, z - half); box(x + 6, FLOOR - 2, z - half - 6, x + 7.6, FLOOR + 5.4, z - half - 1.5);
+    box(x + 1, FLOOR - 1, z - half - 4.4, x + 6, FLOOR, z - half);
+    box(x - 12, FLOOR - 2, z - half - 1.6, x - 10, FLOOR + 6, z + half + 1.6); box(x - 10, FLOOR - 1, z - half, x, FLOOR, z + half);
+    k.paint('timber'); for (const d of FENCES) for (const s of [-1, 1]) { const y = slope(d); box(x + d - 0.2, y - 1, z + s * half - 0.3, x + d + 0.2, y + 1.6, z + s * half + 0.3); }
+    for (const d of FENCES) { const y = slope(d); box(x + d - 0.2, y + 0.2, z - half, x + d + 0.2, y + 0.9, z + half); }
+    // Planks across the bottom. Nothing you can do will shift them.
+    const planks = k.mover(new BoxGeometry(0.7, 4.6, half * 2), (_, b) => { b.pos.set(x + 0.2, FLOOR + 2.3, z); }, 'crack');
+    const stone = k.prop('boulder', P(len + 13, 2.7), 2.7);
+    const hat = k.hat({ id: 'boulder', name: 'Rolling Stone', hint: 'A hat behind a plank wall, at the bottom of a steep cutting north of the hill. Something at the top could break it.', solve: 'Take the pad beside the cutting to the top. Step out onto the slope and the boulder comes after you: run, jump the fences, and dodge into the pocket on the left just before the planks. The boulder does the rest.' },
+      V(x - 6, FLOOR + 1.1, z), V(x - 6, FLOOR, z - 12));
+    const start = P(len + 5);
+    let go = false, d = len + 13, v = 0, open = false, rest = 0;
+    k.scripts.push((a) => {
+      const p = a.p.pos, f = p.x - x, in0 = Math.abs(p.z - z) < half + 0.4 && f > -1 && f < len + 9 && p.y < slope(Math.max(0, f)) + 9;
+      if (a.has(hat)) open = true;
+      planks.off = open;
+      if (rest > 0 && (rest -= TICK) <= 0) { d = len + 13; v = 0; }
+      if (!go && rest <= 0 && in0 && a.p.grounded && f < len - 1 && f > 30 && d > len) { go = true; v = 0; a.say('warn', stone.pos); }
+      if (go) {
+        v = Math.min(10.4, v + 9 * TICK); d -= v * TICK;
+        if (in0 && Math.hypot(f - d, p.y - slope(d) - 2.7) < 3 && f < d + 1) { a.p.safe.copy(start); a.zap(); go = false; rest = 1.2; }
+        else if (d < 2.4) { go = false; rest = 6; if (!open) { open = true; a.say('boom', P(0, 2)); a.reveal(hat); } else a.say('boom', P(1, 2)); }
+        else if (Math.floor(d / 4) !== Math.floor((d + v * TICK) / 4) && p.distanceTo(stone.pos) < 40) a.say('strain', P(d));
+      }
+      stone.on = rest <= 0; stone.pos.copy(P(d, 2.7)); stone.a = -d / 2.7;
+    });
+    launcher(V(x - 4, FLOOR, z - 14), P(len + 5, 0.2), 9, 2.6, -Math.PI / 2);
+    launcher(V(x - 8, FLOOR, z + 1.8), V(24, 0.2, -30), 10, 2.6, 0);
+  }
+
+  // ───────────── Jackalope ─────────────
+  {
+    const c = V(PEN.x, FLOOR, PEN.z), R = 14, hare = k.prop('hare', c.clone(), 1);
+    const holes = [0, 1, 2, 3, 4].map((i) => { const a = i * 1.257 + 0.5; return V(c.x + Math.sin(a) * 10.5, FLOOR, c.z + Math.cos(a) * 10.5); });
+    for (const h of holes) k.prop('burrow', h, 1);
+    k.paint('rock'); for (const [x, z, r, h] of [[-3, 2, 1.6, 1.8], [5, -3, 1.3, 1.5], [-2, -7, 1.2, 1.3]]) k.pillar(c.x + x, FLOOR + h, c.z + z, r, h + 1, 9);
+    const hat = k.hat({ id: 'hare', name: 'Jackalope', hint: 'West of town, past the dry well, something with antlers lives in a ring of burrows.', solve: 'Chase it. It bolts for the burrow furthest from you, but every dash wears it out. Keep after it and it has to stop for breath: run into it, or dive.', shown: false },
+      V(c.x, FLOOR + 1.2, c.z), V(c.x, FLOOR, c.z + 13));
+    const to = c.clone(), v = V(0, 0, 0); let wait = 0, wind = 3, alarm = 0;
+    k.scripts.push((a) => {
+      const p = a.p.pos, got = a.has(hat) || hat.shown, near = Math.hypot(p.x - hare.pos.x, p.z - hare.pos.z), home = Math.hypot(p.x - c.x, p.z - c.z) < R + 12 && p.y < FLOOR + 9;
+      hare.on = !got; if (got) return;
+      v.copy(to).sub(hare.pos); const l = Math.hypot(v.x, v.z);
+      if (l > 0.3) {
+        // Three quick dashes in it, and each slower than the last.
+        const s = [6.5, 9, 11, 13][wind] * TICK; hare.pos.x += (v.x / l) * Math.min(l, s); hare.pos.z += (v.z / l) * Math.min(l, s);
+        hare.yaw = Math.atan2(v.x, v.z); if (Math.abs(hare.yaw - hare.prevYaw) > Math.PI) hare.prevYaw = hare.yaw;
+        hare.a = 1; wait = 0;
+      } else {
+        hare.a = 0; wait += TICK;
+        alarm = home && near < 7 ? alarm + TICK : 0;
+        if (alarm > (wind ? 0.22 : 1.5)) {
+          alarm = 0; if (wind) wind--; else wind = 2;
+          to.copy(holes.slice().sort((m, n) => n.distanceTo(p) + n.distanceTo(hare.pos) * -0.3 - (m.distanceTo(p) + m.distanceTo(hare.pos) * -0.3))[0]);
+          a.say('tick', hare.pos, 1);
+        }
+        if (!home || wait > 6) wind = Math.min(3, wind + TICK);
+        if (wind % 1) wind = home ? Math.floor(wind) : 3;
+      }
+      hare.b = wind <= 0 ? 1 : 0;
+      if (near < 1.35 && Math.abs(p.y - FLOOR) < 1.8) { hat.pos.set(hare.pos.x, FLOOR + 1.3, hare.pos.z); a.say('poof', hare.pos); a.reveal(hat); }
+    });
+  }
+
+  // ───────────── High Dive ─────────────
+  {
+    k.paint('timber'); box(70, 17.4, -62.5, 72.2, 18, -52);
+    const pond = V(POND.x, FLOOR, POND.z), hoops = HOOPS.map(([x, y, z]) => k.prop('hoop', V(x, y, z), 2.5)), won = [false, false, false];
+    k.prop('pond', pond, 3.6);
+    const hat = k.hat({ id: 'dive', name: 'High Dive', hint: 'Somebody has built a diving board on the hill, on the side that faces away from town.', solve: 'Take the pad on the east edge up the hill and walk out along the board at the back. Drop through all three hoops on the way down and land in the water.', shown: false },
+      pond.clone().add(V(0, 1.3, 0)), V(71, 18, -50));
+    let was = 0;
+    k.scripts.push((a) => {
+      const p = a.p.pos, done = a.has(hat) || hat.shown;
+      hoops.forEach((h, i) => {
+        if (!done && !won[i] && was >= h.pos.y && p.y < h.pos.y && Math.hypot(p.x - h.pos.x, p.z - h.pos.z) < 2.6) { won[i] = true; a.say('star', h.pos, i + 1); }
+        h.a = done || won[i] ? 1 : 0;
+      });
+      was = p.y;
+      if (a.p.grounded && !done && won.some(Boolean)) {
+        if (won.every(Boolean) && Math.hypot(p.x - pond.x, p.z - pond.z) < 4.2) { a.say('splash', pond); a.reveal(hat); } else { won.fill(false); if (p.y < 0) a.say('bonk', p); }
+      }
+    });
+    launcher(V(pond.x + 7, FLOOR, pond.z - 2), V(70, 18.2, -44), 6, 2.6, NORTH);
+  }
+
+  // ───────────── Old Bones (secret) ─────────────
+  {
+    k.paint('clear');
+    const lay = (g: BoxGeometry | CylinderGeometry | TorusGeometry) => k.parts.push(clean(g.scale(WRECK.k, WRECK.k, WRECK.k).rotateY(WRECK.yaw).translate(WRECK.x, FLOOR, WRECK.z)));
+    // The stern, half sunk, and what's left of the ribs.
+    lay(new CylinderGeometry(11, 9.2, 24, 14).rotateZ(-Math.PI / 2).translate(38, 0, 0));
+    for (let i = 0; i < 8; i++) lay(new TorusGeometry(11 - Math.abs(i - 3) * 0.9, 0.8, 5, 14, Math.PI).rotateY(Math.PI / 2).translate(i * 7 - 24, -1.4, 0));
+    k.paint('timber'); lay(new BoxGeometry(5, 1.4, 4).translate(-38, 10.4, 0));
+    const s = aboard(31, 0, -13.4); k.spring(s.x, FLOOR, s.z, 16);
+    // Its backbone. Each piece holds for as long as it takes to notice.
+    for (let i = 0; i < 9; i++) {
+      const o = aboard(20.4 - i * 6.2, 10.9 + (i % 3 === 1 ? 0.5 : 0), Math.sin(i * 2.1) * 0.8), prop = k.prop('bone', o, 1, WRECK.yaw); prop.b = i;
+      let since = -1;
+      const m = k.mover(new BoxGeometry(4.7, 0.8, 1.7).translate(0, -0.4, 0), (t, b) => {
+        const u = since < 0 ? 0 : t - since;
+        b.pos.set(o.x, o.y + (u < 0.6 ? Math.sin(t * 50) * 0.05 * Math.sign(u) : u < 5 ? -18 * (u - 0.6) ** 2 : -Math.max(0, 6 - u) * 20), o.z); b.quat.setFromAxisAngle(UP, WRECK.yaw);
+        if (u > 6) since = -1;
+        prop.pos.copy(b.pos);
+      }, 'none');
+      k.scripts.push((a) => { if (since < 0 && a.p.grounded && a.p.ground === m) { since = a.time; a.say('crumble', o); } });
+    }
+    const end = aboard(-38, 11.1, 0);
+    k.hat({ id: 'bones', name: 'Old Bones', secret: true, hint: 'A ship lies half buried in the south-west corner of the canyon. Its backbone is still in one piece. Just about.', solve: 'Take the spring by the engines up onto the stern, then run the length of the backbone without stopping. Every piece drops soon after you touch it.' },
+      end.clone().add(V(0, 1.2, 0)), aboard(34, 0, -17));
+    const l = aboard(-39.4, 11.1, 1); launcher(l, V(-34, 0.2, 22), 9, 2.8, Math.PI / 2);
+  }
+}

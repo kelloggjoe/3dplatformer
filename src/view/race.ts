@@ -3,7 +3,7 @@ import type { HubLevel, Prop } from '../sim/adventure';
 import { dress, type Skin } from '../sim/hubs/kit';
 import { along, facing, LANE } from '../sim/hubs/line';
 import { AIM, type Train } from '../sim/hubs/train';
-import { facet, join } from './crag';
+import { facet, join } from '../sim/hubs/crag';
 import { cel as paint, dice, fuse } from './paint';
 import { near } from './outlaw';
 import { H, rounded, SEA, surface } from './sunport';

@@ -3,6 +3,7 @@ import type { HubLevel, Prop } from '../sim/adventure';
 import { champion, keg } from './bull';
 import { car, thief } from './outlaw';
 import { block, line } from './race';
+import { EXTRA } from './extras';
 import { bill } from './paint';
 import { boss, statue } from './vulture';
 
@@ -75,6 +76,7 @@ const laneMat = () => new THREE.ShaderMaterial({
 });
 
 const KINDS: Record<string, (q: Prop, hub: HubLevel) => Drawn> = {
+  ...EXTRA,
   hat(q) {
     const seen = new THREE.Vector3();
     const root = new THREE.Group(), spin = new THREE.Group(), gold = mat(0xffc21f, { roughness: 0.25, metalness: 0.25, emissive: 0xff9d00, emissiveIntensity: 0.35 }), band = mat(CORAL);

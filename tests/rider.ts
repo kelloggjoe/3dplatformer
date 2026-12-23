@@ -19,6 +19,7 @@ export class Rider extends Bot {
   get hub(): HubLevel { return this.a.hub; }
   hat(id: string) { return this.hub.hats.find((h) => h.id === id)!; }
   has(id: string) { return this.a.has(this.hat(id)); }
+  held0() { this.held = false; }
   /** Run through a list of points. */
   path(...q: [number, number][]) { for (const [x, z] of q) this.runTo(at(x, z)); }
   stop() { this.waitFor(() => this.p.grounded && this.p.speed < 0.1); }

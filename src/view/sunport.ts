@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { HubLevel } from '../sim/adventure';
 import { BLOCKS, STALLS } from '../sim/hubs/hub2';
 import { dress, type Skin } from '../sim/hubs/kit';
-import { facet, join } from './crag';
+import { facet, join } from '../sim/hubs/crag';
 import { BRUSHES, canvas, cel, dice, fuse, glsl, painted } from './paint';
 import type { Stage } from './stage';
 

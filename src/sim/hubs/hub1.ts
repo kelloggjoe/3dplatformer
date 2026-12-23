@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { clean } from '../builder';
 import type { HubLevel } from '../adventure';
 import { Bull } from './bull';
+import { canyon } from './hub1b';
 import { EAST, HubKit, NORTH, tube, V, WEST } from './kit';
 
 /** Corral, fuel stop, a truck on its side: x0, z0, x1, z1, height. All of it off the beaten track. */
@@ -141,7 +142,11 @@ export function buildHub1(): HubLevel {
     w.block(88, 98, -4.5, 4.5, 6, 10);
     k.hat({ id: 'wheel', name: 'The Big Wheel', hint: 'West of town a windmill is turning. Its blades would hold a rope.', solve: 'Swing across the canyon on the gold rings. At the windmill, lasso a blade as it rises, ride it over the top and jump off onto the far roof.' },
       w.P(94, 0, 11.1), w.P(0));
-    k.patch('Windmill', w.P(78, 7.2, 16.2), 'Ride a windmill blade to the very top and leap sideways onto the mill itself.');
+    // The patch is behind the mill, on a rock with its back to town.
+    w.hook(79, 18.6, 23.4);
+    w.block(74.6, 84, 30.8, 37.8, 1, 5); w.block(74.6, 76, 30.8, 37.8, 5, 12.5); w.block(76, 84, 36.6, 37.8, 5, 11);
+    k.patch('Windmill', w.P(77.2, 35.4, 6.2), 'Ride a windmill blade to the very top and leap sideways onto the mill itself. A ring hangs in the air behind it: swing from that to the rock that nobody in town can see.');
+    launcher(w.P(82, 33, 5), V(-34, 0.2, 2), 12, 3, EAST);
     const b = w.P(95.6, -2.6, 10);
     launcher(b, V(-33, 0.2, 6), 9, 2.6, EAST);
   }
@@ -235,11 +240,13 @@ export function buildHub1(): HubLevel {
   for (const x of [-1, 1]) box(x > 0 ? 4.5 : -6.5, -4, -40.5, x > 0 ? 6.5 : -4.5, 9, -38.5);
   k.scripts.push((a) => { out.off = a.open; gate.a = a.door; gate.b = a.found; closed += ((a.mode === 'fight' ? 1 : 0) - closed) * 0.06; });
 
+  canyon(k, c);
+
   const way = k.rail([0, 9, -104], [0, 9.6, -110], [0, 13, -122], [6, 17, -150], [26, 20, -200], [60, 26, -260], [100, 40, -340]);
   way.hidden = true;
   const rematch = k.stake(V(-7, 8, -90), (a) => a.begin(), false, 'gong');
   return k.finish({
-    index: 0, name: 'The Golden Frontier', spawn: V(0, 0, 36), spawnFacing: NORTH, killY: -27, boss,
+    index: 0, name: 'The Golden Frontier', spawn: V(0, 0, 36), spawnFacing: NORTH, killY: -30, boss,
     arena: { pos: c, radius: R - 2.5, name: 'Bull Ring', zoom: 13.5 },
     fence: k.ring(c, R - 0.1), rematch,
     gate: { pos: V(0, 3, -39.5), look: V(5, 6, -14) },
