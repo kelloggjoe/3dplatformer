@@ -165,7 +165,7 @@ export class SceneView {
     const cam = this.sun.shadow.camera;
     cam.left = cam.bottom = -26; cam.right = cam.top = 26; cam.near = 1; cam.far = 110;
     this.sun.shadow.mapSize.set(2048, 2048);
-    this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.04;
+    this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.07;
     this.sun.castShadow = true;
     s.add(this.sun, this.sun.target);
 

@@ -169,7 +169,7 @@ export function surface() {
       // The turntable: steel plate, two crossing tracks, the company's wings.
       if (top) {
         vec2 p = rel.xz; base = STEEL * 1.12 * (1. + brush(p) * .1); vec2 c = p / 1.9; base *= .95 + h2(floor(c)) * .1; base *= 1. - max(stripe(c.x, .015), stripe(c.y, .015)) * .28; vec2 d = fract(p * 2.6) - .5; base *= 1. + (1. - smoothstep(.1, .16, abs(d.x) + abs(d.y) * .5)) * .08;
-        base = mix(base, PALE * .96, step(r, 6.8)); vec2 u = p / vec2(13.6, -6.8) + .5; base = mix(base, CRIMSON, texture2D(uMark, vec2(u.x, u.y)).a * step(abs(u.x - .5), .5) * step(abs(u.y - .5), .5) * smoothstep(.68, .6, soft(p * 1.4))); base = mix(base, CRIMSON, ring(r, 6.9, .16)); base = mix(base, SHADE * 1.6, max(step(abs(abs(p.x) - 1.1), .1), step(abs(abs(p.y) - 1.1), .1)) * step(7.1, r)); base = mix(base, mix(SHADE, YELLOW, step(.5, fract(ang * 40. / 6.2832))), step(vBox.w - .8, r));
+        base = mix(base, PALE * .96, step(r, 6.8)); base = mix(base, CRIMSON, step(3.4, r) * step(r, 5.6) * step(.5, fract(ang * 12. / 6.2832)) * .92); base = mix(base, CRIMSON, ring(r, 6.9, .16)); base = mix(base, SHADE * 1.6, max(step(abs(abs(p.x) - 1.1), .1), step(abs(abs(p.y) - 1.1), .1)) * step(7.1, r)); base = mix(base, mix(SHADE, YELLOW, step(.5, fract(ang * 40. / 6.2832))), step(vBox.w - .8, r));
         base = mix(base, base * vec3(.7, .6, .6), smoothstep(.6, .74, soft(p * .35 + 2.)) * .6);
       } else { base = concrete(vec2(ang * 14.5, vP.y), 1.); base = mix(base, CRIMSON, step(abs(rel.y + .5), .2)); }
     }
@@ -225,7 +225,7 @@ export class Sunport implements Stage {
   constructor(private level: HubLevel) {
     this.harbour(); this.city(); this.lines(); this.plaza();
     this.birds = new THREE.InstancedMesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.3, 0, 0, -0.3, 1.1, 0.25, -0.1, 0, 0, -0.3, 0, 0, 0.3, -1.1, 0.25, -0.1], 3)), new THREE.MeshBasicMaterial({ color: 0xfff6e8, side: THREE.DoubleSide }), 26); this.birds.frustumCulled = false; this.root.add(this.birds);
-    this.steam = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xf6dcc0, transparent: true, opacity: 0.55, depthWrite: false }), 16); this.steam.frustumCulled = false; this.root.add(this.steam);
+    this.steam = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xf0b890, fog: false }), 16); this.steam.frustumCulled = false; this.root.add(this.steam);
   }
   surface() { return surface(); }
   look(l: string | undefined): Skin { return l === 'train' ? 'car' : l === 'hot' ? 'hot' : l === 'crack' ? 'lid' : 'shutter'; }

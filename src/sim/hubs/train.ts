@@ -122,7 +122,7 @@ export class Train implements Boss {
   intro() {
     const at = (a: number, r: number, y: number) => { const q = this.turn + 4 * PITCH + a; return new Vector3(this.c.x + Math.sin(q) * r, this.c.y + y, this.c.z + Math.cos(q) * r); };
     return [
-      { from: at(1.2, 29, 1.2), to: at(1.3, 28, 1.6), look: at(0.8, 25, 3.2), hold: 2.2 },
+      { from: at(1.5, 28.6, 1.4), to: at(1.62, 27, 1.8), look: at(0.95, 25, 3.4), hold: 2.2 },
       { from: at(1.5, 2, 9), to: at(1.9, 5, 6.5), look: at(1.4, 24, 3), hold: 2 },
     ];
   }

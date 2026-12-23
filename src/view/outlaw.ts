@@ -54,12 +54,12 @@ export function outlaw() {
   const f = fix(4 * 0.7 + 0.3, 24.9, 0);
   put(f, box(1.4, 7.4, 5), red, [0.1, 2.15, 0]); put(f, box(1.5, 1, 5.2), cream, [0.2, 5.4, 0]);
   put(f, drum(2.45, 2.55, 2.4, 16), iron, [1.3, 3.1, 0]); for (const x of [0.6, 1.5]) put(f, drum(2.62, 2.62, 0.16, 16), brass, [x, 3.1, 0]);
-  // A snub commuter nose, cream over red, under all that iron.
-  put(f, ball(1, 12, 8), cream, [2.4, 3.1, 0], [0, 0, 0], [0.9, 2.42, 2.42]);
-  put(f, new THREE.TorusGeometry(2.42, 0.2, 5, 18).rotateY(E), dark, [2.45, 3.1, 0]);
+  // The smokebox door, black with it, in a cream surround.
+  put(f, ball(1, 14, 8), iron, [2.4, 3.1, 0], [0, 0, 0], [0.8, 2.36, 2.36]);
+  put(f, new THREE.TorusGeometry(2.46, 0.27, 5, 18).rotateY(E), cream, [2.45, 3.1, 0]);
   for (let k = 0; k < 12; k++) { const a = (k / 12) * PI * 2; put(f, ball(0.13, 5, 4), brass, [2.62, 3.1 + Math.sin(a) * 2.42, Math.cos(a) * 2.42]); }
   // Brows bolted on in anger; one lamp has been shot at.
-  const eyes = [-1, 1].map((s) => { const g = new THREE.Group(); g.position.set(3.05, 3.95, s * 1.12); f.add(g); put(g, drum(0.82, 0.7, 0.5, 12), dark, [-0.1, 0, 0]); put(g, new THREE.TorusGeometry(0.76, 0.12, 5, 14).rotateY(E), brass, [0.16, 0, 0]); put(g, ball(0.68, 10, 7), glow, [0.08, 0, 0], [0, 0, 0], [0.42, 1, 1]); put(g, ball(0.2, 6, 5), dark, [0.32, -0.06, -s * 0.1], [0, 0, 0], [0.5, 1, 1]); put(g, box(0.78, 0.5, 1.95), dark, [0.2, 0.62, 0], [-s * 0.44, 0, 0]); if (s > 0) for (const r of [0.5, -0.5, 1.6]) put(g, box(0.04, 0.05, 0.6), dark, [0.39, 0.05, 0.12], [r, 0, 0]); return g; });
+  const eyes = [-1, 1].map((s) => { const g = new THREE.Group(); g.position.set(3.05, 3.95, s * 1.12); f.add(g); put(g, drum(0.7, 0.8, 0.7, 10), red, [0, 0, 0]); put(g, new THREE.TorusGeometry(0.66, 0.11, 5, 12).rotateY(E), brass, [0.36, 0, 0]); put(g, ball(0.6, 10, 7), glow, [0.3, 0, 0], [0, 0, 0], [0.4, 1, 1]); put(g, box(0.9, 0.62, 1.9), red, [0.34, 0.5, 0], [-s * 0.5, 0, 0]); put(g, box(0.94, 0.12, 1.9), brass, [0.36, 0.2, -s * 0.16], [-s * 0.5, 0, 0]); if (s > 0) for (const r of [0.5, -0.5, 1.6]) put(g, box(0.04, 0.06, 0.6), dark, [0.55, -0.14, 0.1], [r, 0, 0]); return g; });
   // Bandana, and a furnace behind it that can't keep its mouth shut.
   put(f, ball(1, 10, 6), fire, [2.75, 1.95, 0], [0, 0, 0], [0.62, 1.05, 1.9]);
   const cloth = new THREE.Group(); cloth.position.set(3.15, 2.72, 0); f.add(cloth);

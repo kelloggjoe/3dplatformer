@@ -12,7 +12,7 @@ Three hubs, seven golden hats each. Any five hats open that hub's boss arena, wh
 
 Gear: the boots (rails and wall runs) come from the bull, the poncho (gliding and vents) from the train.
 
-## Hub 1: Dry Gulch
+## Hub 1: The Golden Frontier
 
 A town on a mesa. Every place is one hop off the main street.
 
@@ -38,9 +38,9 @@ A town on a mesa. Every place is one hop off the main street.
 **Boss, the Bull.** Round ring, twelve wall sections, every other one packed with dynamite. The bull turns to follow you, paws the ground, then charges in a straight line. Stand so the line behind you meets dynamite, then get out of the way. Plain wall only stuns him for a moment, and so does hitting you. After one hit he charges twice in a row; after two, three times, and each crash sends out a ring you must jump.
 Exit: a long rail out of the ring.
 
-## Hub 2: Switchback Junction
+## Hub 2: Sunport
 
-A rail yard hung in a canyon, with the outlaw train circling its own loop the whole time.
+A railway plaza built out over a harbour, with the outlaw train circling its own loop the whole time.
 
 | Hat | Idea | Teach, test, twist |
 |---|---|---|
@@ -82,9 +82,9 @@ One cloth patch per hub, apart from the hats and much harder to reach. A found p
 | Wagon wheel | Off the loop line, along the outside of the glass tower and round behind it |
 | Feather | Straight south from the top of the big wind, a glide that only just reaches |
 
-## How hub 3 is drawn
+## How the hubs are drawn
 
-Hubs 1 and 2 are still grey boxes. Hub 3 is dressed without touching what you collide with: `HubKit.paint()` records what each block is made of, and one shader in `src/view/city.ts` paints it (street, felt, chips, cards, dice, wood, deco stone, steel, carpet, roulette). Lit edges mark every floor you can stand on. Roofs far below stay dim and hazy so nobody takes them for a landing. The Vulture is built and posed in `src/view/vulture.ts`; signs and posters come from `src/view/paint.ts`.
+Every hub is dressed without touching what you collide with. `HubKit.paint()` records what each block is made of, and each hub's own `Stage` in `src/view/` (`frontier.ts`, `sunport.ts`, `city.ts`) has one shader that paints it, plus a sky, a light and everything that is only scenery. The bosses are built and posed in `bull.ts`, `outlaw.ts` and `vulture.ts`. Shared brushes and pictures live in `paint.ts`, rocks in `crag.ts`. Signs are pictures: nothing in the world is announced in words.
 
 ## Boss rules
 
