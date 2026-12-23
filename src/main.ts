@@ -67,6 +67,7 @@ function enter(next: Game) {
   old?.dispose();
   game = next;
   view = new SceneView(canvas, next.level, old?.renderer);
+  document.body.classList.toggle('night', next instanceof Adventure && next.hub.index === 2);
   if (fonts) view.addSigns();
   fx = new Effects(view.scene);
   fx.showArcs = settings.arcs;
@@ -76,6 +77,11 @@ function enter(next: Game) {
 
 // ───────────────────────────── Menu, pause and pointer lock ─────────────────────────────
 
+{
+  const c = document.createElement('canvas'), x = c.getContext('2d')!; c.width = c.height = 128;
+  const d = x.createImageData(128, 128); for (let i = 0; i < d.data.length; i += 4) { d.data[i] = d.data[i + 1] = d.data[i + 2] = Math.random() * 255; d.data[i + 3] = 255; }
+  x.putImageData(d, 0, 0); $('grain').style.backgroundImage = `url(${c.toDataURL()})`;
+}
 $('hud').hidden = true;
 let playing = false, everPlayed = false, wantLock = false;
 const panel = $('panel'), menu = $('menu');
@@ -464,7 +470,7 @@ function update(real: number) {
 
   hero.update(dt, p, drawn);
   camera.watch = a && a.mode === 'fight' ? a.hub.boss.focus : null;
-  camera.alert = !!a?.hub.boss.alert; camera.roams = !!a?.hub.boss.roams;
+  camera.alert = !!a?.hub.boss.alert; camera.roams = !!a?.hub.boss.roams; camera.tall = !!a?.hub.boss.tall;
   camera.peer = a ? a.peer : 0;
   camera.gaze = a ? a.gaze : null;
   camera.stage = a ? a.stage : null;

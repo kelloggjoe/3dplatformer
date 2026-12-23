@@ -15,6 +15,10 @@ const INTRO = 4.4;
 export const CORE = 8, FLOOR = 18;
 /** Height of its back while the beak is stuck. */
 const BACK = 6.6;
+/** His chair, beyond the far side of the table. */
+export const THRONE = V(0, 3.6, -27);
+/** Seconds he sits there being pleased with himself before he gets up. */
+const SIT = 2.3;
 /** Seconds between a blow picking its spot and starting to fall; and how long the sweep winds up. */
 const LOCK = 0.42, LINE = 1.35;
 
@@ -25,15 +29,17 @@ const PLAN: Attack[][] = [['gust', 'dive'], ['gust', 'sweep', 'dive'], ['sweep',
 export const SWATHE = 3.6, CROSS = 1;
 
 /**
- * It circles, blows you about, then drops on you beak first. Miss, and the last dive of the set jams
- * the beak in the floor and cracks a vent open. Every hit costs more floor, so the vent gets further away.
+ * The man who owns the city. He circles, fans the money at you, drags a croupier's rake across the table,
+ * then drops on you beak first. Miss, and the last dive of the set jams his beak in the felt and cracks a
+ * vent open. Every hit costs more of the table, so the vent gets further away.
  */
-export class Buzzard implements Boss {
-  name = 'The Buzzard';
+export class Vulture implements Boss {
+  name = 'The Vulture';
   readonly max = 3;
   hp = 3;
-  tip = 'Dodge until its beak sticks in the floor, ride the vent that opens, glide over its back and ground pound';
+  tip = 'Dodge until his beak sticks in the table, ride the vent that opens, glide over the seat of his trousers and ground pound';
   start: Vector3; facing = Math.PI;
+  tall = true;
   focus = new Vector3();
   st: State = 'rest';
   /** Where the next dive lands. */
@@ -44,9 +50,8 @@ export class Buzzard implements Boss {
   private step = 0;
   private yaw = 0;
   private pitch = 0;
-  private orbit = 0;
   private from = new Vector3();
-  private bird: Prop;
+  private him: Prop;
   private lane: Prop;
   private to = new Vector3();
   private ring: Prop;
@@ -59,10 +64,12 @@ export class Buzzard implements Boss {
 
   constructor(k: HubKit, private c: Vector3) {
     this.start = c.clone().add(V(0, 0, 5));
+    k.paint('felt');
     k.pillar(c.x, c.y, c.z, CORE, 4, 32);
+    k.paint('chip');
     for (let i = 0; i < 6; i++) {
       const g = sector(CORE + 0.02, FLOOR, (i - 0.5) * (Math.PI / 3), (i + 0.5) * (Math.PI / 3), -2.4, 0), q = { body: null as unknown as Body, fall: 0, loose: false };
-      q.body = k.mover(g, (t, b) => { b.pos.set(c.x + (q.loose && !q.fall ? Math.sin(t * 60 + i) * 0.05 : 0), c.y - q.fall, c.z); }, 'shaky');
+      q.body = k.mover(g, (t, b) => { b.pos.set(c.x + (q.loose && !q.fall ? Math.sin(t * 60 + i) * 0.05 : 0), c.y - q.fall, c.z); }, 'felt');
       this.floor.push(q);
     }
     // First vent in the floor itself, the second along a rail, the third past two walls.
@@ -76,10 +83,10 @@ export class Buzzard implements Boss {
     });
     // A plank to get up speed on.
     both.push(w.box(-5.2, 0, -2.6, 2.6, -1.2, 0));
-    this.walls = k.mover(join(both), (_, b) => { b.pos.set(0, -34 * (1 - ease(this.rise)), 0); });
+    this.walls = k.mover(join(both), (_, b) => { b.pos.set(0, -34 * (1 - ease(this.rise)), 0); }, 'card');
     this.walls.grip = true;
     this.pads = [k.launcher(e.P(34.6, 3), this.start.clone(), 9, 1.7), k.launcher(w.P(31.2, -3, 2), this.start.clone(), 8, 1.7)];
-    this.bird = k.prop('buzzard', c);
+    this.him = k.prop('vulture', c);
     this.ring = k.prop('mark', c, 2.7, 0, false);
     this.lane = k.prop('lane', c, 56, 0, false); this.lane.c = (SWATHE * 2) / 3; this.lane.b = 1;
     this.wind = k.prop('gust', c, 22, 0, false);
@@ -99,16 +106,16 @@ export class Buzzard implements Boss {
   intro() {
     const at = (x: number, y: number, z: number) => V(this.c.x + x, this.c.y + y, this.c.z + z);
     return [
-      { from: at(5, 1.5, 9), to: at(4, 1.2, 8), look: at(0, 5.5, -6), hold: 2.5 },
-      { from: at(-6, 7, 3), to: at(-2.6, 5.4, 1), look: at(0, 5.2, -7), hold: 1.9 },
+      { from: at(4.5, 2.6, -14.5), to: at(2.2, 3.4, -17), look: at(0, 5, -27), hold: SIT },
+      { from: at(-6, 7, 3), to: at(-2.6, 5.4, 1), look: at(0, 5.2, -7), hold: INTRO - SIT },
     ];
   }
 
   rest(a: Adventure) {
     this.st = 'rest';
     this.gone = a.beaten && a.mode !== 'fight';
-    this.bird.on = !this.gone;
-    this.bird.c = 0;
+    this.him.on = !this.gone;
+    this.him.c = 0;
     this.whole();
     for (const v of this.vents) v.on = false;
     this.ring.on = this.wind.on = this.lane.on = false;
@@ -118,10 +125,10 @@ export class Buzzard implements Boss {
     this.whole();
     for (const v of this.vents) v.on = false;
     this.ring.on = this.wind.on = this.lane.on = false;
-    this.bird.on = true; this.bird.c = 0;
+    this.him.on = true; this.him.c = 0;
     this.gone = false;
     this.step = 0;
-    this.focus.set(this.c.x, this.c.y + 22, this.c.z - 34);
+    this.focus.copy(this.c).add(THRONE);
     this.go('enter');
     if (a.quick) { this.focus.set(this.c.x, this.c.y + 9, this.c.z - 22); this.go('circle'); }
     this.pitch = 0; this.yaw = 0;
@@ -135,13 +142,12 @@ export class Buzzard implements Boss {
     for (const l of this.pads) l.off = true;
   }
 
-  /** Nobody fighting: a dark shape going round and round, easy to see from anywhere. */
+  /** Nobody fighting: he never gets up if he doesn't have to. */
   private idle() {
-    this.bird.on = !this.gone;
+    this.him.on = !this.gone;
     if (this.gone) return;
-    this.orbit += 0.45 * TICK;
-    this.focus.set(this.c.x + Math.sin(this.orbit) * 20, this.c.y + 11 + Math.sin(this.orbit * 2.3), this.c.z + Math.cos(this.orbit) * 20);
-    this.yaw = this.orbit + Math.PI / 2;
+    this.focus.copy(this.c).add(THRONE);
+    this.yaw = 0;
     this.pitch = 0;
     this.draw();
   }
@@ -153,11 +159,11 @@ export class Buzzard implements Boss {
     const tip = (to: number, k = 0.06) => { this.pitch += (to - this.pitch) * k; };
     switch (this.st) {
       case 'enter': {
-        // Down out of the sun, wings wide, and a scream.
-        const t = ease(this.t / 1.7);
-        me.set(c.x, c.y + 22 - 17 * t, c.z - 34 + 27 * t);
-        this.yaw = 0; tip(this.t < 1.3 ? 0.5 : -0.25);
-        if (this.t >= 2.5 && this.t - TICK < 2.5) { a.say('bossStun', me); a.say('screech', me); }
+        // A chuckle from the chair, then up and over the table, coat straining.
+        const t = ease((this.t - SIT) / 1.3);
+        me.copy(c).add(THRONE).lerp(tmp.set(c.x, c.y + 5, c.z - 7), t); me.y += Math.sin(t * Math.PI) * 3;
+        this.yaw = 0; tip(this.t < SIT ? 0 : t < 1 ? 0.3 : -0.25);
+        if (this.t >= SIT + 1.3 && this.t - TICK < SIT + 1.3) { a.say('bossStun', me); a.say('screech', me); }
         if (this.t > INTRO) this.go('circle');
         break;
       }
@@ -266,7 +272,7 @@ export class Buzzard implements Boss {
       case 'down':
         me.y -= Math.max(0, this.t - 0.5) * 22 * TICK; this.yaw += 5 * TICK; tip(0.8);
         if (this.t > 0.6 && Math.floor(this.t * 5) !== Math.floor((this.t - TICK) * 5)) a.say('poof', me);
-        if (this.t > 2.6 && a.mode === 'fight') { this.gone = true; this.bird.on = false; this.whole(); a.win(); }
+        if (this.t > 2.6 && a.mode === 'fight') { this.gone = true; this.him.on = false; this.whole(); a.win(); }
         break;
     }
     // A way back for anyone left out on a rock once the vent has shut.
@@ -306,10 +312,11 @@ export class Buzzard implements Boss {
   }
 
   private draw() {
-    const b = this.bird;
+    const b = this.him;
     b.pos.copy(this.focus);
     b.yaw = this.yaw;
     if (Math.abs(b.yaw - b.prevYaw) > Math.PI) b.prevYaw = b.yaw;
+    b.pose = this.st === 'rest' || (this.st === 'enter' && this.t < SIT) ? 'sit' : this.st;
     // a: nose down, b: how hard it's flapping, c: 1 stuck, 2 beaten.
     b.a = this.pitch;
     b.b = this.st === 'gust' ? 3 : this.st === 'brace' || this.st === 'enter' || this.st === 'lift' || this.st === 'daze' ? 1.6 : this.st === 'dive' ? 0 : this.st === 'sweep' ? 0.35 : this.st === 'circle' || this.st === 'rest' ? 0.35 : 1;

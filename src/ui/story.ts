@@ -5,7 +5,7 @@ import { HUB_COUNT } from '../sim/hubs';
 
 const $ = (id: string) => document.getElementById(id)!;
 const el = (tag: string, cls = '', text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
-export const HUB_NAMES = ['Dry Gulch', 'Switchback Junction', 'High Lonesome'];
+export const HUB_NAMES = ['Dry Gulch', 'Switchback Junction', 'The Lonesome Strip'];
 export const PATCH_NAMES = ['Horseshoe patch', 'Wagon wheel patch', 'Feather patch'];
 const GEAR = { boots: 'spur boots', poncho: 'poncho' };
 export const clockText = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -92,7 +92,7 @@ export class StoryUI {
     $('endPatches').textContent = `${n} of 3`;
     $('endTime').textContent = clockText(p.time);
     $('endFalls').textContent = String(p.falls);
-    $('endText').textContent = total === 21 && n === 3 ? 'Every hat and every patch. There is nothing left to find.' : 'The buzzard is down and the sky is quiet. There are still hats out there if you want them.';
+    $('endText').textContent = total === 21 && n === 3 ? 'Every hat and every patch. There is nothing left to find.' : 'The Vulture is out of business and the sky is quiet. There are still hats out there if you want them.';
   }
 }
 

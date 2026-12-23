@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { hub1, patch1 } from './routes1';
 import { fightBull } from './boss1';
 import { fightTrain } from './boss2';
-import { fightBuzzard } from './boss3';
+import { fightVulture } from './boss3';
 import { hub2, patch2, vent } from './routes2';
 import { hub3, patch3 } from './routes3';
 import type { Bull } from '../src/sim/hubs/bull';
@@ -99,11 +99,11 @@ const toBird = () => {
   b.waitFor(() => b.a.mode === 'fight');
   return b;
 };
-describe('the Buzzard', () => {
+describe('the Vulture', () => {
   it('can be beaten, and taking the star ends the game', () => {
     const b = toBird();
-    fightBuzzard(b);
-    console.log('buzzard', b.a.fightTime.toFixed(1), 's, hearts', b.a.hearts, 'losses', b.a.losses);
+    fightVulture(b);
+    console.log('vulture', b.a.fightTime.toFixed(1), 's, hearts', b.a.hearts, 'losses', b.a.losses);
     expect(b.a.mode).toBe('won');
     b.waitFor(() => b.p.grounded);
     b.go(b.hub.arena.pos.x, b.hub.arena.pos.z, () => b.a.mode === 'gone');
@@ -114,7 +114,7 @@ describe('the Buzzard', () => {
     for (let i = 0; i < 120 * 90 && !b.a.losses; i++) b.tick({});
     expect(b.a.losses).toBe(1);
     expect([b.a.mode, b.a.hearts]).toEqual(['fight', 3]);
-    fightBuzzard(b);
+    fightVulture(b);
     expect(b.a.mode).toBe('won');
   });
   it('does not end the game again just for coming back', () => {

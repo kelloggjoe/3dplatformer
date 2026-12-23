@@ -1,11 +1,11 @@
-import { type Buzzard, CORE } from '../src/sim/hubs/buzzard';
+import { type Vulture, CORE } from '../src/sim/hubs/vulture';
 import { at, type Rider } from './rider';
 import { frame, vent, zigzag } from './routes2';
 
 const EAST = Math.PI / 2;
 /** Dodge, ride the wind, land on its back. */
-export function fightBuzzard(b: Rider) {
-  const B = b.hub.boss as Buzzard, c = b.hub.arena.pos, p = b.p;
+export function fightVulture(b: Rider) {
+  const B = b.hub.boss as Vulture, c = b.hub.arena.pos, p = b.p;
   for (let n = 0; b.a.mode === 'fight'; n++) {
     if (n > 120 * 240) b.fail(`the fight never ended, phase ${B.phase}`);
     const x = p.pos.x - c.x, z = p.pos.z - c.z, r = Math.hypot(x, z);
@@ -29,7 +29,7 @@ export function fightBuzzard(b: Rider) {
     b.tick(r > 3 ? { x: -x / r * 0.6, z: -z / r * 0.6 } : {});
   }
 }
-function attack(b: Rider, B: Buzzard) {
+function attack(b: Rider, B: Vulture) {
   const c = b.hub.arena.pos, p = b.p, v = B.vent.pos;
   // Round the bird, not through it.
   if (B.phase) { const s = p.pos.z > B.mark.z ? 1 : -1; b.settle(B.mark.x + 0.01, Math.max(c.z - 6, Math.min(c.z + 6, B.mark.z + s * 3.4)), 1.2); }

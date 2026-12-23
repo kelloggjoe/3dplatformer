@@ -18,6 +18,8 @@ export interface Prop {
   c: number;
   /** For things strung out along a line. */
   path?: Vector3[];
+  /** What a character is up to. */
+  pose?: string;
 }
 
 export interface Hat {
@@ -47,6 +49,8 @@ export interface Boss {
   alert?: boolean;
   /** Always on the move: let the camera rest between glances. */
   roams?: boolean;
+  /** Big enough, and high enough, that the view should tip up to fit them in. */
+  tall?: boolean;
   name: string;
   hp: number;
   readonly max: number;

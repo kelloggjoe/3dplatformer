@@ -96,6 +96,12 @@ kbd { font: 700 15px/1 var(--t); background: var(--cream); color: var(--ink); bo
 #banner.boss { top: auto; bottom: 11%; } #banner.boss b { font-size: 84px; }
 #hud::before, #hud::after { content: ''; position: absolute; left: 0; right: 0; height: 0; background: var(--ink); transition: height .3s; } #hud::before { top: 0; } #hud::after { bottom: 0; } #hud.cine::before, #hud.cine::after { height: 9vh; }
 #hud.cine #tally, #hud.cine #corner, #hud.cine #fight { opacity: 0; }
+/* The city at night is shot on cheap film. */
+#grain { position: fixed; inset: 0; pointer-events: none; display: none; opacity: .11; mix-blend-mode: overlay; background-size: 256px; }
+.night #grain { display: block; animation: grain .5s steps(1) infinite; }
+#vignette { display: none; } .night #vignette { display: block; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 46%, transparent 62%, #0a0420a8 128%); }
+@keyframes grain { 0% { background-position: 0 0; } 20% { background-position: 91px 53px; } 40% { background-position: 37px 171px; } 60% { background-position: 143px 19px; } 80% { background-position: 71px 113px; } }
+@media (prefers-reduced-motion: reduce) { .night #grain { animation: none; } }
 #fade, #flash { position: fixed; inset: 0; pointer-events: none; background: #17323d; opacity: 0; }
 #flash { background: radial-gradient(closest-side, transparent 60%, #f0503cb0); } #flash.on { animation: flash .5s ease-out; } @keyframes flash { from { opacity: 1; } to { opacity: 0; } }
 #end { position: fixed; inset: 0; display: grid; align-content: center; justify-items: center; text-align: center; padding: 28px; background: linear-gradient(#17323dcc, #17323df5); color: var(--cream); overflow: auto; }

@@ -46,7 +46,32 @@ export class Frame {
   spring(f: number, s: number, u: number, height: number) { const p = this.P(f, s, u); this.k.spring(p.x, p.y, p.z, height); }
 }
 
+/** What a block is dressed as, once a hub has a look. Only the drawing cares. */
+export const SKIN = { street: 0, felt: 1, chip: 2, deco: 3, wood: 4, steel: 5, card: 6, dice: 7, roulette: 8, carpet: 9, door: 10 } as const;
+export type Skin = keyof typeof SKIN;
+
+/** Per corner: middle x, top, middle z, half width; then half depth, height, a number of its own, and skin. */
+export function dress(g: BufferGeometry, parts: { g: BufferGeometry; skin: Skin; mid?: Vector3 }[]) {
+  const n = g.getAttribute('position').count, box = new Float32Array(n * 4), ext = new Float32Array(n * 4);
+  let at = 0;
+  parts.forEach(({ g: p, skin, mid }, k) => {
+    p.computeBoundingBox();
+    if (mid) { const { min, max } = p.boundingBox!, r = Math.max(mid.x - min.x, max.x - mid.x, max.z - mid.z, mid.z - min.z); min.x = min.z = -r; max.x = max.z = r; min.x += mid.x; max.x += mid.x; min.z += mid.z; max.z += mid.z; }
+    const { min, max } = p.boundingBox!, c = p.getAttribute('position').count;
+    for (let i = at; i < at + c; i++) {
+      box.set([(min.x + max.x) / 2, max.y, (min.z + max.z) / 2, (max.x - min.x) / 2], i * 4);
+      ext.set([(max.z - min.z) / 2, max.y - min.y, k, SKIN[skin]], i * 4);
+    }
+    at += c;
+  });
+  g.setAttribute('box', new BufferAttribute(box, 4));
+  g.setAttribute('ext', new BufferAttribute(ext, 4));
+}
+
 export class HubKit extends Builder {
+  private coats: { from: number; skin: Skin; mid?: Vector3 }[] = [];
+  /** Everything built from here on is dressed like this. Pieces of something round need to be told its middle. */
+  paint(skin: Skin, mid?: Vector3) { this.coats.push({ from: this.parts.length, skin, mid }); }
   props: Prop[] = [];
   hats: Hat[] = [];
   stakes: Stake[] = [];
@@ -128,6 +153,7 @@ export class HubKit extends Builder {
 
   finish(rest: Pick<HubLevel, 'index' | 'name' | 'spawn' | 'spawnFacing' | 'killY' | 'arena' | 'gate' | 'exit' | 'tour' | 'fence' | 'gear' | 'rematch'> & { boss: Boss }): HubLevel {
     const groundGeometry = mergeGeometries(this.parts)!;
+    if (this.coats.length) dress(groundGeometry, this.parts.map((g, i) => ({ g, ...this.coats.reduce((s, c) => (c.from <= i ? { skin: c.skin, mid: c.mid } : s), { skin: 'street' as Skin, mid: undefined as Vector3 | undefined }) })));
     return {
       ground: new Body(new Collider(groundGeometry)), groundGeometry,
       movers: this.movers, springs: this.springs, hooks: this.hooks, vents: this.vents, rails: this.rails, lasers: this.lasers,

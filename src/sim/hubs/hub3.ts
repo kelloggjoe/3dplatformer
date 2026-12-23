@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { HubLevel } from '../adventure';
 import { clean } from '../builder';
 import { Rail } from '../rail';
-import { Buzzard } from './buzzard';
+import { Vulture } from './vulture';
 import { EAST, HubKit, NORTH, sector, SOUTH, V, WEST } from './kit';
 
 const mod = (x: number, n: number) => ((x % n) + n) % n;
@@ -24,14 +24,16 @@ export const SPOT = 2;
 export const FIELD = V(38, 2, 86);
 export const rock = (i: number) => V(FIELD.x + Math.sin((i * Math.PI) / 4) * 14, FIELD.y + [1, 3, 2, 0, 3, 1, 2, 0][i], FIELD.z + Math.cos((i * Math.PI) / 4) * 14);
 
-/** High Lonesome: rocks round a hollow spire, joined by wind. */
+/** The Lonesome Strip: casino rooftops round a hollow tower, joined by wind. */
 export function buildHub3(): HubLevel {
   const k = new HubKit(), { box, pillar, launcher } = k;
 
   // ───────────── The mesa ─────────────
+  k.paint('street');
   pillar(0, 0, 14, 26, 5, 14);
   box(-6.5, -4, -26, 6.5, 0, -8);
   // Steps and a lookout, so there's something to climb on the ground too.
+  k.paint('dice');
   box(12, 0, 6, 18, 2.2, 14); box(15, 0, 0, 21, 4.4, 6);
   k.vent(-4.6, 0, 7, 2.6, 36.5, 13);
 
@@ -39,12 +41,13 @@ export function buildHub3(): HubLevel {
   {
     const { x, z } = SPIRE, R = 5.2, gap = 0.34;
     const add = (r0: number, r1: number, a0: number, a1: number, y0: number, y1: number) => k.parts.push(sector(r0, r1, a0, a1, y0, y1).translate(x, 0, z));
+    k.paint('deco', SPIRE);
     add(R, 7, gap, Math.PI, 0, 34); add(R, 7, Math.PI, Math.PI * 2 - gap, 0, 34); add(R, 7, -gap, gap, 3.6, 34);
     add(R, 9.4, 0, Math.PI, 32.8, 34); add(R, 9.4, Math.PI, Math.PI * 2, 32.8, 34);
     const fans = FANS.map(([y, , holes, half]) => { const q = k.prop('fan', V(x, y, z), R); q.b = half; q.c = holes; return q; });
     // Rising air all the way down: poncho open and you hang there, shut and you fall.
     k.vent(x, 1, z, R - 0.2, 30, 0.7).bare = true;
-    const hat = k.hat({ id: 'drop', name: 'The Long Drop', hint: 'The spire is hollow. The only way in is from the top, and the floors are hot.', solve: 'Ride the big wind to the top of the spire and drop in. Hold jump to hang in the air under the poncho, move round with the hole in the burning floor below, then let go to fall through. The last two floors turn opposite ways: go when the holes line up.' },
+    const hat = k.hat({ id: 'drop', name: 'The Long Drop', hint: 'The big tower is hollow. The only way in is from the top, and the floors are hot.', solve: 'Ride the big wind to the top of the tower and drop in. Hold jump to hang in the air under the poncho, move round with the hole in the burning floor below, then let go to fall through. The last two floors turn opposite ways: go when the holes line up.' },
       V(x, 1.1, z), V(x + 8, 34, z + 2));
     let shut = 1;
     k.mover(new BoxGeometry(4.4, 3.6, 0.8), (_, b) => { b.pos.set(x, 1.8 - (1 - shut) * 3.7, z + 6.1); }, 'door');
@@ -65,14 +68,17 @@ export function buildHub3(): HubLevel {
   // ───────────── First Flight ─────────────
   {
     const f = k.frame(23, 0, 21, EAST - 0.3);
+    k.paint('street');
     f.block(0, 16, -7, 7, -4, 0);
     f.vent(8, 0, 0, 2.6, 13, 12);
+    k.paint('wood');
     f.block(16, 25, -7, 7, -4, 8);
+    k.paint('chip');
     for (const [at, s, u] of [[48, 0, 0], [74, 7, 2]] as const) { f.round(at, s, u, 3.2, 3, 12); f.vent(at, s, u, 2.4, 16, 13); }
     // The target drifts from side to side.
     const place = f.P(108, 0, 7.2), side = f.P(108, 1).sub(f.P(108, 0)), at = (t: number) => Math.sin(t * 0.55) * 7;
-    const pad = k.mover(new CylinderGeometry(3.6, 3.6, 1.2, 28), (t, b) => { b.pos.copy(place).addScaledVector(side, at(t)); });
-    const hat = k.hat({ id: 'flight', name: 'First Flight', hint: 'Vents east of the mesa, one after another. Jump, then hold jump again to open the poncho.', solve: 'Ride the first vent onto the ledge, glide from vent to vent, leave the last one from the very top and come down on the drifting platform.' },
+    const pad = k.mover(new CylinderGeometry(3.6, 3.6, 1.2, 28), (t, b) => { b.pos.copy(place).addScaledVector(side, at(t)); }, 'chip');
+    const hat = k.hat({ id: 'flight', name: 'First Flight', hint: 'Vents east of the street, one after another. Jump, then hold jump again to open the poncho.', solve: 'Ride the first vent onto the ledge, glide from vent to vent, leave the last one from the very top and come down on the drifting platform.' },
       place.clone().add(V(0, 1.8, 0)), f.P(2));
     k.scripts.push(() => { hat.pos.copy(pad.pos).y += 1.8; });
     const home = launcher(place.clone(), V(6, 0.1, 24), 20, 3.2, NORTH);
@@ -83,7 +89,9 @@ export function buildHub3(): HubLevel {
   {
     const c = V(-72, 0, 34);
     k.rails.push(new Rail([V(-26.4, 0.9, 24), V(-40, 1.6, 22), V(-52.4, 1, 28)]));
+    k.paint('roulette');
     pillar(c.x, 0, c.z, 19, 4, 10);
+    k.paint('chip');
     const at = (i: number) => { const a = Math.PI / 2 + i * ((Math.PI * 2) / 5); return V(c.x + Math.sin(a) * 13, i * 6, c.z + Math.cos(a) * 13); };
     // Each one wakes the next, so there is no joining halfway round.
     let woke = 0;
@@ -112,7 +120,7 @@ export function buildHub3(): HubLevel {
       if (Math.hypot(q.x - c.x, q.z - c.z) > 30) return;
       if (a.p.grounded) a.gaze = null; else if (i !== undefined && a.p.state === 'glide') a.gaze = i < 4 ? at(i + 1).setY(i * 6 + 6) : V(c.x, 30, c.z);
     });
-    k.hat({ id: 'faithful', name: 'Old Faithful', hint: 'West of the mesa the geysers blow in turn, round and up. Be there when the next one goes.', solve: 'Ride each geyser to its top and glide to the next as it starts. The last two have nowhere to stand, so go straight on. Finish on the middle column.' },
+    k.hat({ id: 'faithful', name: 'Old Faithful', hint: 'Out west, vents round a giant roulette wheel blow in turn, round and up. Be there when the next one goes.', solve: 'Ride each vent to its top and glide to the next as it starts. The last two have nowhere to stand, so go straight on. Finish on the middle column.' },
       V(c.x, 31.1, c.z), at(0));
     launcher(V(c.x + 2.4, 30, c.z), V(-14, 0.2, 26), 8, 2.6, EAST);
   }
@@ -123,12 +131,13 @@ export function buildHub3(): HubLevel {
     launcher(V(-22.6, 0, 12), c.clone().add(V(12, 0.1, 10)), 9, 2, NORTH + 0.4);
     // The way over, dotted in the air.
     k.prop('trail', V(0, 0, 0)).path = Array.from({ length: 8 }, (_, i) => { const t = i / 7, b = c.clone().add(V(12, 0, 10)); return V(-22.6 + (b.x + 22.6) * t, 1 + 4 * 9 * t * (1 - t), 12 + (b.z - 12) * t); });
+    k.paint('carpet');
     pillar(c.x, 0, c.z, 24, 4, 12);
     const P = (x: number, y: number, z: number) => V(c.x + x, y, c.z + z);
     for (const [x, z] of [[-9, 0], [12, 4]]) k.vent(c.x + x, 0, c.z + z, 2.4, 17, 13);
     const spots = [P(-9, 15.5, 0), P(0, 13, -11), P(8, 10.4, -5), P(12, 15.5, 4), P(4, 13.2, 15), P(-10, 11, 14)];
     const stars = spots.map((p) => k.prop('star', p, 1));
-    const hat = k.hat({ id: 'stars', name: 'Feet Off the Floor', hint: 'Six stars over the north-west rock. They all come back if you touch the ground.', solve: 'Go up the west vent for the first star, glide round the north side for two more on the way to the east vent, take the one at its top, then glide home round the south side.', shown: false },
+    const hat = k.hat({ id: 'stars', name: 'Feet Off the Floor', hint: 'Six stars over the ballroom roof to the north-west. They all come back if you touch the ground.', solve: 'Go up the west vent for the first star, glide round the north side for two more on the way to the east vent, take the one at its top, then glide home round the south side.', shown: false },
       P(0, 1.1, 2), P(0, 0, 8));
     const got = spots.map(() => false), trail = k.prop('trail', V(0, 0, 0));
     trail.path = [P(-9, 1, 0), ...spots, P(0, 1.5, 2)];
@@ -148,11 +157,15 @@ export function buildHub3(): HubLevel {
   // ───────────── Storm Chaser ─────────────
   {
     const a = k.frame(21.6, 0, -4, EAST);
+    k.paint('street');
     box(12, -4, -8, 22, 0, 2);
+    k.paint('steel');
     // First stop: a cliff the storm goes straight through. You go round, along the walls.
     a.plat(66, 0, 1, 11, 12);
     a.block(75, 100, -14, -5.2, -14, 18);
+    k.paint('card');
     for (let i = 0; i < 2; i++) { const at = 74 + i * 10.5, side = i % 2 ? -1 : 1; a.block(at, at + 12, side > 0 ? 2.1 : -3.3, side > 0 ? 3.3 : -2.1, -5 + i * 2, 8 + i * 3.4); }
+    k.paint('steel');
     a.plat(103.5, 0, 3, 10, 12);
     // Second stop: over a gap on the rings, then drones out to where it waits.
     const n = k.frame(a.P(140).x, 0, -74, WEST);
@@ -162,6 +175,7 @@ export function buildHub3(): HubLevel {
     for (let i = 0; i < 3; i++) n.drone(48.5 + i * 6.2, i % 2 ? 1.2 : -1.2, 5.6 + i * 0.4);
     k.turn(n.P(0, 0, 4), 8, n.P(25, 0, 4)); k.turn(n.P(39, 0, 4.4), 7, n.P(61, 0, 5)); k.turn(a.P(66, 0, 1), 7, a.P(90, 0, 3));
     const end = V(50, 13, -40);
+    k.paint('chip');
     pillar(end.x, end.y, end.z, 4.4, 16, 12);
     const p0 = a.P(8.6, 0, 0), p1 = a.P(116, 0, 0), p2 = n.P(68, 0, 0);
     // Its three runs. Straight, then weaving between posts, then low under the wires.
@@ -180,7 +194,7 @@ export function buildHub3(): HubLevel {
     }
     const vent = k.vent(p0.x, -10, p0.z, 3.2, 18, 11), storm = k.prop('storm', p0, 3);
     vent.bare = true;
-    const hat = k.hat({ id: 'tour', name: 'Storm Chaser', hint: 'A dust devil hangs about off the north-east corner. It is waiting for somebody to ride along.', solve: 'Jump into the dust devil with the poncho open and it sets off. Steer to stay inside it. When it goes through a cliff, get off, take the walls, or the rings and drones, and climb back in where it waits. On the last run let go for a moment to drop under each set of wires.' },
+    const hat = k.hat({ id: 'tour', name: 'Storm Chaser', hint: 'A twister full of stolen cash hangs about off the north-east corner. It is waiting for somebody to ride along.', solve: 'Jump into the twister with the poncho open and it sets off. Steer to stay inside it. When it goes through a cliff, get off, take the walls, or the rings and drones, and climb back in where it waits. On the last run let go for a moment to drop under each set of wires.' },
       end.clone().add(V(0, 1.1, 0)), V(18, 0, -4));
     const cage = k.mover(new BoxGeometry(3, 3.2, 3), (_, b) => { b.pos.copy(end).y += 1.6; }, 'door');
     /** Which run it's on, how far along, and whether it's moving. */
@@ -217,15 +231,19 @@ export function buildHub3(): HubLevel {
   // ───────────── Under the Table (secret) ─────────────
   {
     // A plank to nowhere, behind where you come in.
+    k.paint('wood');
     box(-1.3, -0.6, 38, 1.3, 0, 45);
+    k.paint('chip');
     pillar(0, -24, 48, 4, 4, 12);
+    k.paint('felt');
     k.vent(0, -24, 48, 2.5, 18, 13);
     const up = k.vent(0, -24, 48, 2.5, 31, 13);
     up.bare = true;
     box(-4, -13.6, 24, 4, -12, 34);
-    // Hung from the rock on four chains of stone.
+    // Hung from the street above on four girders.
+    k.paint('steel');
     for (const x of [-3.6, 3.6]) for (const z of [24.4, 33.6]) box(x - 0.3, -12, z - 0.3, x + 0.3, -4.5, z + 0.3);
-    const hat = k.hat({ id: 'under', name: 'Under the Table', secret: true, hint: 'There is a plank behind the way in. Somebody must have had a reason to walk it.', solve: 'Drop off the end of the plank at the south edge and open the poncho over the vent far below. Ride it up and glide back under the mesa to the hanging ledge.' },
+    const hat = k.hat({ id: 'under', name: 'Under the Table', secret: true, hint: 'There is a plank behind the way in. Somebody must have had a reason to walk it.', solve: 'Drop off the end of the plank at the south edge and open the poncho over the vent far below. Ride it up and glide back under the street to the hanging card table.' },
       V(0, -10.9, 27), V(0, 0, 40));
     // Miss the ledge once and the wind blows harder, so nobody is stuck riding a vent to nowhere.
     let tries = 0, on = false;
@@ -240,13 +258,14 @@ export function buildHub3(): HubLevel {
 
   // ───────────── Three Point Landing (secret) ─────────────
   {
+    k.paint('chip');
     pillar(FIELD.x, FIELD.y, FIELD.z, 3.2, 4, 12);
     k.vent(FIELD.x, FIELD.y, FIELD.z, 2.4, 32, 13);
-    const hat = k.hat({ id: 'point', name: 'Three Point Landing', secret: true, hint: 'Three stone cowboys, one on the mesa, one on the spire, one by the geysers. They all point at the same rock.', solve: 'Follow the three arms to where they cross, south-east past the mesa. Glide there from the big wind and ground pound that rock.', shown: false },
+    const hat = k.hat({ id: 'point', name: 'Three Point Landing', secret: true, hint: 'The boss put up three gold statues of himself, one on the street, one on the tower, one by the roulette wheel. They all point at the same chip.', solve: 'Follow the three arms to where they cross, south-east past the street. Glide there from the big wind and ground pound that chip.', shown: false },
       rock(SPOT).add(V(0, 1.1, 0)), V(SPIRE.x + 8, 34, SPIRE.z + 2));
     for (let i = 0; i < 8; i++) {
       const p = rock(i);
-      if (i === SPOT) { k.mover(new CylinderGeometry(2.6, 2.2, 3 + (i % 3), 9).translate(0, -(3 + (i % 3)) / 2, 0), (_, b) => { b.pos.copy(p); }, 'shaky'); k.stake(p, (a) => { a.say('boom', p); a.reveal(hat); }, true, 'blank'); continue; }
+      if (i === SPOT) { k.mover(new CylinderGeometry(2.6, 2.2, 3 + (i % 3), 9).translate(0, -(3 + (i % 3)) / 2, 0), (_, b) => { b.pos.copy(p); }, 'chip'); k.stake(p, (a) => { a.say('boom', p); a.reveal(hat); }, true, 'blank'); continue; }
       // The wrong ones don't take a pounding: a shake, then down they go for a while.
       const h = 3 + (i % 3);
       let hit = -1;
@@ -254,11 +273,12 @@ export function buildHub3(): HubLevel {
         const u = hit < 0 ? 0 : t - hit;
         b.pos.set(p.x + (u > 0 && u < 0.45 ? Math.sin(t * 60) * 0.06 : 0), p.y - (u < 0.45 ? 0 : u < 7 ? 20 * (u - 0.45) ** 2 : Math.max(0, 9 - u) * 30), p.z);
         if (u > 9) hit = -1;
-      }, 'shaky');
+      }, 'chip');
       void m;
       const st = k.stake(p, (a) => { hit = a.time; a.say('crumble', p); }, true, 'blank');
       k.scripts.push(() => { if (hit < 0) st.down = false; });
     }
+    k.paint('dice');
     for (const [x, y, z] of [[13, 0, 30], [SPIRE.x + 4.6, 34, SPIRE.z + 6.4], [-60, 0, 46]]) {
       const s = k.prop('statue', V(x, y, z), 1), to = rock(SPOT).add(V(0, 1, 0)).sub(V(x, y + 2.6, z));
       s.yaw = s.prevYaw = Math.atan2(to.x, to.z); s.a = Math.atan2(to.y, Math.hypot(to.x, to.z));
@@ -267,12 +287,15 @@ export function buildHub3(): HubLevel {
   }
 
   // The patch: as far as the poncho can possibly carry you.
+  k.paint('chip');
   pillar(12, -3, 146, 3.6, 4, 9);
-  k.patch('Feather', V(12, -1.8, 146), 'From the very top of the big wind, turn south and glide straight out into the haze. There is one small rock out there, and it is just within reach.');
+  k.patch('Feather', V(12, -1.8, 146), 'From the very top of the big wind, turn south and glide straight out into the haze. There is one lone casino chip out there, and it is just within reach.');
   launcher(V(14, -3, 145), V(0, 0.2, 30), 22, 4, NORTH);
 
-  // ───────────── The Buzzard ─────────────
-  const c = V(0, 10, -116), boss = new Buzzard(k, c);
+  // ───────────── The Vulture ─────────────
+  k.paint('felt');
+  const c = V(0, 10, -116), boss = new Vulture(k, c);
+  k.paint('deco');
   for (const x of [-1, 1]) box(x > 0 ? 4.5 : -6.5, -4, -16, x > 0 ? 6.5 : -4.5, 9, -14);
   const gate = k.prop('gate', V(0, 0, -15), 9);
   k.mover(new BoxGeometry(9, 7, 0.8), (_, b) => { b.pos.set(0, 3.5 - gate.a * 7.2, -15); }, 'door');
@@ -281,13 +304,14 @@ export function buildHub3(): HubLevel {
   const rematch = k.stake(c.clone().add(V(5, 0, 4)), (a) => a.begin(), false, 'gong');
   let over = false;
   return k.finish({
-    index: 2, name: 'High Lonesome', spawn: V(0, 0, 34), spawnFacing: NORTH, killY: -40, boss,
-    arena: { pos: c, radius: 14, name: 'Nest', zoom: 13.5 },
+    index: 2, name: 'The Lonesome Strip', spawn: V(0, 0, 34), spawnFacing: NORTH, killY: -40, boss,
+    arena: { pos: c, radius: 14, name: 'Penthouse', zoom: 13.5 },
     fence: k.ring(c, 56, 40), rematch,
     gate: { pos: V(0, 3, -15), look: V(7, 6, 6) },
     gear: { kind: 'star', name: 'Sheriff star', how: 'It is yours. Every hub is open if there is more to find', prop: k.prop('star', c, 1, 0, false) },
-    exit: { how: 'Hit the gong to fight the Buzzard again', open: (a, on) => { over = on && a.mode === 'won'; }, gone: () => over },
+    exit: { how: 'Hit the gong to fight the Vulture again', open: (a, on) => { over = on && a.mode === 'won'; }, gone: () => over },
     tour: [
+      [V(3, 6, 62), V(-1, 44, -60)],
       [V(70, 46, 74), V(0, 10, 0)],
       [V(-52, 30, -70), V(0, 14, -116)],
       [V(6, 7, 46), V(0, 5, 10)],

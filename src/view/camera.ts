@@ -57,10 +57,12 @@ export class OrbitCamera {
     if (yaw !== undefined) this.yaw = yaw;
     this.look.set(0, 0, 0);
     this.arm = this.distance;
-    this.fallTilt = this.lift = this.low = 0;
+    this.fallTilt = this.lift = this.low = this.tip = 0;
   }
   shake(x: number) { this.trauma = Math.min(1, this.trauma + x); }
   private arena(p: Player) { return Math.max(this.distance, this.zoom) * (p.hook ? 1.32 : 1); }
+  tall = false;
+  private tip = 0;
   recenter() { this.recentre = true; }
 
   rotate(dx: number, dy: number) {
@@ -130,8 +132,9 @@ export class OrbitCamera {
     const pivot = new Vector3(this.focus.x + this.look.x, this.focus.y + 1.35 + this.lift, this.focus.z + this.look.z);
     this.wide = damp(this.wide, this.watch ? 1 : 0, 2, dt);
     this.down = damp(this.down, this.peer, 3.5, dt);
+    this.tip = damp(this.tip, this.tall && this.watch && this.watch.y > pos.y + 2 ? 0.36 * smooth(7, 16, Math.hypot(this.watch.x - pos.x, this.watch.z - pos.z)) : 0, 2.4, dt);
     this.fixed = damp(this.fixed, this.stage ? 1 : 0, 3, dt);
-    const free0 = clamp(this.pitch + this.fallTilt + this.wide * 0.2, -0.45, 1.35);
+    const free0 = clamp(this.pitch + this.fallTilt + this.wide * 0.2 - this.tip, -0.45, 1.35);
     // Under a low roof, or just out from one, get down and look along the tunnel instead of at the top of a hat.
     let low = false;
     if (p.grounded && !this.stage && free0 > 0.12) for (const t of speed > 2 ? [0, 0.3] : [0]) {
