@@ -60,7 +60,7 @@ function seams(g: THREE.BufferGeometry, tops: Tops, sea?: number): Seam[] {
     const slice = (y: number): V2 | null => { const c: number[] = []; for (let k = 0; k < 3; k++) { const a = P[k], b = P[(k + 1) % 3]; if ((a.y - y) * (b.y - y) < 0) { const t = (y - a.y) / (b.y - a.y); c.push(s[k] + (s[(k + 1) % 3] - s[k]) * t); } } return c.length === 2 ? [Math.min(...c), Math.max(...c)] : null; };
     if (sea !== undefined) { const c = slice(sea); if (c && c[1] - c[0] > 0.05) for (let q = c[0], m = Math.ceil((c[1] - c[0]) / 6), d = (c[1] - c[0]) / m, k = 0; k < m; k++, q += d) out.push({ a: here(q, sea, 0), b: here(q + d, sea, 0), y0: sea, y1: sea, n, up: 0, tilt: [0, 0] }); continue; }
     if (s1 - s0 > 400 || hi - lo < 0.12) continue;
-    const m = Math.max(1, Math.ceil((s1 - s0) / 1.6)), d = (s1 - s0) / m;
+    const m = Math.max(1, Math.ceil((s1 - s0) / 2.6)), d = (s1 - s0) / m;
     for (let k = 0; k < m; k++) {
       const q = s0 + d * (k + 0.5), at = here(q, ym, 0.12), done: number[] = [], within = here(q, ym, -0.45), behind = tops.at(within[0], within[1]).filter(([y]) => y > lo + 0.02 && y <= hi + 0.3);
       for (const [y] of tops.at(at[0], at[1])) {
@@ -226,6 +226,6 @@ export class Detail {
   update(t: number, cam: THREE.Vector3) {
     this.clock.value = t;
     // Too small to see from further off.
-    for (const c of this.cells) c.mesh.visible = Math.hypot(c.x - cam.x, c.z - cam.z) < 92;
+    for (const c of this.cells) c.mesh.visible = Math.hypot(c.x - cam.x, c.z - cam.z) < 78;
   }
 }

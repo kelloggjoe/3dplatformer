@@ -169,3 +169,7 @@ kbd { font: 700 15px/1 var(--t); background: var(--cream); color: var(--ink); bo
 @media (max-height: 480px) { #menu:has(#homeBtn:not([hidden])) #logo { font-size: clamp(22px, 7.4vh, 32px); top: 12px; } #list:has(#homeBtn:not([hidden])) { width: 460px; gap: 0; bottom: calc(var(--bar) + 4px); } #list:has(#homeBtn:not([hidden])) button { padding-block: 2px; min-height: 34px !important; white-space: nowrap; } #list:has(#homeBtn:not([hidden])) button:not(.big) { padding-left: 46px; } }
 @media (max-aspect-ratio: 1/1) { #arrive { font-size: clamp(40px, 12.4vw, 104px); } #arrive.h1 { font-size: clamp(38px, 11.4vw, 104px); } }
 #arrive.h0 span { -webkit-text-stroke: .07em #4a1a1a; paint-order: stroke fill; }
+
+/* The page is there before the game is: the name shows at once, and the buttons wake up when there's something behind them. */
+body:not(.ready) { background: linear-gradient(#1c2f5c, #c8653a 78%, #7a3428); } body:not(.ready) #list { opacity: 0; pointer-events: none; } #list { transition: opacity .3s; }
+body:not(.ready) #menu::after { content: 'Loading'; position: absolute; left: 50%; bottom: 12%; translate: -50% 0; color: #fff0cf; font: 700 22px var(--t); animation: wait 1.2s ease-in-out infinite alternate; } body:not(.ready) :is(#hud, #menu > :not(#logo)) { visibility: hidden; } @keyframes wait { to { opacity: .35; } }

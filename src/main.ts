@@ -556,9 +556,10 @@ function telemetry() {
 
 // ───────────────────────────── Loop ─────────────────────────────
 
+const rate = { sharp: 2, from: 2, was: 0, sum: 0, n: 0, done: false };
 function resize() {
   const w = innerWidth, h = innerHeight;
-  view.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  view.renderer.setPixelRatio(Math.min(devicePixelRatio, rate.sharp));
   view.renderer.setSize(w, h, false);
   camera.cam.aspect = w / h;
   // Keep the player centred in what's left of the screen beside the tuning panel.
@@ -584,9 +585,17 @@ function tick() {
   for (const e of game.events.splice(0)) { react(e); if (game !== now) return; }
 }
 
+/** Keeps the pace up on slower machines: when frames run late for a second or so, it draws a little less sharply. If that doesn't help, sharpness wasn't the trouble, and it goes back. */
+function steady(real: number) {
+  if (!playing || film || real >= 0.1 || rate.done) { rate.sum = rate.n = 0; return; }
+  rate.sum += real; if (++rate.n < 90) return; const mean = rate.sum / rate.n; rate.sum = rate.n = 0;
+  if (rate.was && mean > rate.was * 0.93) { rate.sharp = rate.from; rate.done = true; resize(); return; }
+  rate.was = 0; const now = Math.min(devicePixelRatio, rate.sharp);
+  if (mean > 1 / 52 && now > 1) { rate.from = rate.sharp; rate.was = mean; rate.sharp = Math.max(1, now - 0.35); resize(); }
+}
 function frame(now: number) {
   requestAnimationFrame(frame);
-  const real = Math.min(0.1, Math.max(0, (now - last) / 1000));
+  const real = Math.min(0.1, Math.max(0, (now - last) / 1000)); steady(real);
   last = now;
   step = real; update(real);
   band(real);
@@ -737,6 +746,9 @@ function hud() {
 $('menuText').textContent = rules.free ? 'Go anywhere you like. Any five hats in a hub open the way to its boss.' : 'Find any five hats in a hub to open the way to its boss.';
 dress(title.hero); list.reset();
 showBest();
+// The sound list is a workbench, so the public site only has it at #sounds.
+if (location.hostname.endsWith('joeferber.com') && location.hash !== '#sounds') $('soundsBtn').hidden = true;
+document.body.classList.add('ready');
 requestAnimationFrame(frame);
 
 // A handle for automated playtests and console tinkering.
