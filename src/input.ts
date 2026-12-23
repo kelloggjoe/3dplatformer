@@ -27,6 +27,7 @@ export class Input {
   private keys = new Set<string>();
   private mouse = new Set<Button>();
   private touchHeld = new Set<Button>();
+  private touchRoll = false;
   private pressed: Record<Button, boolean> = { jump: false, crouch: false, dive: false, lasso: false };
   private padWas: boolean[] = [];
   private padHeld = new Set<Button>();
@@ -113,7 +114,15 @@ export class Input {
     for (const t of ['pointerup', 'pointercancel'] as const) el.addEventListener(t, () => this.touchHeld.delete(b));
   }
 
+  /** Touch thumbs can't hold crouch and tap dive, so this does both. Letting go lingers, so tapping again boosts. */
+  bindTouchRoll(el: HTMLElement) {
+    let t = 0;
+    el.addEventListener('pointerdown', (e) => { e.preventDefault(); clearTimeout(t); this.device = 'touch'; this.pressed.dive = this.touchRoll = true; el.setPointerCapture(e.pointerId); });
+    for (const k of ['pointerup', 'pointercancel'] as const) el.addEventListener(k, () => { clearTimeout(t); t = window.setTimeout(() => { this.touchRoll = false; }, 240); });
+  }
+
   clear() {
+    this.touchRoll = false;
     this.keys.clear(); this.mouse.clear(); this.touchHeld.clear(); this.padHeld.clear();
     this.pressed = { jump: false, crouch: false, dive: false, lasso: false };
     this.lookX = this.lookY = 0;
@@ -171,6 +180,7 @@ export class Input {
     for (const b of ['jump', 'crouch', 'dive', 'lasso'] as Button[]) {
       this.held[b] = this.mouse.has(b) || this.touchHeld.has(b) || this.padHeld.has(b) || [...k].some((c) => KEYS[c] === b);
     }
+    this.held.crouch ||= this.touchRoll;
     const sens = this.sensitivity;
     return { x: lx * sens, y: ly * sens * (this.invertY ? -1 : 1) };
   }

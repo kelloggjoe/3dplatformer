@@ -30,6 +30,9 @@ npm run build    # one self-contained dist/index.html, works from file://
 | Missing a rail | Rails catch feet up to 0.9 m off centre and ease them on; the drop shadow lands on rails too |
 | Losing your flow on a mistake | Courses put you back at the last ring, one section at most, with a moment's protection from beams |
 | Moving platforms bending your jumps | Above the platform you jumped from you move with it, so standing jumps land where they began. Once clear, its speed becomes yours and normal air control applies |
+| Missing a drone | The shadow marks them as landing spots, and pointing at one curves the bounce onto it |
+| Rolling | Hold crouch and press dive, as in Super Mario Odyssey. More presses add speed, letting go stands up. Crouch held through a long jump's landing, or dive on a ground pound's impact, also rolls |
+| Wall run or wall slide | Pushing along the wall at speed runs, pushing into it slides. Each run needs a new wall |
 | Free wall climbing | Repeated kicks off the same wall gain less each time |
 | Judging a landing | Drop shadow and ring straight below the player |
 | Camera sickness | Ordinary jumps don't move the view; drift behind the player pauses when you steer the camera |
@@ -38,7 +41,7 @@ npm run build    # one self-contained dist/index.html, works from file://
 
 ## Obstacle courses
 
-Three timed courses live in `src/sim/courses.ts`. Each is a chain of sections such as `.weave(4).lasso(3).glide(44, 3)`, and every section carries the inputs that clear it. The tests play each course from start to finish, and that run is the pace ghost players race before they have a time of their own. After changing a course, record the ghosts again:
+Four timed courses live in `src/sim/courses.ts`. Each is a chain of sections such as `.weave(4).lasso(3).glide(44, 3)`, and every section carries the inputs that clear it. The tests play each course from start to finish, and that run is the pace ghost players race before they have a time of their own. After changing a course, record the ghosts again:
 
 ```bash
 BAKE=1 npx vitest run tests/courses

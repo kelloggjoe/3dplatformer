@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Game } from '../sim/game';
 import type { Level, Sign } from '../sim/level';
+import { DRONE_R } from '../sim/player';
 
 const C = {
   top: 0xf3ead9, wall: 0x2f6f86, steep: 0xf2a93b, mover: 0x8fdcc6, spring: 0xffc93c, gate: 0xf0503c,
@@ -81,6 +82,8 @@ function signTexture(s: Sign) {
 
 export class SceneView {
   scene = new THREE.Scene();
+  private drones: THREE.Group[] = [];
+  private pads: THREE.Group[] = [];
   renderer: THREE.WebGLRenderer;
   sun = new THREE.DirectionalLight(0xfff0d8, 2.7);
   private movers: THREE.Mesh[] = [];
@@ -199,6 +202,32 @@ export class SceneView {
       air.position.copy(v.pos).y += v.height / 2;
       s.add(grate, air);
     }
+    const shell = new THREE.MeshStandardMaterial({ color: 0x3aa394, roughness: 0.4 }), eye = new THREE.MeshStandardMaterial({ color: C.gate, emissive: C.gate, emissiveIntensity: 0.6 });
+    for (const d of level.drones) {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.SphereGeometry(DRONE_R, 24, 16), shell);
+      body.scale.y = 0.8;
+      // A yellow landing pad on top says "stand here".
+      const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.44, 0.12, 28), pad);
+      lid.position.y = DRONE_R * 0.8;
+      const brim = new THREE.Mesh(new THREE.TorusGeometry(DRONE_R + 0.1, 0.07, 10, 32).rotateX(Math.PI / 2), base);
+      g.add(body, lid, brim);
+      for (const x of [-0.18, 0.18]) for (const z of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), eye); e.position.set(x, 0.12, z * (DRONE_R - 0.05)); g.add(e); }
+      g.traverse((o) => { o.castShadow = true; });
+      g.position.copy(d.pos);
+      s.add(g);
+      this.drones.push(g);
+    }
+    for (const l of level.launchers) {
+      const g = new THREE.Group();
+      const foot = new THREE.Mesh(new THREE.CylinderGeometry(l.radius, l.radius + 0.1, 0.16, 40), base), top = new THREE.Mesh(new THREE.CylinderGeometry(l.radius * 0.82, l.radius * 0.82, 0.2, 40), this.gateHot);
+      foot.position.y = 0.04; top.position.y = 0.06;
+      g.add(foot, top);
+      for (let i = 0; i < 3; i++) { const ring = new THREE.Mesh(new THREE.TorusGeometry(l.radius * 0.8, 0.05, 8, 36).rotateX(Math.PI / 2), this.gateHot); g.add(ring); }
+      g.position.copy(l.pos);
+      s.add(g);
+      this.pads.push(g);
+    }
     this.reticle = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.74, 40), new THREE.MeshBasicMaterial({ color: C.gate, transparent: true, depthTest: false }));
     this.reticle.renderOrder = 5;
     const hemp = new THREE.MeshStandardMaterial({ color: 0xc98a3c, roughness: 0.8 });
@@ -316,6 +345,19 @@ export class SceneView {
 
   update(dt: number, alpha: number, game: Game, pos: THREE.Vector3, cam: THREE.Camera, hand: THREE.Object3D) {
     this.drawLasso(dt, alpha, game, hand, cam);
+    this.level.drones.forEach((d, i) => {
+      const g = this.drones[i];
+      g.visible = d.down < 0.35;
+      g.position.lerpVectors(d.prev, d.pos, alpha);
+      g.position.y += Math.sin(game.time * 3 + i) * 0.04;
+      g.scale.setScalar(d.down > 0 ? 1 - d.down / 0.35 : 1);
+      g.rotation.y = Math.sin(game.time * 0.8 + i) * 0.4;
+    });
+    this.pads.forEach((g) => g.children.slice(2).forEach((r, i) => {
+      const t = (game.time * 0.9 + i / 3) % 1;
+      r.position.y = 0.15 + t * 1.9;
+      r.scale.setScalar(Math.max(0.01, 1 - t));
+    }));
     this.level.movers.forEach((m, i) => {
       this.movers[i].position.lerpVectors(m.body.prevPos, m.body.pos, alpha);
       this.movers[i].quaternion.slerpQuaternions(m.body.prevQuat, m.body.quat, alpha);
@@ -347,6 +389,14 @@ export class SceneView {
       if (at < 0) continue;
       const p = new THREE.Vector3(), t = new THREE.Vector3();
       r.at(at, p, t);
+      if (!h || p.y > h.point.y) h = { t: o.y - p.y, point: p, normal: new THREE.Vector3(0, 1, 0), body: this.level.ground };
+    }
+    // And so does a drone.
+    for (const d of this.level.drones) {
+      if (d.down > 0) continue;
+      const p = d.pos.clone();
+      if (Math.hypot(p.x - o.x, p.z - o.z) > 0.95 || p.y > o.y) continue;
+      p.set(o.x, p.y + DRONE_R, o.z);
       if (!h || p.y > h.point.y) h = { t: o.y - p.y, point: p, normal: new THREE.Vector3(0, 1, 0), body: this.level.ground };
     }
     const airborne = !game.player.grounded;

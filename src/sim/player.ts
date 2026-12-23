@@ -16,14 +16,17 @@ export const IDLE: Intent = { x: 0, z: 0, jump: false, jumpHeld: false, crouch: 
 export type State =
   | 'run' | 'skid' | 'crouch' | 'slide' | 'belly' | 'poundLand'
   | 'air' | 'dive' | 'poundStart' | 'pound' | 'wall' | 'steep'
-  | 'ledge' | 'mantle' | 'swing' | 'glide' | 'grind';
+  | 'ledge' | 'mantle' | 'swing' | 'glide' | 'grind'
+  | 'wallrun' | 'roll' | 'ball' | 'fling';
 
 export type Move =
   | 'Fall' | 'Jump' | 'Double jump' | 'Triple jump' | 'Long jump' | 'Backflip' | 'Side flip'
-  | 'Wall jump' | 'Dive' | 'Rollout' | 'Ground pound' | 'Pound jump' | 'Ledge jump' | 'Spring' | 'Swing jump' | 'Glide' | 'Rail jump' | 'Rail grind';
+  | 'Wall jump' | 'Dive' | 'Rollout' | 'Ground pound' | 'Pound jump' | 'Ledge jump' | 'Spring' | 'Swing jump' | 'Glide' | 'Rail jump' | 'Rail grind'
+  | 'Wall run' | 'Wall kick' | 'Roll' | 'Roll boost' | 'Bounce' | 'Launch';
 
 export interface GameEvent {
-  type: 'jump' | 'land' | 'dive' | 'pound' | 'poundLand' | 'wallTouch' | 'ledge' | 'mantle' | 'skid' | 'slide' | 'step' | 'respawn' | 'spring' | 'gate' | 'finish' | 'start' | 'lasso' | 'glide' | 'grind' | 'zap';
+  type: 'jump' | 'land' | 'dive' | 'pound' | 'poundLand' | 'wallTouch' | 'ledge' | 'mantle' | 'skid' | 'slide' | 'step' | 'respawn' | 'spring' | 'gate' | 'finish' | 'start' | 'lasso' | 'glide' | 'grind' | 'zap'
+    | 'wallrun' | 'roll' | 'bonk' | 'bounce' | 'fling';
   move?: Move;
   pos: Vector3;
   power: number;
@@ -36,6 +39,13 @@ export interface Hook { pos: Vector3; prev: Vector3; body?: Body; local?: Vector
 
 /** A column of rising air. It only lifts an open poncho. */
 export interface Vent { pos: Vector3; radius: number; height: number; speed: number }
+
+/** Stomp it to bounce. `down` counts the seconds until it's back. */
+export interface Drone { pos: Vector3; prev: Vector3; home: Vector3; motion?: (t: number, d: Drone) => void; down: number; hit: number }
+export const DRONE_R = 0.55;
+
+/** Throws you along a fixed arc to `to`. */
+export interface Launcher { pos: Vector3; radius: number; to: Vector3; height: number; time: number }
 
 export const RADIUS = 0.38;
 export const HEIGHT = 1.6;
@@ -85,6 +95,10 @@ export class Player {
   hooks: Hook[] = [];
   vents: Vent[] = [];
   rails: Rail[] = [];
+  drones: Drone[] = [];
+  launchers: Launcher[] = [];
+  /** Bounces since last touching the ground. */
+  combo = 0;
   /** Rail being ridden, distance along it, and which way. */
   rail: Rail | null = null;
   railS = 0;
@@ -130,6 +144,11 @@ export class Player {
   /** Moving platform we jumped from, while we're still above it. */
   private launch: Body | null = null;
   private ducked = false;
+  private flight: { l: Launcher; a: Vector3; t: number } | null = null;
+  private heldJump = false;
+  private heldCrouch = false;
+  private boostCool = 0;
+  private ranOn = new Vector3();
   private from = new Vector3();
   private to = new Vector3();
   private mantleDur = 0.25;
@@ -146,13 +165,14 @@ export class Player {
   get grounded() { return this.ground !== null; }
   private get lowState() {
     const s = this.state;
-    return s === 'crouch' || s === 'slide' || s === 'belly' || s === 'dive';
+    return s === 'crouch' || s === 'slide' || s === 'belly' || s === 'dive' || s === 'roll' || s === 'ball';
   }
   /** Ducked by choice, or because there's no room to unfold yet. */
   get low() { return this.lowState || this.ducked; }
   get height() { return this.low ? LOW_HEIGHT : HEIGHT; }
 
   spawn(p: Vector3, facing = this.facing) {
+    this.flight = null; this.combo = 0;
     this.pos.copy(p); this.prev.copy(p); this.safe.copy(p);
     this.vel.set(0, 0, 0); this.base.set(0, 0, 0);
     this.facing = facing;
@@ -166,6 +186,7 @@ export class Player {
 
   step(dt: number, inp: Intent) {
     const T = this.T;
+    this.heldJump = inp.jumpHeld; this.heldCrouch = inp.crouchHeld;
     this.prev.copy(this.pos);
     this.stepPop = 0;
 
@@ -202,6 +223,7 @@ export class Player {
     this.lock = tick(this.lock);
     this.ledgeCool = tick(this.ledgeCool);
     this.slideCool = tick(this.slideCool);
+    this.boostCool = tick(this.boostCool);
     // Even with a zero buffer, a press must survive the tick it arrives on.
     if (inp.jump) this.jumpBuf = Math.max(T.jumpBuffer, dt * 0.5);
     if (inp.dive) this.diveBuf = 0.12;
@@ -231,8 +253,249 @@ export class Player {
       case 'swing': this.swing(dt, inp, dir, m); break;
       case 'glide': this.glide(dt, inp, dir, m); break;
       case 'grind': this.grind(dt, inp, dir, m); break;
+      case 'wallrun': this.wallRun(dt, inp, dir, m); break;
+      case 'roll': this.roll(dt, inp, dir, m); break;
+      case 'ball': this.ball(dt, inp, dir, m); break;
+      case 'fling': this.fling(dt); break;
     }
     if (this.ground) this.trackSafe(dt); else this.apexY = Math.max(this.apexY, this.pos.y);
+  }
+
+  // ───────────────────────────── Launch pads ─────────────────────────────
+
+  private takeLauncher(): boolean {
+    for (const l of this.launchers) {
+      const p = l.pos;
+      if (Math.abs(this.pos.y - p.y) > 0.6 || Math.hypot(this.pos.x - p.x, this.pos.z - p.z) > l.radius) continue;
+      this.leaveGround(0);
+      this.launch = null;
+      this.begin('Launch', 1, 1, false);
+      this.combo = 0; this.chain = 0;
+      this.flight = { l, a: this.pos.clone(), t: 0 };
+      this.set('fling');
+      this.emit('fling', 1, 'Launch');
+      return true;
+    }
+    return false;
+  }
+
+  /** Carried along an arc. Nothing can go wrong here, so there is nothing to steer. */
+  private fling(dt: number) {
+    const { l, a } = this.flight!;
+    this.airTime += dt;
+    const k = Math.min(1, (this.flight!.t += dt) / l.time), i = 1 - k;
+    const c = a.clone().add(l.to).multiplyScalar(0.5); c.y = Math.max(a.y, l.to.y) + l.height * 2 + 4;
+    const w = a.clone().multiplyScalar(i * i).addScaledVector(c, 2 * i * k).addScaledVector(l.to, k * k);
+    const v = c.clone().sub(a).multiplyScalar(2 * i).addScaledVector(l.to.clone().sub(c), 2 * k).divideScalar(l.time);
+    this.pos.copy(w);
+    this.vel.copy(v);
+    if (this.speed > 1) this.facing = this.turnTo(Math.atan2(this.vel.x, this.vel.z), 900 * DEG * dt);
+    if (k < 1) return;
+    this.flight = null;
+    const sp = this.speed, keep = Math.min(sp, this.T.runSpeed) / (sp || 1);
+    this.vel.x *= keep; this.vel.z *= keep; this.vel.y = Math.max(this.vel.y, -14);
+    this.fall();
+  }
+
+  // ───────────────────────────── Tumbleweed roll ─────────────────────────────
+  // Works like Super Mario Odyssey's: hold crouch and press the action button to go, press again for more speed,
+  // let go of crouch to stand up. Jumping out of it is a long jump.
+
+  private enterRoll() {
+    this.chain = 0;
+    this.move = 'Roll';
+    this.boostCool = 0.2;
+    this.set('roll');
+    this.emit('roll', 1, 'Roll');
+  }
+
+  private startRoll(dt: number, inp: Intent, dir: Vector3, m: number, fast = false) {
+    const T = this.T, sp = this.speed, start = fast ? T.rollBoostMax : T.rollSpeed;
+    // A running start keeps its line. From a crouch you go where the stick points, or where you're facing.
+    if (sp < SLIDE_MIN) {
+      const x = m > 0.3 ? dir.x : Math.sin(this.facing), z = m > 0.3 ? dir.z : Math.cos(this.facing);
+      this.vel.set(x, 0, z);
+      this.facing = Math.atan2(x, z);
+    }
+    this.vel.setY(0).setLength(Math.max(sp, start));
+    this.diveBuf = 0;
+    this.enterRoll();
+    this.roll(dt, inp, dir, m);
+  }
+
+  private roll(dt: number, inp: Intent, dir: Vector3, m: number): void {
+    const T = this.T, n = this.normal, stand = this.canStand();
+    if (stand && this.jumpBuf > 0) return this.jump(dt, inp, dir, m, 'Long jump');
+    if (stand && !inp.crouchHeld) { this.set('run'); return this.run(dt, inp, dir, m); }
+    this.vel.x += T.rollGravity * n.x * n.y * dt;
+    this.vel.z += T.rollGravity * n.z * n.y * dt;
+    let sp = this.speed;
+    if (this.diveBuf > 0 && this.boostCool <= 0) {
+      this.diveBuf = 0;
+      this.boostCool = 0.2;
+      sp = Math.max(sp, Math.min(T.rollBoostMax, sp + T.rollBoost));
+      this.emit('roll', 2, 'Roll boost');
+    }
+    if (m > 0.1 && sp > 0.5) {
+      const turn = wrap(Math.atan2(dir.x, dir.z) - Math.atan2(this.vel.x, this.vel.z)), rate = T.rollSteer * DEG * dt;
+      // Steer with the stick; pulling back brakes.
+      if (Math.abs(turn) > 2.2) sp -= 20 * dt;
+      else this.vel.applyAxisAngle(UP, clamp(turn, -rate, rate));
+    }
+    sp -= T.rollDrag * (n.y > 0.985 ? 1 : 0.4) * dt;
+    this.vel.setY(0).setLength(clamp(sp, 1e-4, T.rollMax));
+    if (sp > 0.5) this.facing = this.turnTo(Math.atan2(this.vel.x, this.vel.z), 900 * DEG * dt);
+    // Out of speed on level ground: back to a crouch. On a hill you just start rolling back down.
+    if (sp < 3 && n.y > 0.966) this.set('crouch');
+    this.ricochet(() => this.groundMove(dt));
+  }
+
+  /** Still curled up, having rolled off an edge or over a crest. */
+  private ball(dt: number, inp: Intent, dir: Vector3, m: number): void {
+    const T = this.T, stand = this.canStand();
+    this.airTime += dt;
+    if (stand && this.jumpBuf > 0 && this.coyote > 0) return this.jump(dt, inp, dir, m, 'Long jump');
+    if (stand && !inp.crouchHeld) { this.set('air'); return this.air(dt, inp, dir, m); }
+    if (this.diveBuf > 0 && !this.dived) return this.dive(dt, inp, dir, m);
+    if (this.crouchBuf > 0) return this.startPound(dt, dir, m);
+    if (!this.guideBounce(dt, dir, m)) {
+      const c = this.control;
+      this.control = 0.55 * c;
+      this.airSteer(dt, dir, m);
+      this.control = c;
+    }
+    const g = this.weight(inp);
+    this.ricochet(() => this.fly(dt, g, T.maxFall));
+  }
+
+  /** Runs `move`; if a wall stopped us hard, come off it again instead. */
+  private ricochet(move: () => void) {
+    const x = this.vel.x + this.base.x, z = this.vel.z + this.base.z;
+    move();
+    if (this.state !== 'roll' && this.state !== 'ball') return;
+    const lx = x - this.vel.x - this.base.x, lz = z - this.vel.z - this.base.z, lost = Math.hypot(lx, lz);
+    if (lost < 3.5) return;
+    const e = this.T.rollBounce;
+    this.vel.x -= lx * e; this.vel.z -= lz * e;
+    this.facing = Math.atan2(this.vel.x, this.vel.z);
+    this.emit('bonk', clamp(lost / 20, 0.2, 1));
+  }
+
+  // ───────────────────────────── Bounce chain ─────────────────────────────
+
+  /** Coming down on a drone throws us back up. Bouncing is worth more the longer it goes on. */
+  private tryBounce(): boolean {
+    if (this.vel.y > 1) return false;
+    for (const d of this.drones) {
+      if (d.down > 0) continue;
+      const p = d.pos, y = this.pos.y - p.y;
+      if (y > DRONE_R + 0.15 || y < -0.5 || Math.hypot(this.pos.x - p.x, this.pos.z - p.z) > DRONE_R + RADIUS + 0.12) continue;
+      const T = this.T, ball = this.state === 'ball', slam = this.state === 'pound';
+      this.combo++;
+      d.down = 2.4; d.hit = 1;
+      const h = (T.bounceHeight + T.bounceBonus * Math.min(5, this.combo - 1)) * (slam ? 1.5 : this.heldJump ? 1 : 0.6);
+      this.pos.y = Math.max(this.pos.y, p.y + DRONE_R);
+      this.jumpFrom.copy(this.pos); this.apexY = this.pos.y;
+      this.begin('Bounce', h, 1, false);
+      if (ball) this.set('ball');
+      this.control = 1; this.chain = 0;
+      this.lastWall.set(0, 0, 0); this.ranOn.set(0, 0, 0);
+      this.emit('bounce', this.combo, 'Bounce');
+      return true;
+    }
+    return false;
+  }
+
+  /** After a bounce, bends the arc onto the drone the stick is pointing at. */
+  private guideBounce(dt: number, dir: Vector3, m: number): boolean {
+    if (this.move !== 'Bounce' || m < 0.3 || !this.T.bounceAssist) return false;
+    const to = new Vector3(), p = new Vector3();
+    let best = Infinity, found = false;
+    for (const d of this.drones) {
+      if (d.down > 0) continue;
+      p.copy(d.pos).sub(this.pos);
+      const flat = Math.hypot(p.x, p.z), aim = (p.x * dir.x + p.z * dir.z) / (flat || 1);
+      if (flat > 11 || Math.abs(p.y) > 6 || (aim < 0.7 && flat > 1)) continue;
+      const score = flat * (2 - aim);
+      if (score < best) { best = score; to.copy(p); found = true; }
+    }
+    if (!found) return false;
+    const g = this.T.gravity, up = Math.max(0, this.vel.y), peak = (up * up) / (2 * g), drop = peak - to.y - DRONE_R;
+    if (drop < 0) return false;
+    const fg = g * this.T.fallGravity, v = Math.max(0, -this.vel.y);
+    const time = Math.max(0.05, up / g + (Math.sqrt(v * v + 2 * fg * drop) - v) / fg);
+    const cap = this.T.runSpeed * 1.35, wx = to.x / time, wz = to.z / time, k = Math.min(1, cap / (Math.hypot(wx, wz) || 1));
+    this.steer(wx * k, wz * k, 60 * dt);
+    this.facing = this.turnTo(Math.atan2(dir.x, dir.z), 480 * DEG * dt);
+    return true;
+  }
+
+  // ───────────────────────────── Wall run ─────────────────────────────
+
+  /** Brushing a wall at speed while pushing along it, rather than into it, turns into a run. */
+  private tryWallRun(dir: Vector3, m: number): boolean {
+    const T = this.T, sp = this.speed;
+    if (T.wallRunTime <= 0 || m < 0.3 || sp < 6 || this.vel.y > 7 || this.vel.y < -14 || this.airTime < 0.08) return false;
+    const fx = this.vel.x / sp, fz = this.vel.z / sp;
+    for (const s of [1, -1]) for (const a of [0, 0.7]) {
+      const c = Math.cos(a), k = Math.sin(a), d = new Vector3(-fz * s * c + fx * k, 0, fx * s * c + fz * k);
+      const h = this.wallRay(d, 0.7, (RADIUS + 0.16) / Math.max(c, 0.5));
+      if (!h || h.body.motion) continue;
+      const n = h.normal.clone().setY(0).normalize(), along = sp * Math.sqrt(Math.max(0, 1 - (fx * n.x + fz * n.z) ** 2));
+      const push = dir.x * n.x + dir.z * n.z;
+      if (along < 5.5 || push > 0.25 || push < -0.85 || dir.x * fx + dir.z * fz < 0.4 || this.ranOn.dot(n) > 0.9) continue;
+      if (!this.wallRay(n.clone().negate(), 1.3, RADIUS + 0.4)) continue;
+      v2.copy(this.pos).y += 0.2;
+      if (this.world.raycast(v2, DOWN, 0.8)) return false;
+      this.wallN.copy(n); this.ranOn.copy(n);
+      this.vel.addScaledVector(n, -(this.vel.x * n.x + this.vel.z * n.z));
+      this.vel.y = clamp(this.vel.y, T.wallRunLift, T.wallRunLift + 1.5);
+      this.base.set(0, 0, 0);
+      this.chain = 0; this.dived = false;
+      this.move = 'Wall run';
+      this.set('wallrun');
+      this.emit('wallrun', 1, 'Wall run');
+      return true;
+    }
+    return false;
+  }
+
+  private wallRun(dt: number, inp: Intent, dir: Vector3, m: number): void {
+    const T = this.T, n = this.wallN;
+    this.airTime += dt;
+    if (this.jumpBuf > 0) return this.wallKick(dt, inp, dir, m);
+    const h = this.wallRay(n.clone().negate(), 0.7, RADIUS + 0.35), sp = this.speed;
+    const push = m > 0.3 ? dir.dot(n) : 1;
+    this.awayT = push > 0.6 || (m > 0.3 && sp > 0 && (dir.x * this.vel.x + dir.z * this.vel.z) / sp < -0.2) ? this.awayT + dt : 0;
+    if (!h || sp < 4 || this.stateTime > T.wallRunTime || this.awayT > 0.1 || inp.crouch) {
+      // Off the end with speed intact, and still time to kick.
+      this.wallT = T.wallCoyote;
+      this.move = 'Fall'; this.gScale = 1; this.cuttable = false; this.control = 1;
+      this.set('air');
+      return;
+    }
+    n.copy(h.normal).setY(0).normalize();
+    this.ranOn.copy(n);
+    this.pos.addScaledVector(n, RADIUS + 0.01 - h.t * Math.abs(h.normal.dot(n)));
+    this.vel.addScaledVector(n, -(this.vel.x * n.x + this.vel.z * n.z));
+    const flat = this.speed || 1, to = approach(flat, Math.max(T.wallRunSpeed, flat - 2 * dt), 24 * dt) / flat;
+    this.vel.x *= to; this.vel.z *= to;
+    this.facing = Math.atan2(this.vel.x, this.vel.z);
+    this.fly(dt, T.wallRunGravity, T.maxFall);
+  }
+
+  /** Off the wall and onward: running speed is kept, unlike a wall jump from a slide. */
+  private wallKick(dt: number, inp: Intent, dir: Vector3, m: number) {
+    const T = this.T, n = this.wallN.clone();
+    this.jumpFrom.copy(this.pos); this.apexY = this.pos.y;
+    this.lastWall.copy(n); this.sameWall = 0;
+    this.begin('Wall kick', T.wallKickHeight, 1, true);
+    this.vel.x += n.x * T.wallKickPush; this.vel.z += n.z * T.wallKickPush;
+    this.facing = Math.atan2(this.vel.x, this.vel.z);
+    this.lock = 0.42;
+    this.control = 1; this.chain = 0;
+    this.emit('jump', 1, 'Wall kick');
+    this.air(dt, inp, dir, m);
   }
 
   private set(s: State) {
@@ -253,7 +516,7 @@ export class Player {
     const T = this.T, sp = this.speed;
 
     if (this.jumpBuf > 0) return this.groundJump(dt, inp, dir, m);
-    if (this.diveBuf > 0) return this.dive(dt, inp, dir, m);
+    if (this.diveBuf > 0) return inp.crouchHeld ? this.startRoll(dt, inp, dir, m) : this.dive(dt, inp, dir, m);
     if (inp.crouchHeld) {
       if (sp > SLIDE_MIN) this.startSlide(); else this.set('crouch');
       return this.state === 'slide' ? this.slide(dt, inp, dir, m) : this.crouch(dt, inp, dir, m);
@@ -308,6 +571,7 @@ export class Player {
 
   private crouch(dt: number, inp: Intent, dir: Vector3, m: number): void {
     if (this.jumpBuf > 0 && this.canStand()) return this.groundJump(dt, inp, dir, m);
+    if (this.diveBuf > 0) return this.startRoll(dt, inp, dir, m);
     if (!inp.crouchHeld && this.canStand()) { this.set('run'); return this.run(dt, inp, dir, m); }
     if (this.normal.y < 0.966) { this.startSlide(); return this.slide(dt, inp, dir, m); }
     v1.copy(dir).multiplyScalar(2.8 * m);
@@ -329,6 +593,7 @@ export class Player {
   private slide(dt: number, inp: Intent, dir: Vector3, m: number): void {
     const T = this.T, belly = this.state === 'belly';
     const stand = this.canStand();
+    if (this.diveBuf > 0 && inp.crouchHeld) return this.startRoll(dt, inp, dir, m);
     if (stand) {
       if (this.jumpBuf > 0) {
         return belly ? this.jump(dt, inp, dir, m, 'Rollout') : this.groundJump(dt, inp, dir, m);
@@ -363,6 +628,7 @@ export class Player {
   private poundLand(dt: number, inp: Intent, dir: Vector3, m: number) {
     this.vel.set(0, 0, 0);
     if (this.jumpBuf > 0) return this.jump(dt, inp, dir, m, 'Pound jump');
+    if (this.diveBuf > 0 && inp.crouchHeld) return this.startRoll(dt, inp, dir, m, true);
     if (this.stateTime > (m > 0 || this.diveBuf > 0 ? 0.12 : 0.24)) this.set('run');
     this.groundMove(dt);
   }
@@ -403,6 +669,7 @@ export class Player {
       if (!hit) this.coyote = this.T.coyoteTime;
       this.leaveGround(prevVy);
       if (this.state === 'slide' || this.state === 'run' || this.state === 'skid' || this.state === 'crouch' || this.state === 'poundLand') this.fall(true);
+      else if (this.state === 'roll') { this.move = 'Roll'; this.cuttable = false; this.gScale = 1; this.control = 1; this.set('ball'); }
       else if (this.state === 'belly') this.set('dive');
       return;
     }
@@ -444,7 +711,7 @@ export class Player {
    * if the platform slows or turns. Once clear, its speed becomes our own and ordinary air control applies.
    */
   private followLaunch(dt: number) {
-    if (this.state !== 'air' && this.state !== 'dive' && this.state !== 'glide' && this.state !== 'poundStart' && this.state !== 'pound') { this.launch = null; return; }
+    if (this.state !== 'air' && this.state !== 'dive' && this.state !== 'glide' && this.state !== 'poundStart' && this.state !== 'pound' && this.state !== 'ball') { this.launch = null; return; }
     if (this.launch && this.above(this.launch)) { this.launch.velocityAt(this.pos, dt, this.base).setY(0); return; }
     this.launch = null;
     this.vel.add(this.base);
@@ -482,6 +749,7 @@ export class Player {
   }
 
   private checkSpring() {
+    if (this.takeLauncher()) return true;
     for (const s of this.springs) {
       if (Math.abs(this.pos.y - s.pos.y) > 0.4 || Math.hypot(this.pos.x - s.pos.x, this.pos.z - s.pos.z) > s.radius) continue;
       const strong = this.state === 'pound' || this.state === 'poundLand';
@@ -630,16 +898,10 @@ export class Player {
       return this.startPound(dt, dir, m);
     }
 
-    if (!this.guideHop(dt, dir, m)) this.airSteer(dt, dir, m);
-
-    // Asymmetric gravity: normal rise, light apex, heavy fall, heavier still if jump is released early.
-    let g = T.gravity * this.gScale;
-    if (this.cuttable && !inp.jumpHeld) this.cut = true;
-    const hang = this.cuttable && !this.cut && Math.abs(this.vel.y) < T.apexSpeed;
-    if (this.vel.y > 0) g *= this.cut ? T.cutGravity : hang ? T.apexGravity : 1;
-    else g *= hang ? T.apexGravity : T.fallGravity;
-    this.fly(dt, g, T.maxFall);
-    if (this.grounded || this.state === 'steep') return;
+    if (!this.guideHop(dt, dir, m) && !this.guideBounce(dt, dir, m)) this.airSteer(dt, dir, m);
+    this.fly(dt, this.weight(inp), T.maxFall);
+    if (this.grounded || this.state === 'steep' || this.state === 'fling') return;
+    if (this.tryWallRun(dir, m)) return;
     if (this.vel.y < 1.5 && this.tryRail()) return;
     // Over a vent simply holding jump is enough, at any height.
     if (inp.jumpHeld && this.state === 'air' && this.vel.y < (this.glideArm > 0.05 ? 6 : 0) && this.lift() > 0) return this.openPoncho();
@@ -651,6 +913,15 @@ export class Player {
 
     if (this.vel.y < 4 && this.airTime > 0.05 && this.ledgeCool === 0 && T.ledgeGrab > 0 && this.tryLedge(dir, m)) return;
     if (this.vel.y < 0.5 && this.airTime > 0.1) this.tryWall(dir, m);
+  }
+
+  /** Asymmetric gravity: normal rise, light apex, heavy fall, heavier still if jump is released early. */
+  private weight(inp: Intent) {
+    const T = this.T, g = T.gravity * this.gScale;
+    if (this.cuttable && !inp.jumpHeld) this.cut = true;
+    const hang = this.cuttable && !this.cut && Math.abs(this.vel.y) < T.apexSpeed;
+    if (this.vel.y > 0) return g * (this.cut ? T.cutGravity : hang ? T.apexGravity : 1);
+    return g * (hang ? T.apexGravity : T.fallGravity);
   }
 
   private startPound(dt: number, dir: Vector3, m: number) {
@@ -732,6 +1003,8 @@ export class Player {
       this.dived = false;
       this.glideArm = 0;
       this.lastWall.set(0, 0, 0);
+      this.ranOn.set(0, 0, 0);
+      this.combo = 0;
       this.move = 'Rail grind';
       this.set('grind');
       this.rail = r;
@@ -852,6 +1125,7 @@ export class Player {
     this.sweep((this.vel.x + this.base.x * b) * dt, ((vy + next) / 2) * dt, (this.vel.z + this.base.z * b) * dt);
     // Judge by the speed we fell at, not what's left if the capsule already touched the floor.
     if (next > 0) return;
+    if (this.tryBounce()) return;
     const hit = this.probe(Math.max(STEP, -next * dt + 0.06), 0);
     if (!hit) return;
     this.vel.y = Math.min(this.vel.y, next);
@@ -875,6 +1149,8 @@ export class Player {
     this.ground = hit.body;
     this.attached = null;
     this.lastWall.set(0, 0, 0);
+    this.ranOn.set(0, 0, 0);
+    this.combo = 0;
     this.normal.copy(hit.normal);
     this.groundVy = 0;
     const slope = hit.normal.y < 0.97;
@@ -888,20 +1164,24 @@ export class Player {
       } else { this.vel.set(0, 0, 0); this.set('poundLand'); }
       return;
     }
-    if (was === 'dive' || this.crouchBuf > 0) {
+    if (was === 'dive' || was === 'ball' || this.crouchBuf > 0) {
       if (slope) this.vel.addScaledVector(hit.normal, -Math.min(0, this.vel.dot(hit.normal)));
     }
     this.vel.y = 0;
     if (this.checkSpring()) return;
     this.emit('land', clamp(impact / this.T.maxFall, 0, 1), this.move);
     if (this.chain > 0 && this.move !== 'Fall') this.chainT = this.T.chainWindow;
-    this.set(was === 'dive' ? 'belly' : 'run');
+    this.set(was === 'dive' ? 'belly' : was === 'ball' ? 'roll' : 'run');
+    // Keep holding crouch through a long jump and you land rolling.
+    if (this.move === 'Long jump' && this.heldCrouch) this.enterRoll();
   }
 
   private pound(dt: number, dir: Vector3, m: number) {
     const T = this.T;
     this.airTime += dt;
-    if (this.diveBuf > 0) return this.dive(dt, IDLE, dir, m);
+    // Pressed a moment before impact with crouch held, dive is meant for the roll out of it.
+    const early = this.heldCrouch && this.state === 'pound' && this.world.raycast(v2.copy(this.pos).setY(this.pos.y + 0.2), DOWN, 0.2 + T.poundSpeed * 0.08);
+    if (this.diveBuf > 0 && !early) return this.dive(dt, IDLE, dir, m);
     this.vel.x = this.vel.z = this.base.x = this.base.z = 0;
     if (this.state === 'poundStart') {
       this.vel.y = 0;

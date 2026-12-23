@@ -38,6 +38,8 @@ export class Game {
     this.player.hooks = level.hooks;
     this.player.vents = level.vents;
     this.player.rails = level.rails;
+    this.player.drones = level.drones;
+    this.player.launchers = level.launchers;
     this.moveHooks();
     this.moveHooks();
     this.player.events = this.events;
@@ -48,11 +50,16 @@ export class Game {
     this.time += TICK;
     for (const m of this.level.movers) m.body.advance(this.time);
     this.moveHooks();
-    const p = this.player;
+    for (const d of this.level.drones) {
+      d.prev.copy(d.pos);
+      d.motion?.(this.time, d);
+      d.down = Math.max(0, d.down - TICK); d.hit = Math.max(0, d.hit - TICK * 3);
+    }
+    const p = this.player, was = p.pos.clone();
     p.step(TICK, intent);
-    if (p.pos.y < this.killY()) this.respawn();
+    if (p.state !== 'fling' && p.pos.y < this.killY()) this.respawn();
     else this.burn();
-    this.trial(p.prev, p.pos);
+    this.trial(was, p.pos);
   }
 
   private moveHooks() {

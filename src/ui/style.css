@@ -30,7 +30,7 @@ button:hover { background: #fff; }
 #telemetry dt { opacity: .7; } #telemetry dd { margin: 0; }
 #touch button { position: absolute; width: 84px; height: 84px; border-radius: 50%; padding: 0; background: #fff6e6c8; touch-action: none; }
 #tJump { right: 24px; bottom: 34px; width: 100px !important; height: 100px !important; background: #f0503cd8 !important; color: #fff; }
-#tDive { right: 132px; bottom: 26px; } #tCrouch { right: 32px; bottom: 146px; } #tLasso { right: 124px; bottom: 122px; }
+#tDive { right: 132px; bottom: 26px; } #tCrouch { right: 32px; bottom: 146px; } #tLasso { right: 124px; bottom: 122px; } #tRoll { right: 218px; bottom: 62px; }
 
 #menu { position: fixed; inset: 0; overflow: auto; display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 620px); gap: 28px 56px; align-content: center; justify-content: center;
   padding: calc(28px + env(safe-area-inset-top)) 28px calc(28px + env(safe-area-inset-bottom)); background: linear-gradient(90deg, #17323df5, #17323dd9); color: var(--cream); }

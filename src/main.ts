@@ -140,6 +140,7 @@ input.bindTouchButton($('tJump'), 'jump');
 input.bindTouchButton($('tDive'), 'dive');
 input.bindTouchButton($('tCrouch'), 'crouch');
 input.bindTouchButton($('tLasso'), 'lasso');
+input.bindTouchRoll($('tRoll'));
 canvas.addEventListener('wheel', (e) => {
   settings.distance = Math.max(4, Math.min(14, settings.distance * (1 + Math.sign(e.deltaY) * 0.06)));
   camera.distance = settings.distance;
@@ -196,6 +197,11 @@ function react(e: GameEvent) {
       if (e.type === 'spring') { fx.ring(e.pos, 2.2); input.rumble(0.3, 0.6, 120); }
       break;
     case 'lasso': lassoUses++; hero.kick(4); hero.onMove('Lasso'); input.rumble(0.2, 0.5, 70); break;
+    case 'wallrun': hero.kick(3); call('Wall run'); fx.burst(e.pos.clone().addScaledVector(p.wallN, -0.3), 5, 1.5, 0.11); input.rumble(0.2, 0.4, 80); break;
+    case 'roll': hero.kick(-6 * e.power); call(e.move!); fx.burst(e.pos, 8, 3, 0.14); break;
+    case 'bonk': hero.kick(-12 * e.power); fx.burst(e.pos.clone().setY(e.pos.y + 0.5), 8, 4, 0.13); camera.shake(e.power * 0.6); input.rumble(0.6 * e.power + 0.2, 0.3, 100); break;
+    case 'bounce': hero.kick(-10); hero.onMove('Bounce'); fx.burst(e.pos, 10, 4, 0.13); fx.ring(e.pos, 1.7); call(e.power > 1 ? `Bounce × ${e.power}` : 'Bounce'); input.rumble(0.4, 0.5, 90); break;
+    case 'fling': hero.kick(9); hero.onMove('Launch'); fx.burst(e.pos, 14, 5, 0.16); fx.ring(e.pos, 2.6); camera.shake(0.3); input.rumble(0.6, 0.6, 200); break;
     case 'glide': hero.kick(3.5); call('Glide'); break;
     case 'grind': hero.onMove('Rail grind'); hero.kick(-9); fx.burst(e.pos, 7, 3, 0.09); call('Rail grind'); input.rumble(0.3, 0.6, 100); break;
     case 'dive': hero.onMove('Dive'); fx.burst(e.pos, 6, 2, 0.14); call('Dive'); break;
@@ -316,6 +322,14 @@ function update(real: number) {
     const s = p.state, back = new Vector3(-p.vel.x * 0.12, 0.7, -p.vel.z * 0.12);
     if (s === 'skid' || ((s === 'slide' || s === 'belly') && p.speed > 4) || s === 'steep') fx.puff(drawn.clone().setY(drawn.y + 0.08), back, 0.17, 0.4);
     else if (s === 'wall' && p.vel.y < -1) fx.puff(drawn.clone().addScaledVector(p.wallN, -0.34).setY(drawn.y + 0.9), new Vector3(p.wallN.x, 0.8, p.wallN.z), 0.1, 0.35);
+  }
+  if (dt > 0 && ((p.state === 'roll' && p.speed > 3) || p.state === 'wallrun')) {
+    scrape += dt;
+    if (scrape > (p.state === 'roll' ? 0.1 : 0.13)) {
+      scrape = 0;
+      sound.play(p.state === 'roll' ? 'rumble' : 'step', '', Math.min(1, p.speed / tuning.rollMax));
+      fx.puff(drawn.clone().addScaledVector(p.state === 'roll' ? new Vector3() : p.wallN, -0.3).setY(drawn.y + 0.1), new Vector3(-p.vel.x * 0.1, 0.9, -p.vel.z * 0.1), 0.15, 0.4);
+    }
   }
   if (p.state === 'grind' && dt > 0) {
     const r = () => Math.random() - 0.5;

@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, CapsuleGeometry, Color, DoubleSide, Group, Mesh, MeshStandardMaterial, Object3D, SphereGeometry, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, CapsuleGeometry, Color, DoubleSide, Group, Mesh, MeshStandardMaterial, Object3D, SphereGeometry, TorusGeometry, Vector3 } from 'three';
 import type { Player } from '../sim/player';
 
 const TAU = Math.PI * 2;
@@ -22,6 +22,9 @@ export class Character {
 
   private poncho!: BufferGeometry;
   private spread = 0;
+  private twigs = new Group();
+  private curl = 0;
+  private tumbleA = 0;
   private yaw = 0;
   private phase = 0;
   private squash = 1;
@@ -63,10 +66,25 @@ export class Character {
       this.feet.push(add(this.body, ball, dark, [s * 0.16, -0.68, 0], [0.12, 0.1, 0.19]));
     }
     this.buildPoncho();
+    this.buildTwigs();
     // The pivot sits at the waist so flips turn around the body's centre.
     this.spin.position.y = 0.78;
     this.spin.add(this.body);
     this.root.add(this.spin);
+  }
+
+  /** The tumbleweed: a loose ball of hoops that gathers round you when you roll. */
+  private buildTwigs() {
+    const m = new MeshStandardMaterial({ color: 0xb5823f, roughness: 0.95 });
+    this.mats.push(m);
+    for (let i = 0; i < 11; i++) {
+      const h = new Mesh(new TorusGeometry(0.44 + (i % 3) * 0.035, 0.02, 5, 26), m);
+      h.rotation.set(i * 1.9, i * 2.7, i * 0.8);
+      h.position.set(Math.sin(i * 3) * 0.04, Math.cos(i * 5) * 0.04, Math.sin(i * 7) * 0.04);
+      h.castShadow = true;
+      this.twigs.add(h);
+    }
+    this.spin.add(this.twigs);
   }
 
   /** A ring of cloth from the neck: a cape at rest, a canopy when gliding. */
@@ -102,7 +120,7 @@ export class Character {
       for (let i = 0; i < SEG; i++) {
         const a = (i / SEG) * TAU, s = Math.sin(a), c = Math.cos(a);
         const flap = Math.sin(this.idle * (9 + k * 8) + a * 3 + t * 3) * t * (0.012 + 0.05 * k + 0.02 * p.speed / 15);
-        const wide = 0.17 + t * (0.27 + 0.1 * air + k * 0.85), deep = 0.17 + t * (0.2 + 0.1 * air + k * 0.45);
+        const wide = 0.17 + t * (0.27 + 0.1 * air + k * 0.85) * (1 - this.curl * 0.6), deep = 0.17 + t * (0.2 + 0.1 * air + k * 0.45) * (1 - this.curl * 0.5);
         const y = 0.25 - t * t * (0.36 - air * 0.55 - k * 0.4) + flap - k * t * t * s * s * 0.12;
         pos.setXYZ(r * SEG + i, s * wide, y + (c < 0 ? -c * back * t * 0.22 : 0), c * deep - (c < 0.2 ? back * t * 0.38 : 0));
       }
@@ -128,6 +146,9 @@ export class Character {
     else if (move === 'Side flip') this.tumble('z', 1, 0.62);
     else if (move === 'Swing jump') this.tumble('x', 1, 0.55);
     else if (move === 'Rail jump') this.tumble('y', 1, 0.42);
+    else if (move === 'Bounce') this.tumble('x', 1, 0.5);
+    else if (move === 'Launch') this.tumble('x', 3, 1.2);
+    else if (move === 'Wall kick') this.tumble('y', 1, 0.36);
     else if (move === 'Rollout') this.tumble('x', 1, 0.42);
     else if (move === 'Pound jump') this.tumble('y', 2, 0.9);
     else if (move === 'Spring') this.tumble('y', 1, 0.7);
@@ -240,6 +261,20 @@ export class Character {
       swingRoll = clamp(-turn * 3.2, -0.5, 0.5);
       H = [[-0.62, 0.16 + w, -0.08], [0.6, 0.2 - w, 0.14]];
       F = [[-0.03, -0.5, 0.3], [0.04, -0.48, -0.22]];
+    } else if (s === 'roll' || s === 'ball') {
+      drop = -0.3;
+      H = [[-0.2, 0.02, 0.24], [0.2, 0.02, 0.24]]; F = [[-0.14, -0.3, 0.2], [0.14, -0.3, 0.2]];
+    } else if (s === 'wallrun') {
+      // Feet on the wall, body leaning out from it.
+      const c = Math.cos(p.facing), n = Math.sin(p.facing), wall = Math.sign(p.wallN.x * c - p.wallN.z * n) || 1;
+      this.phase = (this.phase + (sp * dt) / 2.3) % 1;
+      const a = this.phase * TAU, foot = (o: number): P3 => [-wall * 0.2, -0.62 + Math.max(0, Math.cos(a + o)) * 0.3, Math.sin(a + o) * 0.42];
+      swingRoll = -wall * 0.5; pitch = 0.18; rate = 60;
+      F = [foot(0), foot(Math.PI)];
+      H = [[-0.46, 0.08, Math.sin(a) * 0.35], [0.46, 0.08, -Math.sin(a) * 0.35]];
+    } else if (s === 'fling') {
+      pitch = 0.5;
+      H = [[-0.5, 0.3, -0.2], [0.5, 0.3, -0.2]]; F = [[-0.15, -0.66, -0.2], [0.15, -0.6, -0.3]];
     } else if (s === 'mantle') {
       pitch = 0.5;
       H = [[-0.34, 0.05, 0.34], [0.34, 0.05, 0.34]]; F = [[-0.15, -0.6, -0.1], [0.15, -0.35, 0.25]];
@@ -277,8 +312,15 @@ export class Character {
       const e = 1 - (1 - this.flipT) ** 1.7;
       this.flip = this.flipFrom * e;
     } else this.flip = 0;
+    const curled = s === 'roll' || s === 'ball';
+    this.curl = damp(this.curl, curled ? 1 : 0, 18, dt);
+    // Rolls exactly as far as it travels. On uncurling, finish the turn rather than unwinding it.
+    if (curled) this.tumbleA = (this.tumbleA + (sp * dt) / 0.48) % TAU;
+    else this.tumbleA = this.tumbleA > 0.01 ? Math.min(TAU, this.tumbleA + 16 * dt) % TAU : 0;
+    this.twigs.scale.setScalar(Math.max(0.001, this.curl));
+    this.twigs.visible = this.curl > 0.03;
     this.spin.rotation.set(
-      this.pitch + this.lean + (this.flipAxis === 'x' ? this.flip : 0),
+      this.pitch + this.lean + this.tumbleA + (this.flipAxis === 'x' ? this.flip : 0),
       this.flipAxis === 'y' ? this.flip : 0,
       this.roll + (this.flipAxis === 'z' ? this.flip : 0),
     );

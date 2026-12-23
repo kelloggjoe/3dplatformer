@@ -29,6 +29,7 @@ export class OrbitCamera {
   private fallTilt = 0;
   private lift = 0;
   private trauma = 0;
+  private bank = 0;
   private time = 0;
 
   snap(p: Vector3, yaw?: number) {
@@ -57,17 +58,17 @@ export class OrbitCamera {
       this.yaw = wrap(this.yaw + d * (1 - Math.exp(-14 * dt)));
       this.pitch = damp(this.pitch, 0.32, 10, dt);
       if (Math.abs(d) < 0.02) this.recentre = false;
-    } else if (speed > 1 && p.state !== 'wall' && p.state !== 'ledge' && p.state !== 'swing' && p.move !== 'Wall jump') {
+    } else if (speed > 1 && p.state !== 'wall' && p.state !== 'ledge' && p.state !== 'swing' && p.move !== 'Wall jump' && p.move !== 'Wall kick') {
       const d = wrap(Math.atan2(vx, vz) - this.yaw);
       // sin() is zero running toward the camera, so it never whips round on a retreat.
-      const pull = Math.sin(d) * Math.min(1.4, speed / p.T.runSpeed) * this.follow * (p.state === 'grind' ? 3.6 : 2.1);
+      const pull = Math.sin(d) * Math.min(1.4, speed / p.T.runSpeed) * this.follow * (p.state === 'grind' || p.state === 'roll' ? 3.6 : 2.1);
       this.yaw = wrap(this.yaw + pull * smooth(0.5, 1.8, this.idle) * dt);
     }
 
     // ── Focus: tight sideways, lazy vertically ──
     this.focus.x = damp(this.focus.x, pos.x, 22, dt);
     this.focus.z = damp(this.focus.z, pos.z, 22, dt);
-    const settled = p.grounded || p.state === 'wall' || p.state === 'ledge' || p.state === 'mantle' || p.state === 'steep' || p.state === 'glide' || p.state === 'grind';
+    const settled = p.grounded || p.state === 'wall' || p.state === 'ledge' || p.state === 'mantle' || p.state === 'steep' || p.state === 'glide' || p.state === 'grind' || p.state === 'wallrun' || p.state === 'fling';
     const rise = pos.y - this.focus.y;
     // How far a jump may rise before the view follows; less when the camera is close.
     const slack = Math.min(2.7, this.arm * 0.33);
@@ -125,6 +126,9 @@ export class OrbitCamera {
 
     this.cam.position.copy(pivot).addScaledVector(back, this.arm);
     this.cam.lookAt(pivot);
+    // Lean away from the wall being run on.
+    this.bank = damp(this.bank, p.state === 'wallrun' ? 0.13 * (p.wallN.x * side.x + p.wallN.z * side.z) : 0, 7, dt);
+    this.cam.rotateZ(this.bank);
     this.trauma = Math.max(0, this.trauma - dt * 2.2);
     const s = this.trauma ** 2 * this.shakeScale, t = this.time * 38;
     this.cam.rotateZ(Math.sin(t * 1.1) * 0.02 * s);
