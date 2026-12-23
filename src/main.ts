@@ -10,6 +10,7 @@ import ghosts from './sim/ghosts.json';
 import { buildLevel } from './sim/level';
 import { IDLE, type GameEvent } from './sim/player';
 import { DEFAULTS, type Tuning } from './sim/tuning';
+import { buildSounds, jukebox } from './ui/sounds';
 import { StoryUI } from './ui/story';
 import { Menu } from './ui/menu';
 import { buildOptions, buildPanel, load, save, SETTINGS, type Settings } from './ui/panel';
@@ -214,7 +215,7 @@ $('wipe').onclick = () => {
 $('endBtn').onclick = () => { $('end').hidden = true; setPlaying(true); };
 $('pauseBtn').onclick = () => setPlaying(false);
 buildOptions($('options'), settings, () => { applySettings(); }, () => toggleTune(true));
-list.onOpen = (id) => { calm(); if (id === 'optionsPane') buildOptions($('options'), settings, () => applySettings(), () => toggleTune(true)); };
+list.onOpen = (id) => { calm(); if (id === 'soundsPane') buildSounds($('sounds'), sound); if (id === 'optionsPane') buildOptions($('options'), settings, () => applySettings(), () => toggleTune(true)); };
 list.onMove = () => sound.play('menu');
 addEventListener('blur', () => { if (playing && panel.hidden && input.device !== 'gamepad') setPlaying(false); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && playing) setPlaying(false); sound.rest(document.hidden); });
@@ -571,6 +572,9 @@ function frame(now: number) {
 let hush = 0, step = 0;
 function band(real: number) {
   const a = story(); hush = Math.max(0, hush - real);
+  // Listening to one thing at a time.
+  if (!playing && !$('soundsPane').hidden && list.open) { const j = jukebox.on; music.update(real, sound.ctx, { hub: j?.hub ?? Math.max(0, music.song), boss: !!j?.boss, far: false, level: j ? 1 : 0 }); return; }
+  jukebox.on = null;
   music.update(real, sound.ctx, { hub: a ? a.hub.index : 0, boss: !!a && a.mode === 'fight', far: !playing, level: film ? 0 : !playing ? 0.55 : cheer || hush > 0 ? 0.12 : a?.talk ? 0.6 : 1 });
 }
 function draw() {

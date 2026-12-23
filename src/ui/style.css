@@ -136,3 +136,6 @@ kbd { font: 700 15px/1 var(--t); background: var(--cream); color: var(--ink); bo
 @media (prefers-reduced-motion: reduce) { #talk, #talk.done i { animation: none; } }
 @media (max-height: 560px) { #talk { min-height: 92px; padding: 26px 24px 16px; bottom: calc(14px + env(safe-area-inset-bottom)); } #talkText { font-size: 18px; } #talkName { font-size: 21px; top: -18px; } }
 #hud.cine #skip { bottom: calc(8px + env(safe-area-inset-bottom)); }
+
+/* For listening to one sound at a time. */
+#sounds h3 { font: 700 22px/1 var(--t); margin: 22px 0 6px; } .sound { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 0; border-top: 1px solid #ffffff22; } .sound > div { flex: 1 1 200px; } .sound b { display: block; font-size: 16px; } .sound small { opacity: .75; font-size: 14px; } .sound button { min-height: 38px; padding: 0 13px; font-size: 16px; } .sound button:active { background: var(--sun); }
