@@ -168,6 +168,8 @@ function toggleTune(open = panel.hidden) {
 let lastPause = 0;
 input.onCommand = (c) => {
   if (c === 'pause') {
+    // On the title there's nothing to go back to.
+    if (!playing && !everPlayed && panel.hidden) { list.back(); return; }
     if (!panel.hidden) return toggleTune(false);
     // Browsers may both release the lock and send Escape; only act once.
     if (performance.now() - lastPause < 250) return;
@@ -178,11 +180,12 @@ input.onCommand = (c) => {
   } else if (c === 'confirm') { if (!$('end').hidden) $('endBtn').click(); else if (!menu.hidden) list.confirm(); }
   else if (c === 'back') { if (!menu.hidden) list.back(); }
   else if (c === 'up' || c === 'down') { if (!menu.hidden) list.move(c === 'up' ? -1 : 1); }
-  else if (c === 'tune') toggleTune();
-  else if (c === 'restart' && film) return;
-  else if (c === 'restart' && story()) { if (playing) (story()!.mode === 'fight' ? story()!.retry() : story()!.home()); }
+  else if (c === 'left' || c === 'right') { if (!menu.hidden) list.side(c === 'left' ? -1 : 1); }
+  else if (c === 'tune') { if (playing) toggleTune(); }
+  else if ((c === 'restart' || c === 'trial') && film) return;
+  else if ((c === 'restart' || c === 'trial') && story()) { if (playing) (story()!.mode === 'fight' ? story()!.retry() : story()!.home()); }
   else if (c === 'restart') { if (!game.course) toGym(); else if (game.running) game.respawn(); else startCourse(game.course); }
-  else if (c === 'trial' && playing && !story()) startCourse(game.course);
+  else if (c === 'trial' && playing) startCourse(game.course);
   else if (c === 'recenter') camera.recenter();
 };
 $('play').onclick = () => setPlaying(true);
@@ -194,10 +197,11 @@ $('talk').onclick = () => story()?.next();
 canvas.addEventListener('pointerdown', () => { if (playing && !input.locked) story()?.next(); });
 $('homeBtn').onclick = () => { setPlaying(true); story()?.home(); };
 let sure = false;
+const calm = () => { sure = false; $('wipe').textContent = 'Start over'; };
+$('wipe').onblur = calm;
 $('wipe').onclick = () => {
   if (!sure) { sure = true; $('wipe').textContent = 'Really erase every hat?'; return; }
-  sure = false;
-  $('wipe').textContent = 'Start over';
+  calm();
   Object.assign(progress, fresh());
   keep();
   everPlayed = false;
@@ -210,10 +214,10 @@ $('wipe').onclick = () => {
 $('endBtn').onclick = () => { $('end').hidden = true; setPlaying(true); };
 $('pauseBtn').onclick = () => setPlaying(false);
 buildOptions($('options'), settings, () => { applySettings(); }, () => toggleTune(true));
-list.onOpen = (id) => { if (id === 'optionsPane') buildOptions($('options'), settings, () => applySettings(), () => toggleTune(true)); };
+list.onOpen = (id) => { calm(); if (id === 'optionsPane') buildOptions($('options'), settings, () => applySettings(), () => toggleTune(true)); };
 list.onMove = () => sound.play('menu');
 addEventListener('blur', () => { if (playing && panel.hidden && input.device !== 'gamepad') setPlaying(false); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && playing) setPlaying(false); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && playing) setPlaying(false); sound.rest(document.hidden); });
 input.bindTouchButton($('tJump'), 'jump');
 input.bindTouchButton($('tDive'), 'dive');
 input.bindTouchButton($('tCrouch'), 'crouch');
@@ -570,7 +574,7 @@ function band(real: number) {
   music.update(real, sound.ctx, { hub: a ? a.hub.index : 0, boss: !!a && a.mode === 'fight', far: !playing, level: film ? 0 : !playing ? 0.55 : cheer || hush > 0 ? 0.12 : a?.talk ? 0.6 : 1 });
 }
 function draw() {
-  if (!playing && $('end').hidden) { title.render(view.renderer, step); list.hints(input.device); return; }
+  if (!playing && $('end').hidden) { title.render(view.renderer, step); list.hints(input.device, !!everPlayed); return; }
   view.renderer.render(film && !film.outside ? film.set : view.scene, camera.cam);
 }
 

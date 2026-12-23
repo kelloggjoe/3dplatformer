@@ -108,7 +108,7 @@ const KINDS: Record<string, (q: Prop, hub: HubLevel) => Drawn> = {
     mesh(root, can, mat(INK), [0, 0.03, 0], [0.8, 0.06, 0.8]).castShadow = false;
     const ring = new THREE.Mesh(new THREE.RingGeometry(1.25, 1.5, 40).rotateX(-Math.PI / 2), flat(GOLD, 0.8));
     ring.position.y = 0.03;
-    const beam = mesh(root, new THREE.CylinderGeometry(0.2, 0.2, 18, 12, 1, true), glowMat, [0, 10, 0]);
+    const beam = mesh(root, new THREE.CylinderGeometry(0.42, 0.2, 1.7, 12, 1, true), glowMat, [0, 2, 0]);
     beam.castShadow = false;
     root.add(post, ring);
     return { root, sync: (p, t) => { post.position.y = -0.95 * p.a; ring.visible = beam.visible = p.a < 0.5; ring.scale.setScalar(1 + Math.sin(t * 5) * 0.06); lit.emissiveIntensity = p.a < 0.5 ? 0.5 : 0; } };
@@ -218,7 +218,6 @@ const KINDS: Record<string, (q: Prop, hub: HubLevel) => Drawn> = {
   vulture: () => boss(),
   spark() {
     const root = new THREE.Group(), core = mesh(root, new THREE.IcosahedronGeometry(0.45), new THREE.MeshBasicMaterial({ color: 0xfff1b0 })), hot = mesh(root, new THREE.IcosahedronGeometry(0.8), new THREE.MeshBasicMaterial({ color: 0xff7a1c, transparent: true, opacity: 0.6 }));
-    const beam = mesh(root, new THREE.CylinderGeometry(0.25, 0.25, 20, 12, 1, true), glowMat, [0, 10, 0]); beam.castShadow = false;
     return { root, sync: (_, t) => { core.rotation.set(t * 9, t * 13, 0); hot.rotation.set(-t * 11, t * 7, t * 5); hot.scale.setScalar(1 + Math.sin(t * 31) * 0.25); } };
   },
   fuse(q) {

@@ -43,7 +43,7 @@ export function tumble(k: HubKit, o: Race): Track {
   for (const s of o.wires ?? []) k.laser(at(s, -half - 0.4, 0.55), at(s, half + 0.4, 0.55));
 
   // How to roll, for anybody who has forgotten.
-  k.prop('teach', S.P(-5.5, -half - 1.3), 0.85, h + Math.PI - 0.75).a = 0;
+  k.prop('teach', S.P(-5.5, -half - 1.3), 0.85, h + Math.PI - 0.75).a = 4;
 
   const button = S.P(-5), start = S.P(-8), red = k.prop('bigred', button, 1, h), gate = k.prop('startgate', S.P(0), half, h), rival = k.prop('tumbler', at(3, half * 0.5), 1, h);
   k.prop('finish', at(L), half, dir(L)); const marks = k.prop('chevrons', V(0, 0, 0), half); marks.path = [];

@@ -20,6 +20,9 @@ export class Sound {
     } catch { this.ctx = null; }
   }
 
+  /** Nobody's looking, so nobody's listening. */
+  rest(on: boolean) { if (this.ctx) void (on ? this.ctx.suspend() : this.ctx.resume()); }
+
   private tone(f0: number, f1: number, dur: number, gain: number, type: OscillatorType = 'triangle', delay = 0) {
     const c = this.ctx;
     if (!c || this.volume === 0) return;

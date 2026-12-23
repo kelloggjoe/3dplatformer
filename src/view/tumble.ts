@@ -47,6 +47,10 @@ function lesson(x: X, n: number, d: keyof typeof KEYS) {
     // Crouch, dive, and you're a tumbleweed, under a door.
     if (d === 'touch') { him(x, 170, 262); key(x, 170, 326, K.roll); } else { him(x, 112, 262, 0, 0.66); key(x, 112, 326, K.crouch); line(x, 9, '#2a1c30', 192, 326, 222, 326); line(x, 9, '#2a1c30', 207, 311, 207, 341); him(x, 268, 250, 1.2); key(x, 290, 326, K.dive); }
     arrow(x, 388, 180); weed(x, 536, 196, 62); x.fillStyle = '#7a4a30'; x.fillRect(646, 60, 20, 204); x.fillRect(640, 52, 110, 22); x.fillStyle = '#d2402c'; x.fillRect(650, 74, 14, 104); line(x, 8, '#2a1c30', 700, 96, 700, 150); line(x, 8, '#2a1c30', 686, 136, 700, 152, 714, 136);
+  } else if (n === 4) {
+    // The same to start, and again to go faster.
+    if (d === 'touch') { him(x, 130, 262, 0, 0.66); key(x, 130, 326, K.roll); } else { him(x, 92, 262, 0, 0.66); key(x, 92, 326, K.crouch); line(x, 9, '#2a1c30', 172, 326, 202, 326); line(x, 9, '#2a1c30', 187, 311, 187, 341); him(x, 236, 250, 1.2, 0.78); key(x, 258, 326, K.dive); }
+    arrow(x, 362, 200); weed(x, 456, 204, 50); arrow(x, 548, 200); weed(x, 678, 196, 62); for (let i = 0; i < 3; i++) line(x, 8, '#d2402c', 572 - i * 4, 226 + i * 16 - 60, 604 - i * 4, 226 + i * 16 - 60); key(x, 640, 326, d === 'touch' ? K.roll : K.dive);
   } else if (n === 1) {
     him(x, 110, 262); arrow(x, 196, 200); key(x, 110, 326, K.jump);
     line(x, 6, '#c89050', 420, 50, 316, 134); x.lineWidth = 11; x.strokeStyle = '#e8a020'; x.beginPath(); x.arc(424, 42, 22, 0, 7); x.stroke(); him(x, 282, 218, 0.3, 1, true); key(x, 300, 326, K.lasso);
@@ -79,6 +83,17 @@ export const TUMBLE: Record<string, (q: Prop) => Drawn> = {
     const lamps = [-1.2, 0, 1.2].map((x) => put(root, new THREE.SphereGeometry(0.46, 14, 10), new THREE.MeshBasicMaterial({ color: 0x4a2a30 }), [-x, 4.6, -0.36]));
     const arms = [-1, 1].map((s) => { const g = new THREE.Group(); g.position.set(s * w, 1.25, 0); root.add(g); for (let i = 0; i < 5; i++) put(g, B(w / 5, 0.36, 0.2), cel(i % 2 ? CREAM : RED), [-s * (i + 0.5) * (w / 5), 0, 0]); fuse(g); return { g, s }; });
     return { root, sync: (p) => { lamps.forEach((m, i) => (m.material as THREE.MeshBasicMaterial).color.setHex(p.b >= 4 ? 0x5aff8a : i < p.b ? 0xff3a20 : 0x4a2a30)); arms.forEach(({ g, s }) => { g.rotation.z = -s * p.a * 1.45; }); } };
+  },
+  /** A finger post by the start: rope that way, rolling that way. */
+  way() {
+    const root = new THREE.Group(), wood = cel(WOOD), dark = cel(0x7c5230); put(root, B(0.24, 3.5, 0.24), dark, [0, 1.75, 0]);
+    for (const s of [-1, 1]) {
+      const v = new THREE.Shape(); v.moveTo(0.1, -0.42); v.lineTo(1.7, -0.42); v.lineTo(2.2, 0); v.lineTo(1.7, 0.42); v.lineTo(0.1, 0.42);
+      const y = s < 0 ? 3 : 2.05, g = new THREE.Group(); g.position.set(0, y, 0.16); root.add(g); const m = put(g, new THREE.ExtrudeGeometry(v, { depth: 0.12, bevelEnabled: false }), wood); if (s < 0) { m.scale.x = -1; (m.material as THREE.Material).side = THREE.DoubleSide; }
+      const art = canvas(128, 128, (x) => { x.clearRect(0, 0, 128, 128); if (s > 0) { x.fillStyle = '#fbe6bd'; x.beginPath(); x.arc(64, 64, 60, 0, 7); x.fill(); weed(x, 64, 64, 42); } else { x.lineCap = 'round'; x.strokeStyle = '#fbe6bd'; x.lineWidth = 13; x.beginPath(); x.ellipse(50, 40, 42, 22, -0.15, 0, 7); x.stroke(); x.beginPath(); x.moveTo(84, 54); x.bezierCurveTo(124, 72, 34, 76, 62, 98); x.quadraticCurveTo(76, 110, 108, 100); x.stroke(); } });
+      put(g, new THREE.PlaneGeometry(0.74, 0.74), new THREE.MeshBasicMaterial({ map: art, transparent: true, depthWrite: false }), [s * 0.95, 0, 0.13]).castShadow = false;
+    }
+    return { root, sync: () => {} };
   },
   finish(q) {
     const root = new THREE.Group(), w = q.size + 0.9, post = cel(WOOD), still = new THREE.Group(), tex = chequer(18, 2); root.add(still);
@@ -175,7 +190,7 @@ export const TUMBLE: Record<string, (q: Prop) => Drawn> = {
   teach(q) {
     const root = new THREE.Group(), still = new THREE.Group(), wood = cel(WOOD), dark = cel(0x7c5230), n = q.a; root.add(still);
     // The ones over a stand are high enough to walk under. The other is up on a roof.
-    root.scale.setScalar(q.size); const up = n > 1 ? 1.6 : 4.4; for (const s of [-1, 1]) put(still, B(0.24, up + 1.2, 0.24), dark, [s * 1.66, (up + 1.2) / 2, -0.1]); put(still, B(4.9, 2.6, 0.16), wood, [0, up, 0]); put(still, B(5.2, 0.24, 0.34), dark, [0, up + 1.36, 0]); fuse(still);
+    root.scale.setScalar(q.size); const up = n === 2 || n === 3 ? 1.6 : 4.4; for (const s of [-1, 1]) put(still, B(0.24, up + 1.2, 0.24), dark, [s * 1.66, (up + 1.2) / 2, -0.1]); put(still, B(4.9, 2.6, 0.16), wood, [0, up, 0]); put(still, B(5.2, 0.24, 0.34), dark, [0, up + 1.36, 0]); fuse(still);
     const c = canvas(768, 384, (x) => lesson(x, n, prompts.device)), face = put(root, new THREE.PlaneGeometry(4.6, 2.3), new THREE.MeshBasicMaterial({ map: c }), [0, up, 0.1]); face.castShadow = false;
     let shown = prompts.device;
     return { root, sync: () => { if (shown === prompts.device) return; shown = prompts.device; const x = (c.image as HTMLCanvasElement).getContext('2d')!; x.clearRect(0, 0, 768, 384); lesson(x, n, shown); c.needsUpdate = true; } };

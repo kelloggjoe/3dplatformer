@@ -21,7 +21,7 @@ export class Input {
   /** Raw stick in camera space: x right, y forward. */
   stick = { x: 0, y: 0 };
   held: Record<Button, boolean> = { jump: false, crouch: false, dive: false, lasso: false };
-  /** One-shot commands for the app: 'pause', 'tune', 'restart', 'trial', 'recenter', and in a menu 'up', 'down', 'confirm', 'back'. */
+  /** One-shot commands for the app: 'pause', 'tune', 'restart', 'trial', 'recenter', and in a menu 'up', 'down', 'left', 'right', 'confirm', 'back'. */
   onCommand: (c: string) => void = () => {};
 
   private keys = new Set<string>();
@@ -33,6 +33,8 @@ export class Input {
   private padHeld = new Set<Button>();
   private leant = 0;
   private repeat = 0;
+  private sided = 0;
+  private sideRepeat = 0;
   private lookX = 0;
   private lookY = 0;
   private drag: number | null = null;
@@ -44,6 +46,9 @@ export class Input {
     addEventListener('keydown', (e) => {
       const typing = (e.target as HTMLElement).matches?.('input[type=text],textarea,select');
       if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+      this.device = 'keyboard';
+      // In a menu Tab does what Tab does.
+      if (e.code === 'Tab' && !this.enabled) return;
       if (e.code === 'Tab' || e.code === 'Backquote') { e.preventDefault(); if (!e.repeat) this.onCommand('tune'); return; }
       if (e.code === 'Escape' || e.code === 'KeyP') { if (!e.repeat) this.onCommand('pause'); return; }
       if (!this.enabled) return;
@@ -180,6 +185,9 @@ export class Input {
       const lean = s.y > 0.5 ? -1 : s.y < -0.5 ? 1 : 0; this.repeat -= dt;
       if (!this.enabled && lean && (lean !== this.leant || this.repeat <= 0)) { this.repeat = lean !== this.leant ? 0.38 : 0.13; this.onCommand(lean < 0 ? 'up' : 'down'); }
       this.leant = lean;
+      const side = s.x > 0.5 ? 1 : s.x < -0.5 ? -1 : 0; this.sideRepeat -= dt;
+      if (!this.enabled && side && !lean && (side !== this.sided || this.sideRepeat <= 0)) { this.sideRepeat = side !== this.sided ? 0.38 : 0.09; this.onCommand(side < 0 ? 'left' : 'right'); }
+      this.sided = side;
       if (used) this.device = 'gamepad';
     } else this.padHeld.clear();
 
