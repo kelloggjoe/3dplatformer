@@ -20,14 +20,14 @@ it.each([29, 11, 5])('survives minutes of random play everywhere in the level (s
   const { g, p } = new Bot();
   let s = seed; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   let x = 0, z = 0, jumpHeld = false, crouchHeld = false, air = 0, falls = 0;
-  const drops = [new Vector3(0, 1, 0), new Vector3(-36, 11, 5), new Vector3(-60, 9, 0), new Vector3(0, 10, -58), new Vector3(65, -3, -58), new Vector3(65, -3, -5), new Vector3(48, 3, -5), new Vector3(18, 1, 26), new Vector3(-34, 13, 19), new Vector3(24.5, 3, -15), new Vector3(-6.5, 3, 14), new Vector3(18, 9, 19.8), new Vector3(-12, 1, -42), new Vector3(-45, 3, -88), new Vector3(33, 6, -14), new Vector3(40, 2, 29), new Vector3(-33, 14, 28), new Vector3(0, 1, 90), new Vector3(-19, 2, 88.6), new Vector3(24, 4, 90), new Vector3(66, 15, 79), new Vector3(0, 0, 117), new Vector3(-5, 11, 144)];
+  const drops = [new Vector3(0, 1, 0), new Vector3(-36, 11, 5), new Vector3(-60, 9, 0), new Vector3(0, 10, -58), new Vector3(65, -3, -58), new Vector3(65, -3, -5), new Vector3(48, 3, -5), new Vector3(18, 1, 26), new Vector3(-34, 13, 19), new Vector3(24.5, 3, -15), new Vector3(-6.5, 3, 14), new Vector3(18, 9, 19.8), new Vector3(-12, 1, -42), new Vector3(-45, 3, -88), new Vector3(33, 6, -14), new Vector3(40, 2, 29), new Vector3(-33, 14, 28), new Vector3(0, 1, 90), new Vector3(-19, 2, 88.6), new Vector3(24, 4, 90), new Vector3(66, 15, 79)];
   for (let i = 0; i < 84000; i++) {
     if (i % 1200 === 0) p.spawn(drops[(i / 1200) % drops.length]);
     if (rnd() < 0.02) { const a = rnd() * 6.283; x = Math.sin(a); z = Math.cos(a); }
     const jump = rnd() < 0.03, crouch = rnd() < 0.012;
     if (jump) jumpHeld = true; else if (rnd() < 0.03) jumpHeld = false;
     if (crouch) crouchHeld = true; else if (rnd() < 0.03) crouchHeld = false;
-    g.step({ x, z, jump, jumpHeld, crouch, crouchHeld, dive: rnd() < 0.01, lasso: rnd() < 0.05, roll: i % 2400 > 1500 });
+    g.step({ x, z, jump, jumpHeld, crouch, crouchHeld, dive: rnd() < 0.02, lasso: rnd() < 0.05 });
     g.events.length = 0;
     seen.add(p.state);
     if (g.respawns !== falls || i % 1200 === 0) { falls = g.respawns; air = 0; }

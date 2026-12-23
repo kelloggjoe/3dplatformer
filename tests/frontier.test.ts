@@ -1,6 +1,6 @@
-import { IcosahedronGeometry, Vector3 } from 'three';
+import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import type { Drone, Planet } from '../src/sim/player';
+import type { Drone } from '../src/sim/player';
 import { DEFAULTS as T } from '../src/sim/tuning';
 import { boxGeo, FLOOR, Rig } from './helpers';
 
@@ -43,31 +43,64 @@ describe('wall run', () => {
 });
 
 describe('tumbleweed roll', () => {
-  const roll = { roll: true };
-  it('outruns running on the flat, and hills make it much faster', () => {
-    const r = new Rig(); r.step({}, 10).step({ ...FWD, ...roll }, 240);
+  const HOLD = { crouchHeld: true }, GO = { crouchHeld: true, dive: true };
+  /** Crouched and still, then dive. */
+  const rolling = (r = new Rig()) => r.step({}, 10).step({ crouch: true, crouchHeld: true }).step(HOLD, 30).step(GO);
+
+  it('starts from a standing crouch, the way you face or the way you point', () => {
+    const r = rolling();
     expect(r.p.state).toBe('roll');
-    expect(r.p.speed).toBeCloseTo(T.rollSpeed, 0);
-    const ramp = boxGeo(-10, -2, -60, 10, 0, 60).rotateX(0.35), d = new Rig([ramp], {}, new Vector3(0, 18, -40));
-    d.step({}, 60).step({ ...FWD, ...roll }, 240);
-    expect(d.p.speed).toBeGreaterThan(18);
+    expect(r.p.vel.z).toBeGreaterThan(T.rollSpeed * 0.9);
+    const s = new Rig().step({}, 10).step({ crouch: true, crouchHeld: true }).step(HOLD, 30).step({ x: 1, ...GO });
+    expect(s.p.vel.x).toBeGreaterThan(T.rollSpeed * 0.9);
+  });
+  it('starts from a run too, and dive without crouch is still a dive', () => {
+    const r = new Rig().step(FWD, 60).step({ ...FWD, ...GO, crouch: true });
+    expect(r.p.state).toBe('roll');
+    expect(new Rig().step(FWD, 60).step({ ...FWD, dive: true }).p.state).toBe('dive');
+  });
+  it('speeds up with every press, up to a limit', () => {
+    const r = rolling(); r.step(HOLD, 30);
+    const v = r.p.speed; r.step(GO);
+    expect(r.p.speed).toBeGreaterThan(v + T.rollBoost * 0.8);
+    for (let i = 0; i < 8; i++) r.step(HOLD, 26).step(GO);
+    expect(r.p.speed).toBeLessThanOrEqual(T.rollBoostMax);
+    expect(r.p.speed).toBeGreaterThan(T.rollBoostMax - 1);
+  });
+  it('winds down to a crouch, or stands up with its speed when you let go', () => {
+    const r = rolling(); r.until(() => r.p.state === 'crouch', HOLD, 700);
+    const s = rolling(); s.step(HOLD, 20).step(FWD, 3);
+    expect(s.p.state).toBe('run');
+    expect(s.p.speed).toBeGreaterThan(T.runSpeed);
+  });
+  it('jumping out is a long jump, and holding on lands you rolling', () => {
+    const r = rolling(); r.step(HOLD, 20).step({ ...HOLD, ...JUMP });
+    expect(r.p.move).toBe('Long jump');
+    r.until(() => r.p.grounded, { ...FWD, ...HOLD });
+    expect(r.p.state).toBe('roll');
+    expect(r.p.speed).toBeGreaterThan(T.longJumpSpeed * 0.8);
+  });
+  it.each([[0], [0.06]])('rolls fast out of a ground pound, pressing %s s before impact', (early) => {
+    const r = new Rig([FLOOR], {}, new Vector3(0, 6, 0)); r.step({}, 10).step({ crouch: true, crouchHeld: true });
+    r.until(() => (early ? r.p.state === 'pound' && r.p.pos.y < early * T.poundSpeed : r.p.state === 'poundLand'), HOLD);
+    r.step({ ...FWD, ...GO }).step({ ...FWD, ...HOLD }, 14);
+    expect(r.p.state).toBe('roll');
+    expect(r.p.speed).toBeGreaterThan(T.rollBoostMax - 1);
+  });
+  it('gathers speed downhill, and rolls back down a hill it cannot climb', () => {
+    const ramp = () => boxGeo(-10, -2, -60, 10, 0, 60).rotateX(0.35), d = new Rig([ramp()], {}, new Vector3(0, 18, -40));
+    d.step({}, 60).step({ ...FWD, ...GO, crouch: true }).step({ ...FWD, ...HOLD }, 240);
+    expect(d.p.speed).toBeGreaterThan(20);
+    const u = new Rig([ramp()], {}, new Vector3(0, 2, 0)); u.step({}, 60).step({ z: -1, ...GO, crouch: true }).step(HOLD, 300);
+    expect(u.p.vel.z).toBeGreaterThan(3);
   });
   it('bounces off walls and keeps most of its speed', () => {
-    const r = new Rig([FLOOR, boxGeo(-20, 0, 12, 20, 6, 13)]); r.step({}, 10);
-    r.until(() => r.log.some((l) => l.startsWith('bonk')), { ...FWD, ...roll }, 400);
-    expect(r.p.vel.z).toBeLessThan(-T.rollSpeed * 0.6);
-  });
-  it('stays curled through a jump and uncurls when released', () => {
-    const r = new Rig(); r.step({}, 10).step({ ...FWD, ...roll }, 60).step({ ...FWD, ...roll, ...JUMP }).step({ ...FWD, ...roll, jumpHeld: true }, 20);
-    expect(r.p.state).toBe('ball');
-    r.until(() => r.p.grounded, { ...FWD, ...roll });
-    expect(r.p.state).toBe('roll');
-    r.step(FWD, 5);
-    expect(r.p.state).toBe('run');
-    expect(r.p.speed).toBeGreaterThan(T.runSpeed);
+    const r = rolling(new Rig([FLOOR, boxGeo(-20, 0, 12, 20, 6, 13)]));
+    r.until(() => r.log.some((l) => l.startsWith('bonk')), HOLD, 400);
+    expect(r.p.vel.z).toBeLessThan(-T.rollSpeed * 0.5);
   });
   it('cannot uncurl under a low ceiling', () => {
-    const r = new Rig([FLOOR, boxGeo(-5, 1.2, 4, 5, 2, 30)]); r.step({}, 10).step({ ...FWD, ...roll }, 90).step(FWD, 20);
+    const r = rolling(new Rig([FLOOR, boxGeo(-5, 1.2, 4, 5, 2, 30)])); r.step(HOLD, 70).step({}, 20);
     expect(r.p.state).toBe('roll');
   });
 });
@@ -94,54 +127,5 @@ describe('bounce chain', () => {
   it('running into one from the side does nothing', () => {
     const r = new Rig(); r.p.drones = [drone(0, 0.8, 4)]; r.step(FWD, 90);
     expect(r.p.combo).toBe(0);
-  });
-});
-
-describe('planets', () => {
-  const A: Planet = { pos: new Vector3(0, 0, 0), radius: 6, field: 6 }, B: Planet = { pos: new Vector3(0, 0, 15), radius: 5, field: 6 };
-  const ball = (p: Planet) => new IcosahedronGeometry(p.radius, 15).translate(p.pos.x, p.pos.y, p.pos.z);
-  const on = (start = new Vector3(0, 8, 0), tuning = {}) => { const r = new Rig([ball(A), ball(B), boxGeo(-60, -40, -60, 60, -38, 60).toNonIndexed()], tuning, start); r.p.planets = [A, B]; r.step({}, 120); return r; };
-  const alt = (r: Rig, p: Planet) => r.p.at.distanceTo(p.pos) - p.radius;
-
-  it('runs all the way round without leaving the ground', () => {
-    const r = on(); let low = 99;
-    for (let i = 0; i < 600; i++) { r.step(FWD); low = Math.min(low, r.p.at.y); expect(r.p.grounded).toBe(true); expect(Math.abs(alt(r, A))).toBeLessThan(0.06); }
-    expect(low).toBeLessThan(-5.8);
-    expect(r.p.speed).toBeCloseTo(T.runSpeed, 1);
-  });
-  it('jumps are the same height upside down', () => {
-    const r = on(); r.until(() => r.p.at.y < -5.9, FWD); r.step({}, 60).step(JUMP);
-    let top = 0; r.until(() => { top = Math.max(top, alt(r, A)); return r.p.grounded; }, { jumpHeld: true });
-    expect(top).toBeCloseTo(T.jumpHeight, 0);
-    expect(r.p.at.y).toBeLessThan(-5);
-  });
-  it('a jump toward the next planet is caught by it', () => {
-    const r = on(); r.until(() => r.p.at.z > 5.95 && Math.abs(r.p.at.y) < 1.2, FWD); r.step({}, 60).step(JUMP);
-    r.until(() => r.p.grounded, { jumpHeld: true });
-    expect(r.p.planet).toBe(B);
-    expect(Math.abs(alt(r, B))).toBeLessThan(0.06);
-  });
-  it.each([['wall jump', {}], ['long jump', { crouchHeld: true }], ['roll', { roll: true }], ['glide', { jumpHeld: true }]])('never loses you at speed: %s', (_, extra) => {
-    const r = on();
-    for (let i = 0; i < 2400; i++) { r.step({ ...FWD, ...extra, jump: i % 50 === 0 }); expect(r.p.planet).not.toBeNull(); }
-  });
-  it('returns to plain coordinates when gravity lets go', () => {
-    const r = on(); let turns = 0; r.p.onRebase = () => { turns++; };
-    r.until(() => r.p.at.x > 5, { x: 1 });
-    const was = r.p.at;
-    r.p.planets = []; r.step({}, 1);
-    expect(r.p.at.distanceTo(was)).toBeLessThan(0.5);
-    r.step({}, 100);
-    expect(turns).toBe(1);
-    expect(r.world.frame.tilted).toBe(false);
-    expect(r.p.at).toEqual(r.p.pos);
-  });
-  it('a pad throws you to its mark from the underside', () => {
-    const r = on(), to = new Vector3(30, 5, 0);
-    r.world.bodies.push(...new Rig([boxGeo(20, 3, -10, 45, 5, 10)]).world.bodies);
-    r.p.launchers = [{ pos: new Vector3(0, -6, 0), up: new Vector3(0, -1, 0), radius: 1.2, to, height: 6, time: 1.5 }];
-    r.until(() => r.p.state === 'fling', FWD); r.until(() => r.p.grounded);
-    expect(r.p.at.distanceTo(to)).toBeLessThan(2.5);
-    expect(r.world.frame.tilted).toBe(false);
   });
 });

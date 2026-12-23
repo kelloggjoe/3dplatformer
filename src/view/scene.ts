@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import type { Game } from '../sim/game';
-import { Frame } from '../sim/frame';
 import type { Level, Sign } from '../sim/level';
 import { DRONE_R } from '../sim/player';
 
@@ -59,22 +58,6 @@ function gridMaterial(top: number, wall: number) {
   return m;
 }
 
-/** Planet surface: flat colour with rings of latitude in all three axes, so you can see yourself moving round it. */
-function planetMaterial(colour: number) {
-  const m = new THREE.MeshStandardMaterial({ color: colour, roughness: 0.95 });
-  m.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;').replace('#include <color_fragment>', `#include <color_fragment>
-      vec3 q = vP / 1.5, w = fwidth(q) + 1e-5, d = abs(fract(q - .5) - .5) / w;
-      vec3 l = (1. - smoothstep(vec3(.3), vec3(1.5), d)) * (1. - smoothstep(vec3(.3), vec3(.8), w));
-      // Soft craters.
-      vec3 c = floor(vP / 3.2), f = fract(vP / 3.2) - .5;
-      float h = fract(sin(dot(c, vec3(12.9, 78.2, 37.7))) * 43758.5), k = smoothstep(.36, .3, length(f)) * step(.55, h);
-      diffuseColor.rgb *= 1. - .16 * max(l.x, max(l.y, l.z)) - .13 * k;`);
-  };
-  return m;
-}
-
 function signTexture(s: Sign) {
   const c = document.createElement('canvas');
   const x = c.getContext('2d')!;
@@ -99,9 +82,6 @@ function signTexture(s: Sign) {
 
 export class SceneView {
   scene = new THREE.Scene();
-  /** Everything fixed in space. It turns under the player when gravity changes, so the player and camera never have to. */
-  world = new THREE.Group();
-  private frame = new Frame();
   private drones: THREE.Group[] = [];
   private pads: THREE.Group[] = [];
   renderer: THREE.WebGLRenderer;
@@ -145,9 +125,8 @@ export class SceneView {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.NoToneMapping;
-    const scene = this.scene, s = this.world;
-    scene.add(s);
-    scene.fog = new THREE.Fog(C.haze, 60, 210);
+    const s = this.scene;
+    s.fog = new THREE.Fog(C.haze, 60, 210);
 
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 16), new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
@@ -159,15 +138,15 @@ export class SceneView {
         }`,
     }));
     this.sky.frustumCulled = false;
-    scene.add(this.sky);
+    s.add(this.sky);
 
-    scene.add(new THREE.HemisphereLight(0xd8f0ff, 0xe0a878, 1.35));
+    s.add(new THREE.HemisphereLight(0xd8f0ff, 0xe0a878, 1.35));
     const cam = this.sun.shadow.camera;
     cam.left = cam.bottom = -26; cam.right = cam.top = 26; cam.near = 1; cam.far = 110;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.04;
     this.sun.castShadow = true;
-    scene.add(this.sun, this.sun.target);
+    s.add(this.sun, this.sun.target);
 
     const shade = (m: THREE.Mesh) => { m.castShadow = m.receiveShadow = true; s.add(m); return m; };
     shade(new THREE.Mesh(level.groundGeometry, gridMaterial(C.top, C.wall)));
@@ -223,20 +202,6 @@ export class SceneView {
       air.position.copy(v.pos).y += v.height / 2;
       s.add(grate, air);
     }
-    const hues = [0xf0b088, 0x9ed8c6, 0xf6d98f, 0xe59a94];
-    level.planets.forEach((p, i) => {
-      const m = shade(new THREE.Mesh(new THREE.IcosahedronGeometry(p.radius, 24), planetMaterial(hues[i % hues.length])));
-      m.position.copy(p.pos);
-      // A faint shell marks how far its pull reaches.
-      const halo = new THREE.Mesh(new THREE.SphereGeometry(p.radius + p.field, 40, 24), new THREE.ShaderMaterial({
-        transparent: true, depthWrite: false,
-        uniforms: { c: { value: new THREE.Color(0xffffff) } },
-        vertexShader: 'varying vec3 n; varying vec3 v; void main(){ vec4 e = modelViewMatrix * vec4(position, 1.); n = normalMatrix * normal; v = -e.xyz; gl_Position = projectionMatrix * e; }',
-        fragmentShader: 'varying vec3 n; varying vec3 v; uniform vec3 c; void main(){ float e = 1. - abs(dot(normalize(n), normalize(v))); gl_FragColor = vec4(c, .3 * pow(e, 3.5)); }',
-      }));
-      halo.position.copy(p.pos);
-      s.add(halo);
-    });
     const shell = new THREE.MeshStandardMaterial({ color: 0x3aa394, roughness: 0.4 }), eye = new THREE.MeshStandardMaterial({ color: C.gate, emissive: C.gate, emissiveIntensity: 0.6 });
     for (const d of level.drones) {
       const g = new THREE.Group();
@@ -260,7 +225,6 @@ export class SceneView {
       g.add(foot, top);
       for (let i = 0; i < 3; i++) { const ring = new THREE.Mesh(new THREE.TorusGeometry(l.radius * 0.8, 0.05, 8, 36).rotateX(Math.PI / 2), this.gateHot); g.add(ring); }
       g.position.copy(l.pos);
-      g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), l.up);
       s.add(g);
       this.pads.push(g);
     }
@@ -271,7 +235,7 @@ export class SceneView {
     this.loop = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.035, 8, 24), hemp);
     this.rope.frustumCulled = false;
     this.rope.castShadow = true;
-    scene.add(this.reticle, this.rope, this.loop);
+    s.add(this.reticle, this.rope, this.loop);
 
     const many = (g: THREE.BufferGeometry, m: THREE.Material, n: number) => {
       const i = new THREE.InstancedMesh(g, m, Math.max(1, n));
@@ -306,7 +270,7 @@ export class SceneView {
     const flat = (g: THREE.BufferGeometry, o: number) => {
       const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x0c2129, transparent: true, opacity: o, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
       m.renderOrder = 2;
-      scene.add(m);
+      s.add(m);
       return m;
     };
     this.blob = flat(new THREE.CircleGeometry(0.42, 32), 0.5);
@@ -325,7 +289,7 @@ export class SceneView {
       m.position.copy(s.pos);
       m.rotation.set(-Math.PI / 2, 0, s.yaw - Math.PI);
       m.renderOrder = 1;
-      this.world.add(m);
+      this.scene.add(m);
     }
   }
 
@@ -380,10 +344,6 @@ export class SceneView {
   }
 
   update(dt: number, alpha: number, game: Game, pos: THREE.Vector3, cam: THREE.Camera, hand: THREE.Object3D) {
-    const f = this.frame.between(game.world.prevFrame, game.world.frame, game.player.prev, alpha);
-    this.world.quaternion.copy(f.inv);
-    this.world.position.copy(f.o).negate().applyQuaternion(f.inv);
-    this.sky.quaternion.copy(f.inv);
     this.drawLasso(dt, alpha, game, hand, cam);
     this.level.drones.forEach((d, i) => {
       const g = this.drones[i];
@@ -407,9 +367,9 @@ export class SceneView {
       s.squash = Math.max(0, s.squash - dt * 2.4);
       this.springs[i].children[1].position.y = 0.2 + Math.sin(s.squash * 16) * s.squash * 0.35;
     });
-    this.drawLasers(game, f.toWorld(pos.clone()));
+    this.drawLasers(game, pos);
     // Undersides fade relative to how low the current course has taken you.
-    haze.value += (Math.min(0, game.player.safe.y) - (f.tilted ? 40 : 0) - haze.value) * Math.min(1, dt * 2);
+    haze.value += (Math.min(0, game.player.safe.y) - haze.value) * Math.min(1, dt * 2);
     const next = game.gates[game.gate], first = this.level.courses.slice(0, game.course).reduce((n, c) => n + c.gates.length, 0);
     this.gates.forEach((g, i) => {
       const at = i - first, hot = at === game.gate;
@@ -424,7 +384,7 @@ export class SceneView {
     const o = pos.clone(); o.y += 0.5;
     let h = game.world.raycast(o, this.down, 60);
     // A rail under you counts as a landing spot too.
-    if (!f.tilted) for (const r of this.level.rails) {
+    for (const r of this.level.rails) {
       const at = r.nearest(o, game.player.T.railReach, 30, 0);
       if (at < 0) continue;
       const p = new THREE.Vector3(), t = new THREE.Vector3();
@@ -434,7 +394,7 @@ export class SceneView {
     // And so does a drone.
     for (const d of this.level.drones) {
       if (d.down > 0) continue;
-      const p = game.world.frame.toLocal(d.pos.clone());
+      const p = d.pos.clone();
       if (Math.hypot(p.x - o.x, p.z - o.z) > 0.95 || p.y > o.y) continue;
       p.set(o.x, p.y + DRONE_R, o.z);
       if (!h || p.y > h.point.y) h = { t: o.y - p.y, point: p, normal: new THREE.Vector3(0, 1, 0), body: this.level.ground };
@@ -524,12 +484,6 @@ export class Effects {
     r.t = 0; r.size = size; r.m.position.copy(p).y += 0.05;
   }
   clearTrail() { this.hist.length = 0; }
-  rebase(yaw: number, from: THREE.Vector3, to: THREE.Vector3) {
-    const up = new THREE.Vector3(0, 1, 0), move = (p: THREE.Vector3) => p.sub(from).applyAxisAngle(up, yaw).add(to);
-    for (const d of this.data) { move(d.p); d.v.applyAxisAngle(up, yaw); }
-    for (const r of this.rings) move(r.m.position);
-    for (const h of this.hist) move(h.p);
-  }
 
   /** One dot per tick: coral rising, yellow at the apex, blue falling. */
   plot(p: THREE.Vector3, vy: number, apex: number, start: boolean) {

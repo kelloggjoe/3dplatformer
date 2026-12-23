@@ -1,4 +1,3 @@
-import { Frame } from './frame';
 import { Quaternion, Vector3, type BufferGeometry } from 'three';
 
 /** Triangle mesh with a flat BVH. All queries are in the mesh's local space. */
@@ -164,20 +163,9 @@ const A = new Vector3(), B = new Vector3(), C = new Vector3(), e1 = new Vector3(
 
 export class CollisionWorld {
   bodies: Body[] = [];
-  /** Queries are asked and answered in this frame. */
-  frame = new Frame();
-  prevFrame = new Frame();
 
   /** Nearest hit, optionally against a single body. */
   raycast(o: Vector3, d: Vector3, maxT: number, only?: Body): RayHit | null {
-    const f = this.frame;
-    if (!f.tilted) return this.cast(o, d, maxT, only);
-    const h = this.cast(f.toWorld(o.clone()), f.dirToWorld(d.clone()), maxT, only);
-    if (h) { f.toLocal(h.point); f.dirToLocal(h.normal); }
-    return h;
-  }
-
-  private cast(o: Vector3, d: Vector3, maxT: number, only?: Body): RayHit | null {
     let best: RayHit | null = null;
     for (const body of this.bodies) {
       if (only && body !== only) continue;
@@ -202,14 +190,6 @@ export class CollisionWorld {
 
   /** Deepest overlap between a capsule (segment p0-p1, radius r) and the world. */
   deepest(p0: Vector3, p1: Vector3, r: number): Contact | null {
-    const f = this.frame;
-    if (!f.tilted) return this.overlap(p0, p1, r);
-    const c = this.overlap(f.toWorld(p0.clone()), f.toWorld(p1.clone()), r);
-    if (c) { f.toLocal(c.point); f.dirToLocal(c.normal); }
-    return c;
-  }
-
-  private overlap(p0: Vector3, p1: Vector3, r: number): Contact | null {
     let best: Contact | null = null;
     for (const body of this.bodies) {
       a.copy(p0); b.copy(p1);

@@ -24,7 +24,6 @@ export interface Kit {
   mover(g: BufferGeometry, motion: (t: number, b: Body) => void): Body;
   signs: Sign[]; springs: Spring[]; hooks: Hook[]; vents: Vent[]; rails: Rail[]; lasers: Laser[];
   drones: Drone[]; launchers: Launcher[];
-  planet(pos: Vector3, radius: number, field: number): void;
 }
 
 type L3 = [f: number, s: number, u: number];
@@ -464,67 +463,19 @@ class Track {
     const n = Math.round(L * 1.4), base = this.o.y;
     this.k.profile(Array.from({ length: n + 1 }, (_, i): [number, number] => [(i / n) * L, base + y((i / n) * L)]), base - drop - 3, -this.w, this.w, (d, u, s) => this.P(d, s, u - base));
     for (let i = 0; i < 3; i++) { const f = 7 + i * 6; for (const u of [1.3, 2.3]) this.beam([f, -this.w, y(f) + u], [f, this.w, y(f) + u]); }
-    this.sign('Roll', 'Hold it all the way');
+    this.sign('Roll', 'Hold crouch, tap dive');
     const a = this.P(-2), lip = this.P(L - 0.7), gap = 19, to = this.P(L + gap + 9);
     this.step((b) => {
-      b.runTo(a); b.runTo(lip, { roll: true });
-      b.tick({ ...b.toward(to.x, to.z), roll: true, jump: true, jumpHeld: true });
-      b.go(to.x, to.z, () => b.p.grounded, { roll: true, jumpHeld: true });
+      b.runTo(a);
+      b.tick({ ...b.toward(lip.x, lip.z), crouch: true, crouchHeld: true, dive: true });
+      b.runTo(lip, { crouchHeld: true });
+      b.tick({ ...b.toward(to.x, to.z), crouchHeld: true, jump: true, jumpHeld: true });
+      b.go(to.x, to.z, () => b.p.grounded, { jumpHeld: true });
       b.tick({});
     });
     this.end(L + gap, 24, -drop + 1);
     return this;
   }
-  /** Island-hop between little worlds, then find the pad on the last one. `beams` sweep round each. */
-  planets(n: number, beams = false) {
-    const list: { c: Vector3; r: number }[] = [];
-    let f = 0, u = 0, s = 0;
-    for (let i = 0; i < n; i++) {
-      const r = [6, 5, 6.5, 5.5][i % 4];
-      if (!i) { f = r + 4.6; u = -r - 1.8; } else {
-        const reach = list[i - 1].r + r + 3.1, up = i % 2 ? 0.55 : -0.35, side = i % 2 ? 0.3 : -0.4, l = Math.hypot(1, up, side);
-        f += reach / l; u += (reach * up) / l; s += (reach * side) / l;
-      }
-      const c = this.P(f, s, u);
-      this.k.planet(c, r, 6);
-      list.push({ c, r });
-    }
-    const last = list[n - 1], up = this.dir(0.8, 0); up.y = 0.6; up.normalize();
-    if (beams) list.forEach(({ c, r }, i) => {
-      if (i === n - 1) return; // The pad isn't opposite where you land, so the last one stays calm.
-      // Circles the waist between where you arrive and where you leave, so both ends are always safe.
-      const from = i ? list[i - 1].c.clone().sub(c).normalize() : this.dir(-0.7, 0).setY(0.7);
-      const axis = list[i + 1].c.clone().sub(c).normalize().sub(from).normalize();
-      const e1 = new Vector3(0, 1, 0).cross(axis).normalize(), e2 = axis.clone().cross(e1);
-      const l = this.beam([0, 0, 0], [0, 0, 1]);
-      l.move = (t, q) => {
-        const a = t * 0.9 + i * 2, d = e1.clone().multiplyScalar(Math.cos(a)).addScaledVector(e2, Math.sin(a)).multiplyScalar(r + 0.45).add(c);
-        q.a.copy(d).addScaledVector(axis, -2.4); q.b.copy(d).addScaledVector(axis, 2.4);
-      };
-    });
-    const pad = last.c.clone().addScaledVector(up, last.r), e = f + last.r + 13;
-    const to = this.P(e + 5, s, u + 3);
-    this.k.launchers.push({ pos: pad, up, radius: 1.3, to: to.clone().setY(to.y + 0.4), height: 4, time: 1.25 });
-    this.sign('Planets', 'Jump across at the closest point');
-    const a = this.P(-0.4), ahead = this.P(8);
-    this.step((b) => {
-      const p = b.p;
-      b.runTo(a); b.jump(ahead.x, ahead.z);
-      b.go(ahead.x, ahead.z, () => p.planet !== null && p.grounded, { jumpHeld: false });
-      for (let i = 0; i + 1 < n; i++) {
-        const d = list[i + 1].c.clone().sub(list[i].c).normalize().multiplyScalar(list[i].r).add(list[i].c);
-        b.roam(d, () => p.at.distanceTo(d) < 0.7 && p.grounded);
-        b.roam(d, () => p.at.distanceTo(d) < 1.2 && p.speed < 0.3 && p.grounded, true);
-        b.tick({ jump: true, jumpHeld: true });
-        for (let k = 0; !(p.grounded && p.planet && p.planet.pos === list[i + 1].c); k++) { if (k > 400 || b.g.respawns) b.fail(`missed planet ${i + 1}`); b.tick({ jumpHeld: true }); }
-      }
-      b.roam(pad, () => p.state === 'fling');
-      b.waitFor(() => p.state !== 'fling' && p.grounded);
-    });
-    this.end(e, 16, u + 3, s);
-    return this;
-  }
-
   finish(id: string, name: string, blurb: string, medals: [number, number, number]): Course {
     const steps = this.steps, out = this.P(6);
     this.plat(0, 14, { w: 6 });
@@ -550,9 +501,9 @@ export function buildCourses(k: Kit): Course[] {
       .turn(1).turntable().combo(3, true).wall('backflip').vents(4, 25).rail1(90, 12, 5, 9).dive().lasso(5, 3).sweeper(3).long(10)
       .turn(-1).weave(4, 1).glide(44, 3).triple().combo(2, true)
       .finish('noon', 'High Noon', 'The gauntlet. Rail, rope and poncho with hardly any ground between.', [166, 215, 300]),
-    t(4).wallrun(2).bounce(4).roll(1).planets(2).long()
-      .turn(1).bounce(5, 0.8).wallrun(4).lasso(2, 2).roll(2).planets(3, true).weave(3)
-      .turn(-1).wallrun(3).bounce(7, 1.4).combo(1, true).roll(3).wallrun(5).planets(4, true)
-      .finish('wild', 'Wild Frontier', 'Wall runs, tumbleweed rolls, drones to stomp and planets with their own gravity.', [130, 170, 250]),
+    t(4).wallrun(2).bounce(4).roll(1).wallrun(3).long()
+      .turn(1).bounce(5, 0.8).wallrun(4).lasso(2, 2).roll(2).bounce(4, 1.2).weave(3)
+      .turn(-1).wallrun(3).bounce(7, 1.4).combo(1, true).roll(3).wallrun(5).bounce(6, 1.2)
+      .finish('wild', 'Wild Frontier', 'Wall runs, tumbleweed rolls and long chains of drones to stomp.', [130, 170, 250]),
   ];
 }

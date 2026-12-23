@@ -130,7 +130,6 @@ export class Character {
   }
 
   reset(p: Player) { this.yaw = p.facing; this.pop = 0; this.flipT = 1; this.squash = 1; this.squashV = 0; }
-  rebase(yaw: number) { this.yaw = wrap(this.yaw + yaw); }
   addPop(y: number) { this.pop = clamp(this.pop - y, -0.6, 0.6); }
   kick(v: number) { this.squashV += v; }
 

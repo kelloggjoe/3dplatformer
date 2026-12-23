@@ -29,7 +29,6 @@ export class OrbitCamera {
   private fallTilt = 0;
   private lift = 0;
   private trauma = 0;
-  private tip = 0;
   private bank = 0;
   private time = 0;
 
@@ -38,13 +37,6 @@ export class OrbitCamera {
     if (yaw !== undefined) this.yaw = yaw;
     this.look.set(0, 0, 0);
     this.arm = this.distance;
-  }
-  /** Follow the player into new coordinates without the picture moving. */
-  rebase(yaw: number, from: Vector3, to: Vector3) {
-    const up = new Vector3(0, 1, 0);
-    this.focus.sub(from).applyAxisAngle(up, yaw).add(to);
-    this.look.applyAxisAngle(up, yaw);
-    this.yaw = wrap(this.yaw + yaw);
   }
   shake(x: number) { this.trauma = Math.min(1, this.trauma + x); }
   recenter() { this.recentre = true; }
@@ -96,9 +88,7 @@ export class OrbitCamera {
     // Aim higher when there's a hook to look at.
     this.lift = damp(this.lift, p.hook ? 1.7 : p.target && !p.grounded ? 1.3 : 0, 4, dt);
     const pivot = new Vector3(this.focus.x + this.look.x, this.focus.y + 1.35 + this.lift, this.focus.z + this.look.z);
-    // Little worlds curve away fast, so look down on them a bit more.
-    this.tip = damp(this.tip, p.planet ? 0.26 : 0, 2.5, dt);
-    const pitch = clamp(this.pitch + this.fallTilt + this.tip, -0.45, 1.35);
+    const pitch = clamp(this.pitch + this.fallTilt, -0.45, 1.35);
     const back = new Vector3(-Math.sin(this.yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(this.yaw) * Math.cos(pitch));
 
     // ── Collision ──

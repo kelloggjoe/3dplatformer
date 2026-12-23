@@ -16,7 +16,7 @@ describe.each([[1], [2], [3], [4]])('course %i', (i) => {
     b.g.toStart(i);
     c.route!(b);
     expect(b.g.finished!.falls).toBe(0);
-    for (const k of i < 4 ? ['lasso', 'glide', 'grind'] : ['wallrun', 'roll', 'bounce', 'fling']) expect(b.log.filter((l) => l.split(/[ :]/)[1] === k).length, k).toBeGreaterThanOrEqual(i < 4 ? 5 : 3);
+    for (const k of i < 4 ? ['lasso', 'glide', 'grind'] : ['wallrun', 'roll', 'bounce']) expect(b.log.filter((l) => l.split(/[ :]/)[1] === k).length, k).toBeGreaterThanOrEqual(i < 4 ? 5 : 3);
     for (const [k, v] of b.moves) all.set(k, (all.get(k) ?? 0) + v);
     if (bake) {
       const f = b.g.finished!, q = f.track.map((v) => Math.round(v * 100));

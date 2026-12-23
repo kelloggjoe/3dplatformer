@@ -30,9 +30,8 @@ npm run build    # one self-contained dist/index.html, works from file://
 | Missing a rail | Rails catch feet up to 0.9 m off centre and ease them on; the drop shadow lands on rails too |
 | Losing your flow on a mistake | Courses put you back at the last ring, one section at most, with a moment's protection from beams |
 | Moving platforms bending your jumps | Above the platform you jumped from you move with it, so standing jumps land where they began. Once clear, its speed becomes yours and normal air control applies |
-| Gravity that changes direction | On a planet the simulation runs in a frame whose +y points away from its centre. Every move, and the camera, works unchanged |
-| Jumping off into space | Around one planet your path follows its curve, and the planet you leap toward reaches out a little further |
 | Missing a drone | The shadow marks them as landing spots, and pointing at one curves the bounce onto it |
+| Rolling | Hold crouch and press dive, as in Super Mario Odyssey. More presses add speed, letting go stands up. Crouch held through a long jump's landing, or dive on a ground pound's impact, also rolls |
 | Wall run or wall slide | Pushing along the wall at speed runs, pushing into it slides. Each run needs a new wall |
 | Free wall climbing | Repeated kicks off the same wall gain less each time |
 | Judging a landing | Drop shadow and ring straight below the player |
