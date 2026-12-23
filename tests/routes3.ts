@@ -1,3 +1,5 @@
+import { BEAM, DIE, FELT, LAMPS, lampAt, LOW, NEON, reel, REELS, SEVEN } from '../src/sim/hubs/hub3b';
+import { Vector3 } from 'three';
 import type { Rider } from './rider';
 import { at } from './rider';
 import { blowing, FANS, holed, FIELD, rock, SPIRE, SPOT } from '../src/sim/hubs/hub3';
@@ -15,6 +17,57 @@ function flyTo(b: Rider, x: number, z: number, near = 0.8) {
 const wrap = (x: number) => Math.atan2(Math.sin(x), Math.cos(x));
 
 export const hub3: Record<string, (b: Rider) => void> = {
+  sevens(b) {
+    const p = b.p;
+    b.path([16, 24], [20.6, 19]); b.go(22.8, 17.4, () => p.state === 'fling'); b.waitFor(() => p.grounded);
+    b.path([10, 66], [4, 90]);
+    REELS.forEach((r, i) => { b.settle(r.x, 104, 0.4); b.stop();
+      // Leave the ground so the pound lands on the seven.
+      b.waitFor(() => reel(b.g.time + 0.5, i) === SEVEN && reel(b.g.time + 0.42, i) !== SEVEN); b.pound(); });
+    b.go(1, 102, () => b.has('sevens'));
+  },
+  felt(b) {
+    const p = b.p;
+    b.path([16, 24], [20.6, 19]); b.go(22.8, 17.4, () => p.state === 'fling'); b.waitFor(() => p.grounded);
+    b.path([8, 70], [-8, 80]); b.settle(-15.6, 80);
+    FELT.forEach(([x, z, , c], i) => { const was = i ? FELT[i - 1][3] : 0; if (was === 2) { const cards = b.hub.props.filter((q) => q.kind === 'felt'); b.settle(FELT[i - 1][0], FELT[i - 1][1]); if (cards[i].a > 0.5) { b.jump(p.pos.x, p.pos.z); b.waitFor(() => p.grounded); b.held0(); b.stop(); } } b.jumpTo(at(x, z)); void c; });
+    b.jumpTo(at(-50.4, 72.2)); b.take('felt');
+  },
+  lights(b) {
+    const p = b.p, q = new Vector3(), way: [number, number][] = [[-27, -24], [-23, -37], [-33.6, -44], [-23, -56], [-23, -69.2], [-34, -61.4], [-42.4, -61.8], [-52, -63], [-60, -65.4], [-63, -66.4]];
+    b.path([16, 24], [20.6, 19]); b.go(22.8, 17.4, () => p.state === 'fling'); b.waitFor(() => p.grounded); b.path([8, 56], [-14, 42], [-21, 22], [-26, 0]); b.settle(-27, -18);
+    // Never step anywhere a light will be in the time it takes to cross.
+    const safe = (x: number, z: number, t: number, m = 0.5) => LAMPS.every((_, i) => { lampAt(b.g.time + t, i, q); return Math.hypot(q.x - x, q.z - z) > BEAM + m; });
+    for (const [x, z] of way) for (let n = 0; Math.hypot(x - p.pos.x, z - p.pos.z) > 0.8; n++) {
+      if (n > 1500) b.fail('no way past the lights to ' + x + ',' + z);
+      const d = Math.hypot(x - p.pos.x, z - p.pos.z), ux = (x - p.pos.x) / d, uz = (z - p.pos.z) / d; let ok = true;
+      for (let s = 0.1; s < d / 8 + 0.5; s += 0.08) { const k = Math.min(d, s * 8.4); if (!safe(p.pos.x + ux * k, p.pos.z + uz * k, s)) { ok = false; break; } }
+      if (ok) for (let k = 0; k < 400 && Math.hypot(x - p.pos.x, z - p.pos.z) > 0.8; k++) b.tick(b.toward(x, z)); else b.tick({});
+      if (b.g.falls) b.fail('seen');
+    }
+    b.take('lights');
+  },
+  die(b) {
+    const p = b.p, D = DIE, die = b.hub.props.find((q) => q.kind === 'die')!;
+    b.path([-16, 20], [-22.6, 13]); b.go(-31, 4, () => p.pos.y < -20 && p.grounded); b.path([-28, 22], [-34, 24], [-34, 60], [-57, 60], [-57, 69]); b.go(-58, D.z, () => p.move === 'Spring'); b.go(D.x, D.z, () => p.grounded, { jumpHeld: true });
+    for (let i = 0; i < D.turns; i++) {
+      b.settle(die.pos.x, D.z, 0.5); const x0 = die.pos.x;
+      b.waitFor(() => Math.abs(die.pos.x - x0) > 0.02); b.jump(p.pos.x - 5, D.z);
+      for (let n = 0; n < 8 || !p.grounded; n++) { const x = x0 - D.size; b.tick({ x: Math.max(-1, Math.min(1, (x - p.pos.x - p.vel.x * 0.15) * 0.7)), jumpHeld: true }); }
+      b.held0();
+    }
+    b.settle(die.pos.x - 1, D.z, 0.5); b.jumpTo(at(-97, D.z)); b.take('die');
+  },
+  neon(b) {
+    const p = b.p, N = NEON, f = b.hub.props.find((q) => q.kind === 'cowboy')!, hand = (i: number) => ({ x: N.x - 1.4, z: N.z + f.path![i].z });
+    b.path([16, 24], [20.6, 19]); b.go(22.8, 17.4, () => p.state === 'fling'); b.waitFor(() => p.grounded);
+    b.path([22, 52]); b.settle(22, N.z + 5);
+    const stay = (i: number, till: () => boolean) => { for (let n = 0; !till(); n++) { if (n > 3000) b.fail('stuck on a hand'); const h = hand(i); b.tick({ x: Math.max(-1, Math.min(1, (h.x - p.pos.x) * 0.7)), z: Math.max(-1, Math.min(1, (h.z - p.pos.z) * 0.7)) }); } };
+    b.waitFor(() => f.path![1].y < 2.7); b.settle(23.4, hand(1).z, 0.5); b.waitFor(() => f.path![1].y < 2.7); b.jumpTo(hand(1)); b.jumpTo(hand(1));
+    if (p.pos.y < LOW + 1.5) b.fail('missed the hand');
+    stay(1, () => f.path![1].y > 9.4); b.jumpTo(at(N.x - 1, N.z + 2.6)); b.settle(N.x - 1, N.z + 1.8);
+    b.waitFor(() => f.path![0].y < 9.9); b.jumpTo(hand(0)); stay(0, () => f.path![0].y > 17.6); b.jumpTo(at(N.x - 1, N.z - 3)); b.take('neon');
+  },
   flight(b) {
     const f = frame(23, 21, EAST - 0.3), q = (n: number, s = 0) => { const p = f.P(n, s); return at(p.x, p.z); };
     b.path([10, 28], [q(2).x, q(2).z]);
@@ -109,4 +162,4 @@ export const hub3: Record<string, (b: Rider) => void> = {
     b.jump(FIELD.x, FIELD.z); vent(b, FIELD.x, FIELD.z, 32); flyTo(b, 8, 26); b.land(4, 20);
   },
 };
-export function patch3(b: Rider) { bigWind(b, 36.2); flyTo(b, 12, 146, 0.8); b.drop(at(12, 146)); b.settle(12, 146, 0.6); }
+export function patch3(b: Rider) { bigWind(b, 36.2); flyTo(b, 12, 146, 0.8); b.drop(at(12, 146)); b.settle(11, 147, 0.6); b.runTo(at(9.6, 148.2)); b.jump(-34, 182); b.glide([at(4, 153)]); flyTo(b, -34, 182, 0.8); b.go(-34, 182, () => b.a.progress.patches[2] || b.p.grounded); }

@@ -78,8 +78,7 @@ export const hub1: Record<string, (b: Rider) => void> = {
   },
   boulder(b) {
     const p = b.p, y = RUN.z;
-    b.path([4, 20], [6, -10], [29, -27], [31, -36]); b.go(34, -52, () => p.pos.y < -10 && p.grounded); b.path([24, -52], [34, -84], [34, -108], [23, -122], [23, -136]);
-    b.go(36, y - 14, () => p.state === 'fling'); b.waitFor(() => p.grounded);
+    b.path([4, 20], [6, -10], [29, -27], [31, -36]); b.go(34, -52, () => p.pos.y < -10 && p.grounded); b.path([24, -52], [34, -84]); b.go(36, y + 14, () => p.state === 'fling'); b.waitFor(() => p.grounded);
     b.settle(RUN.x + RUN.len + 3, y);
     for (const d of FENCES) { b.runTo(at(RUN.x + d + 2.6, y)); b.jump(RUN.x + d - 6, y); b.land(RUN.x + d - 6, y); }
     b.runTo(at(RUN.x + 4.6, y)); b.go(RUN.x + 3.6, y - 6, () => p.pos.z < y - 5.6);

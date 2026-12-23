@@ -6,10 +6,10 @@ import { type HubKit, NORTH, V } from './kit';
 
 const TICK = 1 / 120, UP = V(0, 1, 0), mod = (x: number, n: number) => ((x % n) + n) % n;
 /** The boulder run: foot of the slope, its length, the top, and how wide. */
-export const RUN = { x: 40, z: -122, len: 66, top: -4, half: 3.5 };
+export const RUN = { x: 40, z: -122, len: 54, top: -5, half: 3.5 };
 export const slope = (d: number) => FLOOR + (RUN.top - FLOOR) * Math.max(0, Math.min(1, (d - 6) / (RUN.len - 6)));
 /** Low fences across it. */
-export const FENCES = [52, 38, 24, 13];
+export const FENCES = [43, 32, 21, 12];
 export const HERD = 6, STRIDE = 7.6;
 export const HOOPS: [number, number, number][] = [[71, 9, -65.4], [73, -0.5, -67.6], [71, -10, -70.6]];
 
@@ -24,7 +24,7 @@ export function canyon(k: HubKit, arena: Vector3) {
   launcher(V(-66, FLOOR, 14), V(-34, 0.2, 15), 9, 2.3, Math.PI / 2);
   launcher(V(35, FLOOR, -61), V(29, 0.2, -30), 9, 2.2, 0);
   // And down, for anyone who'd rather not just jump.
-  launcher(V(-16, 0, 46), V(-22, FLOOR + 0.2, 64), 4, 1.8, 0);
+  launcher(V(-16, 0, 37.6), V(-22, FLOOR + 0.2, 64), 4, 1.8, 0);
 
   // ───────────── Stampede ─────────────
   {
@@ -77,7 +77,7 @@ export function canyon(k: HubKit, arena: Vector3) {
     const planks = k.mover(new BoxGeometry(0.7, 4.6, half * 2), (_, b) => { b.pos.set(x + 0.2, FLOOR + 2.3, z); }, 'crack');
     const stone = k.prop('boulder', P(len + 13, 2.7), 2.7);
     const hat = k.hat({ id: 'boulder', name: 'Rolling Stone', hint: 'A hat behind a plank wall, at the bottom of a steep cutting north of the hill. Something at the top could break it.', solve: 'Take the pad beside the cutting to the top. Step out onto the slope and the boulder comes after you: run, jump the fences, and dodge into the pocket on the left just before the planks. The boulder does the rest.' },
-      V(x - 6, FLOOR + 1.1, z), V(x - 6, FLOOR, z - 12));
+      V(x - 6, FLOOR + 1.1, z), V(x - 6, FLOOR, z + 12));
     const start = P(len + 5);
     let go = false, d = len + 13, v = 0, open = false, rest = 0;
     k.scripts.push((a) => {
@@ -85,7 +85,7 @@ export function canyon(k: HubKit, arena: Vector3) {
       if (a.has(hat)) open = true;
       planks.off = open;
       if (rest > 0 && (rest -= TICK) <= 0) { d = len + 13; v = 0; }
-      if (!go && rest <= 0 && in0 && a.p.grounded && f < len - 1 && f > 30 && d > len) { go = true; v = 0; a.say('warn', stone.pos); }
+      if (!go && rest <= 0 && in0 && a.p.grounded && f < len - 1 && f > 25 && d > len) { go = true; v = 0; a.say('warn', stone.pos); }
       if (go) {
         v = Math.min(10.4, v + 9 * TICK); d -= v * TICK;
         if (in0 && Math.hypot(f - d, p.y - slope(d) - 2.7) < 3 && f < d + 1) { a.p.safe.copy(start); a.zap(); go = false; rest = 1.2; }
@@ -94,8 +94,8 @@ export function canyon(k: HubKit, arena: Vector3) {
       }
       stone.on = rest <= 0; stone.pos.copy(P(d, 2.7)); stone.a = -d / 2.7;
     });
-    launcher(V(x - 4, FLOOR, z - 14), P(len + 5, 0.2), 9, 2.6, -Math.PI / 2);
-    launcher(V(x - 8, FLOOR, z + 1.8), V(24, 0.2, -30), 10, 2.6, 0);
+    launcher(V(x - 4, FLOOR, z + 14), P(len + 5, 0.2), 16, 2.9, -Math.PI / 2);
+    launcher(V(x - 8.4, FLOOR, z - 1.6), V(x - 8, FLOOR + 0.2, z + 14), 9, 1.8, 0);
   }
 
   // ───────────── Jackalope ─────────────

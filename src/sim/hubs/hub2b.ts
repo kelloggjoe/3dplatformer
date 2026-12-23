@@ -38,13 +38,13 @@ export function docks(k: HubKit) {
     for (const [a] of ALCOVES.filter((q) => q[1] === s).sort((m, n) => m[0] - n[0])) { box(x0, lo, z, x1, -6, a - 1.7); z = a + 1.7; }
     box(x0, lo, z, x1, -6, D.mouth);
   }
-  box(30, lo, -23, 48, hi, -5); k.paint('quay'); box(-44, lo, -27, -36, hi, -17); box(-6.5, lo, -38, 6.5, hi, -28);
+  box(30, lo, -23, 48, hi, 14.1); k.paint('quay'); box(-44, lo, -27, -36, hi, -17); box(-6.5, lo, -38, 6.5, hi, -28);
   for (const [x0, z0, x1, z1, top, skin] of SHEDS) { k.paint(skin); box(x0, lo - 0.2, z0, x1, top, z1); }
   // A ramp down from the old town, as wide as a wagon.
   k.paint('deck'); k.profile([[0, 0], [24, lo]], lo - 0.5, -3.5, 4, (d, y, s) => V(s, y, 52 + d));
 
   // ───────────── Ways up ─────────────
-  launcher(V(-36, lo, 20), V(-26, 0.2, 22), 5, 1.8, EAST); launcher(V(36, lo, 8), V(24, 0.2, 14), 5, 1.8, WEST); launcher(V(12, lo, -31), V(12, 0.2, -21), 5, 1.8, SOUTH); launcher(V(-46, lo, 62), V(-30, 0.2, 48), 5, 2, NORTH);
+  launcher(V(-36, lo, 20), V(-26, 0.2, 22), 5, 1.8, EAST); launcher(V(51.5, lo, 11), V(42, 0.2, 10), 5, 1.9, WEST); launcher(V(12, lo, -31), V(12, 0.2, -21), 5, 1.8, SOUTH); launcher(V(-42, lo, 58), V(-39, 0.2, 48), 5, 2, NORTH);
 
   // ───────────── Man Overboard ─────────────
   {
@@ -62,7 +62,7 @@ export function docks(k: HubKit) {
     k.paint('quay'); k.pillar(PILE.x, PILE.y, PILE.z, 2.6, 8, 12);
     k.hat({ id: 'skiffs', name: 'Man Overboard', hint: 'In the old basin on the south dock, every boat has a hole in it.', solve: 'Take the ramp behind the start down to the docks. Hop from boat to boat to the post in the middle: each one starts to sink the moment you land, so never stop.' },
       PILE.clone().add(V(0, 1.3, 0)), V(8, lo, 74));
-    launcher(PILE.clone().add(V(1.5, 0, 0)), V(4, lo + 0.2, 72), 6, 2, NORTH);
+    launcher(PILE.clone().add(V(1.5, 0, 0)), V(6.4, lo + 0.2, 76), 6, 2, NORTH);
   }
 
   // ───────────── Stop Signal ─────────────
@@ -137,7 +137,7 @@ export function docks(k: HubKit) {
     k.prop('gantry', V(-38, Y[3] + 6, 83), 1);
     k.hat({ id: 'crane', name: 'Heavy Lifting', hint: 'The dock crane on the south side never stops loading. The view from its cab must be something.', solve: 'Climb onto the first container when it touches the ground, ride it up, and step across to the next when the two are level. Three lifts to the top.' },
       V(-50.6, Y[3] + 1.3, 78.6), V(-28.5, lo, 95));
-    launcher(V(-47.6, Y[3], 80.6), V(-10, 0.2, 46), 5, 2.8, NORTH);
+    launcher(V(-47.6, Y[3], 80.6), V(-13, 0.2, 47), 27, 3.4, NORTH);
   }
 
   // ───────────── Storm Drain (secret) ─────────────

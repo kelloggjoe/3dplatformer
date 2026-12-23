@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Prop } from '../sim/adventure';
 import { facet, join } from '../sim/hubs/crag';
 import { SEA } from '../sim/hubs/hub2b';
-import { cel, fuse, taper } from './paint';
+import { canvas, cel, fuse, taper } from './paint';
 
 type V3 = [number, number, number];
 interface Drawn { root: THREE.Object3D; sync?: (p: Prop, t: number, dt: number, cam: THREE.Camera) => void }
@@ -123,5 +123,73 @@ export const EXTRA: Record<string, (q: Prop) => Drawn> = {
     const root = new THREE.Group(), g = new THREE.BoxGeometry(q.size * 2 - 0.1, 3.7, 3, 6, 5, 3).translate(0, 1.85, 0), p0 = g.getAttribute('position').clone(), water = put(root, g, cel(0x347fa3, { transparent: true, opacity: 0.88, emissive: 0x0e3a50 })), foam: THREE.Mesh[] = [];
     for (let i = 0; i < 14; i++) foam.push(put(root, new THREE.IcosahedronGeometry(0.5, 0), cel(0xeaf6f0))); const wake = put(root, new THREE.PlaneGeometry(q.size * 2 - 0.1, 12).rotateX(-Math.PI / 2), cel(0x68b4c4, { transparent: true, opacity: 0.6 }), [0, 0.12, -7]); wake.castShadow = false;
     return { root, sync: (_, t) => { const a = water.geometry.getAttribute('position'); for (let i = 0; i < a.count; i++) { const y = p0.getY(i), z = p0.getZ(i); a.setZ(i, z + (y / 3.7) * 1.1 + Math.sin(t * 14 + y * 2 + p0.getX(i) * 2) * 0.16); } a.needsUpdate = true; foam.forEach((f, i) => { const k = i / 13; f.position.set((k - 0.5) * q.size * 1.9, i % 2 ? 3.7 + Math.sin(t * 17 + i) * 0.25 : 0.4 + Math.abs(Math.sin(t * 13 + i)) * 0.8, 1.6 + (i % 2 ? 0.9 : 0.4)); f.rotation.set(t * 9 + i, i, 0); }); } };
+  },
+
+  // ───────────── The Lonesome Strip ─────────────
+  /** One drum of the big machine: five pictures round it, and the seven is the one that's gold. */
+  reel(q) {
+    const root = new THREE.Group(), g = new THREE.Group(), R = 3.1, W = 5, gold = cel(0xffc04a, { emissive: 0x9a5a00, emissiveIntensity: 0.4 }), dark = cel(0x2a1430); g.position.set(0, 6, 1.9); root.add(g);
+    const art = canvas(1280, 256, (x) => { for (let i = 0; i < 5; i++) { x.save(); x.translate(i * 256, 0); x.fillStyle = i === 4 ? '#ffd25a' : i % 2 ? '#fff0d6' : '#ffe2b8'; x.fillRect(0, 0, 256, 256); x.strokeStyle = '#2a1430'; x.lineWidth = 12; x.strokeRect(0, 0, 256, 256); x.translate(128, 128);
+      if (i === 0) { x.fillStyle = '#e02848'; for (const a of [-42, 42]) { x.beginPath(); x.arc(a, 40, 40, 0, 7); x.fill(); } x.strokeStyle = '#1f8a5a'; x.lineWidth = 12; x.beginPath(); x.moveTo(-42, 10); x.quadraticCurveTo(-10, -50, 30, -84); x.moveTo(42, 10); x.quadraticCurveTo(40, -40, 30, -84); x.stroke(); }
+      if (i === 1) { x.fillStyle = '#5a2a78'; for (const y of [-52, 0, 52]) { x.fillRect(-84, y - 20, 168, 40); } }
+      if (i === 2) { x.fillStyle = '#1f8a8c'; x.beginPath(); x.moveTo(0, -84); x.lineTo(70, 0); x.lineTo(0, 84); x.lineTo(-70, 0); x.fill(); }
+      if (i === 3) { x.fillStyle = '#d8762a'; x.beginPath(); x.moveTo(-70, 56); x.quadraticCurveTo(-52, 40, -50, -10); x.arc(0, -10, 50, Math.PI, 0); x.quadraticCurveTo(52, 40, 70, 56); x.fill(); x.beginPath(); x.arc(0, 70, 16, 0, 7); x.fill(); }
+      if (i === 4) { x.fillStyle = '#c8143a'; x.beginPath(); x.moveTo(-74, -86); x.lineTo(78, -86); x.lineTo(78, -50); x.quadraticCurveTo(14, 10, 10, 92); x.lineTo(-42, 92); x.quadraticCurveTo(-34, 10, 22, -44); x.lineTo(-74, -44); x.fill(); }
+      x.restore(); } });
+    art.wrapS = THREE.RepeatWrapping; const drum = new THREE.Group(); g.add(drum);
+    // Five flat faces, so whichever is up is square to you.
+    const face = R * Math.sin(Math.PI / 5) * 2, d = R * Math.cos(Math.PI / 5), skin = new THREE.MeshBasicMaterial({ map: art });
+    for (let i = 0; i < 5; i++) { const p = new THREE.PlaneGeometry(W, face), uv = p.getAttribute('uv'); for (let k = 0; k < uv.count; k++) uv.setX(k, (uv.getX(k) + i) / 5); const h = new THREE.Group(); h.rotation.x = -(i * Math.PI * 2) / 5; const o = new THREE.Mesh(p, skin); o.position.z = -d; o.rotation.y = Math.PI; h.add(o); drum.add(h); }
+    for (const s of [-1, 1]) { put(g, B(0.7, 7.4, 3.6), gold, [s * 3.1, 0, -1.4]); } put(g, B(6.9, 1.1, 3.6), gold, [0, 3.6, -1.4]); put(g, B(6.9, 1.1, 3.6), gold, [0, -3.6, -1.4]); put(g, B(6, 6.6, 0.2), dark, [0, 0, 2]);
+    const bulbs = [0, 1].map((k) => { const m = new THREE.MeshBasicMaterial({ color: 0xffe08a }), b = new THREE.Group(); for (let i = k; i < 18; i += 2) { const o = new THREE.Mesh(new THREE.SphereGeometry(0.2, 6, 5), m); const t = i / 18 * 4, e = t % 1, sd = Math.floor(t); o.position.set([-3.1 + e * 6.2, 3.1, 3.1 - e * 6.2, -3.1][sd], [3.6, 3.6 - e * 7.2, -3.6, -3.6 + e * 7.2][sd], -3.3); b.add(o); } g.add(b); return m; });
+    let turn = 0;
+    return { root, sync: (p, t, dt) => { const to = p.a * Math.PI * 2 / 5; let e = to - turn; e = Math.atan2(Math.sin(e), Math.cos(e)); turn += e * Math.min(1, dt * 22); drum.rotation.x = turn; gold.emissiveIntensity = p.b ? 1 + Math.sin(t * 8) * 0.3 : 0.25; bulbs.forEach((m, i) => m.color.setHex((Math.floor(t * (p.b ? 8 : 3)) + i) % 2 ? 0xffe08a : 0x8a3a1a)); } };
+  },
+  button() {
+    const root = new THREE.Group(), rim = cel(0xffc04a), red = cel(0xff2f5a, { emissive: 0xa01030, emissiveIntensity: 0.6 }); put(root, C(1.7, 1.9, 0.2, 24), rim, [0, 0.02, 0]); const b = put(root, C(1.35, 1.35, 0.5, 24), red, [0, 0.24, 0]);
+    return { root, sync: (p, t) => { b.position.y = 0.24 - p.a * 0.3; red.color.set(p.a > 0.5 ? 0x38d090 : 0xff2f5a); red.emissive.set(p.a > 0.5 ? 0x106038 : 0xa01030); red.emissiveIntensity = p.a > 0.5 ? 0.9 : 0.5 + Math.sin(t * 5) * 0.2; } };
+  },
+  /** A square of the table. The one that isn't there leaves its outline behind. */
+  felt(q) {
+    const root = new THREE.Group(), color = [0xd81e48, 0x2c2450, 0xffc04a][q.c], full = new THREE.Group(), ghost = new THREE.Group(), edge = cel(0xffe9c4), glow = q.c === 1 ? 0x24e6d2 : q.c ? 0xffc04a : 0xff5a7a; root.add(full, ghost);
+    put(full, B(3.6, 0.6, 3.6), edge, [0, -0.32, 0]); put(full, B(3.3, 0.1, 3.3), cel(color, { emissive: color, emissiveIntensity: 0.25 }), [0, -0.03, 0]);
+    const mark = new THREE.Shape(); if (q.c === 1) { mark.moveTo(0, 1); mark.bezierCurveTo(0.2, 0.5, 1, 0.2, 0.95, -0.3); mark.bezierCurveTo(0.9, -0.8, 0.3, -0.7, 0.12, -0.4); mark.lineTo(0.3, -1); mark.lineTo(-0.3, -1); mark.lineTo(-0.12, -0.4); mark.bezierCurveTo(-0.3, -0.7, -0.9, -0.8, -0.95, -0.3); mark.bezierCurveTo(-1, 0.2, -0.2, 0.5, 0, 1); } else if (q.c === 0) { mark.moveTo(0, -1); mark.bezierCurveTo(-0.3, -0.5, -1.1, -0.1, -1, 0.45); mark.bezierCurveTo(-0.9, 1, -0.2, 0.95, 0, 0.45); mark.bezierCurveTo(0.2, 0.95, 0.9, 1, 1, 0.45); mark.bezierCurveTo(1.1, -0.1, 0.3, -0.5, 0, -1); } else { mark.moveTo(0, 1.1); mark.lineTo(0.8, 0); mark.lineTo(0, -1.1); mark.lineTo(-0.8, 0); }
+    const m = put(full, new THREE.ShapeGeometry(mark).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: q.c === 1 ? 0xd8e8ff : q.c ? 0x7a3a00 : 0xffe9c4 }), [0, 0.03, 0]); m.castShadow = false;
+    const line = new THREE.MeshBasicMaterial({ color: glow, transparent: true, opacity: 0.7 }); for (const [w, d, x, z] of [[3.6, 0.1, 0, 1.75], [3.6, 0.1, 0, -1.75], [0.1, 3.6, 1.75, 0], [0.1, 3.6, -1.75, 0]]) put(ghost, B(w, 0.1, d), line, [x, -0.05, z]).castShadow = false; const gm = put(ghost, m.geometry, line, [0, -0.02, 0]); gm.scale.setScalar(0.7); gm.castShadow = false;
+    return { root, sync: (p, t) => { full.visible = p.a > 0.25; full.scale.setScalar(0.5 + p.a * 0.5); ghost.visible = p.a < 0.6; line.opacity = 0.45 + Math.sin(t * 5) * 0.15; } };
+  },
+  /** A searchlight's pool on the ground, and the beam down to it. */
+  beam(q) {
+    const root = new THREE.Group(), pool = put(root, new THREE.CircleGeometry(q.size, 32).rotateX(-Math.PI / 2), ringMat(0xfff0a0, 0.55), [0, 0.07, 0]), rim = put(root, new THREE.RingGeometry(q.size - 0.16, q.size, 36).rotateX(-Math.PI / 2), ringMat(0xffffff, 0.9), [0, 0.09, 0]);
+    const cone = put(root, new THREE.CylinderGeometry(0.4, q.size, 17, 22, 1, true).translate(0, 8.5, 0), ringMat(0xfff0a0, 0.13)); for (const o of [pool, rim, cone]) o.castShadow = false;
+    // Slung from something that hovers.
+    const pod = new THREE.Group(); pod.position.y = 17.4; root.add(pod); put(pod, new THREE.SphereGeometry(0.9, 12, 8).scale(1, 0.7, 1), cel(0x4a3a78)); put(pod, new THREE.TorusGeometry(1.2, 0.14, 6, 20).rotateX(Math.PI / 2), cel(0xffc04a)); put(pod, new THREE.SphereGeometry(0.45, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfff6d0 }), [0, -0.5, 0]);
+    return { root, sync: (p, t) => { const c = p.a ? 0xff3a4a : 0xfff0a0; for (const o of [pool, cone]) (o.material as THREE.MeshBasicMaterial).color.setHex(c); (rim.material as THREE.MeshBasicMaterial).color.setHex(p.a ? 0xff3a4a : 0xffffff); pod.rotation.y = t * 2; } };
+  },
+  die(q) {
+    const root = new THREE.Group(), g = new THREE.Group(), s = q.size, body = cel(0xfff0dc, { emissive: 0x4a2a38, emissiveIntensity: 0.5 }), red = cel(0xd81e48), edge = cel(0xffc04a); root.add(g);
+    put(g, B(s - 0.06, s - 0.06, s - 0.06), body); for (const a of [-1, 1]) for (const b of [-1, 1]) { put(g, B(s, 0.2, 0.2), edge, [0, a * s / 2.04, b * s / 2.04]); put(g, B(0.2, s, 0.2), edge, [a * s / 2.04, 0, b * s / 2.04]); put(g, B(0.2, 0.2, s), edge, [a * s / 2.04, b * s / 2.04, 0]); }
+    const P: Record<number, [number, number][]> = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, 1], [-1, 1], [1, -1]], 5: [[-1, -1], [1, 1], [-1, 1], [1, -1], [0, 0]], 6: [[-1, -1], [1, 1], [-1, 1], [1, -1], [-1, 0], [1, 0]] };
+    for (const [n, r] of [[1, [0, 0, 0]], [6, [Math.PI, 0, 0]], [2, [Math.PI / 2, 0, 0]], [5, [-Math.PI / 2, 0, 0]], [3, [0, 0, Math.PI / 2]], [4, [0, 0, -Math.PI / 2]]] as [number, V3][]) { const f = new THREE.Group(); f.rotation.set(...r); for (const [a, b] of P[n]) put(f, new THREE.CylinderGeometry(n === 1 ? 0.95 : 0.52, n === 1 ? 0.95 : 0.52, 0.06, 16), red, [a * s * 0.27, s / 2, b * s * 0.27]).castShadow = false; g.add(f); }
+    fuse(g); const o = new THREE.Quaternion();
+    return { root, sync: (p, t, dt) => { const v = p.path?.[0]; if (v) { o.set(v.x, v.y, v.z, p.b); if (o.lengthSq() > 0.5) g.quaternion.slerp(o, Math.min(1, dt * 40)); } g.position.y = 0; void t; } };
+  },
+  /** He waves. All tubes, three storeys tall. */
+  cowboy() {
+    const root = new THREE.Group(), glowOf = (c: number) => new THREE.MeshBasicMaterial({ color: c }), gold = glowOf(0xffc04a), turq = glowOf(0x24e6d2), pink = glowOf(0xff5a8a), cream = glowOf(0xfff0d0), violet = glowOf(0x9a5cff), steel = cel(0x34245c), still = new THREE.Group(); root.add(still); root.rotation.y = 0;
+    const tube = (to: THREE.Object3D, m: THREE.Material, r: number, pts: [number, number][], x = -1.6, close = false) => put(to, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([z, y]) => new THREE.Vector3(x, y, z)), close, 'catmullrom', 0.3), pts.length * 7, r, 6, close), m).castShadow = false;
+    put(still, B(0.5, 25, 13), steel, [1, 12.6, 0]); for (const y of [3, 9, 15, 21]) put(still, B(0.9, 0.4, 13.4), cel(0x241848), [0.7, y, 0]);
+    // Boots, chaps, belt with a buckle, waistcoat, a scarf, a grin.
+    for (const s of [-1, 1]) { tube(still, violet, 0.2, [[s * 0.6, 9], [s * 1, 5], [s * 1.6, 1.8], [s * 3.4, 1.4], [s * 3.6, 0.5], [s * 1.2, 0.4], [s * 0.9, 1.8], [s * 0.25, 7.4]]); tube(still, turq, 0.2, [[s * 1.6, 9.8], [s * 1.9, 12.6], [s * 2.6, 15.2], [s * 0.9, 15.8]]); }
+    tube(still, gold, 0.24, [[-1.9, 9.6], [1.2, 9.6]]); tube(still, gold, 0.16, [[-0.7, 9], [0.7, 9], [0.7, 10.3], [-0.7, 10.3]], -1.8, true);
+    tube(still, pink, 0.24, [[-1.3, 15.9], [0, 15.1], [1.3, 15.9], [0, 16.2]], -1.9, true); tube(still, pink, 0.2, [[1.2, 15.7], [2, 14.9], [1.7, 14]], -1.9);
+    tube(still, cream, 0.2, [[-1.5, 19.2], [-1.6, 17.4], [0, 16.1], [1.6, 17.4], [1.5, 19.2]]); tube(still, cream, 0.12, [[-0.7, 17.2], [0.1, 16.9], [0.9, 17.4]], -1.8); for (const s of [-1, 1]) tube(still, turq, 0.14, [[s * 0.8 - 0.25, 18.3], [s * 0.8, 18.55], [s * 0.8 + 0.25, 18.3]], -1.8);
+    // The hat: the brim is what you stand on.
+    put(still, B(4.2, 0.6, 9.2), cel(0x6a3a1a, { emissive: 0x4a2400 }), [-0.7, 19.7, 0]); tube(still, gold, 0.26, [[-4.6, 20.5], [-4, 19.9], [0, 19.55], [4, 19.9], [4.6, 20.5]], -2.9); tube(still, gold, 0.24, [[-2.4, 20], [-2.2, 23], [-1, 23.6], [0, 22.9], [1, 23.6], [2.2, 23], [2.4, 20]], 0.4); tube(still, pink, 0.2, [[-2.3, 20.9], [2.3, 20.9]], 0.3);
+    put(still, B(4, 0.6, 2.4), cel(0x6a3a1a, { emissive: 0x4a2400 }), [-0.6, 9.5, 2.4]);
+    fuse(still, true);
+    const arms = [-1, 1].map((s) => { const seg = [0, 1].map(() => { const o = put(root, new THREE.CylinderGeometry(0.26, 0.26, 1, 7), turq); o.castShadow = false; return o; }), hand = new THREE.Group(); root.add(hand); put(hand, B(3, 0.5, 3), cel(0x8a4a2a, { emissive: 0x5a2a08 }), [0, -0.3, 0]); for (const [w, d, x, z] of [[3.1, 0.2, 0, 1.5], [3.1, 0.2, 0, -1.5], [0.2, 3.1, 1.5, 0], [0.2, 3.1, -1.5, 0]]) put(hand, B(w, 0.2, d), cream, [x, -0.04, z]).castShadow = false; for (let i = 0; i < 3; i++) put(hand, B(0.3, 0.3, 1.3), cream, [-0.9 + i * 0.9, -0.2, s * 2]); fuse(hand, true); return { s, seg, hand }; });
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), d = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+    return { root, sync: (p, t) => { arms.forEach(({ s, seg, hand }, i) => { const h = p.path?.[i]; if (!h) return; hand.position.set(-1.4, h.y, h.z); a.set(-1.4, 15, s * 2.5); c.set(-1.4, h.y - 0.4, h.z); b.copy(a).add(c).multiplyScalar(0.5); b.z += s * 1.6; b.y -= 0.8; for (const [o, m, n] of [[seg[0], a, b], [seg[1], b, c]] as const) { d.copy(n).sub(m); const l = d.length(); o.position.copy(m).addScaledVector(d, 0.5); o.scale.set(1, l, 1); o.quaternion.setFromUnitVectors(up, d.divideScalar(l)); } }); const k = Math.sin(Math.floor(t * 15) * 78.2) > 0.96 ? 0.5 : 1; turq.color.setHex(0x24e6d2).multiplyScalar(k); } };
   },
 };

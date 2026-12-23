@@ -72,7 +72,7 @@ export function buildHub1(): HubLevel {
     const hat = k.hat({ id: 'tower', name: 'Top of the Tower', hint: 'The best view in town is from the water tank.', solve: 'Climb the crates and ledges on the east side, wall jump up the shaft, ride a platform round the tank, then double jump or backflip to the roof.' },
       t.P(0, 0, 26.6), t.P(-10, 2));
     // Once you've been high up, a pad at the bottom saves the walk.
-    const pad = launcher(t.P(-9.5, -3), t.P(8.5, 13, 15), 5, 1.5, WEST);
+    const pad = launcher(t.P(-9.5, -3), t.P(8.5, 13, 15), 4, 1.5, WEST);
     pad.off = true;
     k.scripts.push((a) => { if (pad.off && (a.has(hat) || (a.p.grounded && a.p.pos.y > 16 && a.p.pos.distanceTo(t.P(0, 0, 20)) < 18))) pad.off = false; });
   }

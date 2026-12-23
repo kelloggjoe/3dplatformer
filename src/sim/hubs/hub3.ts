@@ -4,6 +4,7 @@ import type { HubLevel } from '../adventure';
 import { clean } from '../builder';
 import { Rail } from '../rail';
 import { Vulture } from './vulture';
+import { backstreets } from './hub3b';
 import { EAST, HubKit, NORTH, sector, SOUTH, V, WEST } from './kit';
 
 const mod = (x: number, n: number) => ((x % n) + n) % n;
@@ -166,7 +167,7 @@ export function buildHub3(): HubLevel {
       });
       if (!done && got.every(Boolean)) a.reveal(hat);
     });
-    launcher(P(16, 0, 15), V(-8, 0.1, 16), 9, 1.9, EAST);
+    launcher(P(16, 0, 15), V(-19, 0.1, 22.6), 9, 1.9, EAST);
   }
 
   // ───────────── Storm Chaser ─────────────
@@ -301,10 +302,14 @@ export function buildHub3(): HubLevel {
     }
   }
 
-  // The patch: as far as the poncho can possibly carry you.
+  backstreets(k);
+
+  // The patch: as far as the poncho can possibly carry you, and then as far again.
   k.paint('chip');
   pillar(12, -3, 146, 3.6, 4, 9);
-  k.patch('Feather', V(12, -1.8, 146), 'From the very top of the big wind, turn south and glide straight out into the haze. There is one lone casino chip out there, and it is just within reach.');
+  pillar(-34, -21, 182, 3, 4, 9);
+  k.patch('Feather', V(-34, -19.8, 182), 'From the very top of the big wind, turn south and glide straight out into the haze to one lone casino chip. Then look south-west and down: there is a second one, out where nothing is lit. One jump, one glide, no second chances.');
+  launcher(V(-32.4, -21, 180.6), V(0, 0.2, 30), 26, 4.6, NORTH);
   launcher(V(14, -3, 145), V(0, 0.2, 30), 22, 4, NORTH);
 
   // ───────────── The Vulture ─────────────

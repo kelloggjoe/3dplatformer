@@ -284,7 +284,7 @@ export class Frontier implements Stage {
     fuse(hulk, true); hulk.position.set(WRECK.x, FLOOR, WRECK.z); hulk.rotation.y = WRECK.yaw; hulk.scale.setScalar(WRECK.k); this.root.add(hulk);
 
     // Things that grow here, on the desert floor and in the corners of town.
-    const solid = this.level.ground.collider, down = new THREE.Vector3(0, -1, 0), roof = (x: number, z: number) => 120 - solid.raycast(new THREE.Vector3(x, 120, z), down, 200);
+    const solid = this.level.ground.collider, down = new THREE.Vector3(0, -1, 0), roof = (x: number, z: number) => (solid.raycast(new THREE.Vector3(x, 120, z), down, 200) < 0 ? -99 : 120 - solid.hitT);
     /** Open sand: nothing overhead, not in anybody's way. */
     const bare = (x: number, z: number, m: number) => { if (brink(x, z) < 5 || Math.hypot((x - RING.x) / 40, (z - RING.z) / 22) < 1 || Math.hypot(x - PEN.x, z - PEN.z) < 18 || Math.hypot(x - POND.x, z - POND.z) < 9 || Math.hypot(x - WRECK.x, z - WRECK.z) < 44) return false; for (const [a, b] of [[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]]) if (Math.abs(roof(x + a, z + b) - height(x + a, z + b)) > 0.7) return false; return true; };
     const green: THREE.BufferGeometry[] = [], cactus = (x: number, y: number, z: number, s: number, k: number) => {

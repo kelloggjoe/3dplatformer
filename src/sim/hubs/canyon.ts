@@ -71,7 +71,10 @@ export function rocks(arena: { x: number; y: number; z: number }) {
   // The walls. Mesas shoulder to shoulder, all the way round.
   const n = 27;
   for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2, r = 27 + (i % 3) * 4, x = -20 + Math.sin(a) * (150 + r * 0.86), z = -20 + Math.cos(a) * (138 + r * 0.86), low = z < -120 && x > -50 && x < 90;
+    const a = (i / n) * Math.PI * 2, r = 27 + (i % 3) * 4; let out = r * 0.86, x = 0, z = 0;
+    // Room for the cutting in the north-east corner.
+    do { x = -20 + Math.sin(a) * (150 + out); z = -20 + Math.cos(a) * (138 + out); out += 3; } while (Math.hypot(x - Math.max(30, Math.min(112, x)), z + 122) < r + 15);
+    const low = z < -120 && x > -50 && x < 90;
     put(circle(x, z, r, 13, 0.86, -a), low ? 2 + (i % 3) * 3 : 20 + ((i * 7) % 5) * 7, { cap: true, flare: 9, jag: 3, step: 13, ledge: 1.6, cliff: 0.66 });
   }
   return { solid, drawn };

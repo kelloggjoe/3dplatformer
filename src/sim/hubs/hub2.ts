@@ -87,7 +87,7 @@ export function buildHub2(): HubLevel {
     s.plat(56.5, 0, 6, 13, 11);
     k.hat({ id: 'shutters', name: 'Shutter Canyon', hint: 'West of the yard the walls keep opening and closing. They keep good time.', solve: 'Run along the first wall, kick from wall to wall up the zigzag, then watch the four shutters close one after another and set off as the first one comes out.' },
       s.P(59, 0, 7.2), V(-30, 0, 8));
-    launcher(s.P(60, -3.8, 6), V(-26, 0.2, 14), 12, 3, EAST);
+    launcher(s.P(60, -3.8, 6), V(-26, 0.2, 14), 30, 4.2, EAST);
   }
 
   // ───────────── The Rustler ─────────────

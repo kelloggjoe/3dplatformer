@@ -1,3 +1,4 @@
+import { BLOCKS, DRUMS, LOTS, LOW, WALLS } from '../sim/hubs/hub3b';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { HubLevel } from '../sim/adventure';
@@ -400,7 +401,7 @@ export class City implements Stage {
   sun = { color: 0xffdcb0, power: 2.6, rim: 0x40e8e0 };
   ring = { color: 0xfff0d0, opacity: 0.95 };
   surface() { return surface(); }
-  look(l: string | undefined): Skin | null { return l === 'felt' || l === 'card' || l === 'chip' || l === 'door' ? l : null; }
+  look(l: string | undefined): Skin | null { return l === 'felt' || l === 'card' || l === 'chip' || l === 'door' ? l : l === 'none' ? 'clear' : null; }
   root = new THREE.Group();
   sky: THREE.Group;
   private wheel: THREE.Group;
@@ -441,6 +442,8 @@ export class City implements Stage {
       // Between the islands only low roofs, far enough down that nobody mistakes them for a landing.
       const near = clear < 48, t = near ? -52 - rand() * 16 : (r > 150 ? 8 : -6) + rand() ** 1.7 * 62;
       if (SIGNS.some((s) => Math.hypot(s.at.x - x, s.at.z - z) < 26)) continue;
+      // Nor through anything down in the back streets, which are real.
+      if (t > LOW - 8 && [...LOTS, ...WALLS].some(([x0, z0, x1, z1]) => x + w / 2 > x0 && x - w / 2 < x1 && z + d / 2 > z0 && z - d / 2 < z1)) continue;
       // Leave the view up the Strip open.
       if (!near && z < -60 && Math.abs(x) < 46) continue;
       tower(x, z, t, w, d, rand() > 0.45 ? 'deco' : 'steel'); if (!near && rand() > 0.5) tower(x, z, t + 7, w * 0.6, d * 0.6, 'deco', t - 1);
@@ -481,7 +484,7 @@ export class City implements Stage {
     }
 
     // ── His face, underfoot ──
-    this.town(art);
+    this.town(art); this.streets(art);
     const flat = (map: THREE.Texture, r: number, x: number, y: number, z: number, o = 1) => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 48).rotateX(-Math.PI / 2).rotateY(Math.PI), cel(0xffffff, { map, transparent: true, opacity: o, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false })); m.position.set(x, y + 0.012, z); m.rotation.y = Math.PI; m.receiveShadow = true; root.add(m); };
     flat(emblem('#c98a34', '#2c1c50'), 6.2, 5, 0, 22, 0.8); flat(emblem('#d89a3a', '#0d4a34'), 5, c.x, c.y, c.z, 0.5);
 
@@ -523,6 +526,42 @@ export class City implements Stage {
 
   /** Glass, gold and velvet round the biggest table in town. All of it beyond the fence. */
   /** Shop fronts on the old side of the street, and what goes on between them. */
+  /** Down below: shop fronts, lamps, bins, parked cars and more neon than anybody needs. */
+  private streets(art: Map<string, THREE.Texture>) {
+    const r = rnd(97), g = new THREE.Group(), lit = new THREE.Group(), B = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
+    const add = (to: THREE.Object3D, q: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, ry = 0, rx = 0) => { const o = new THREE.Mesh(q, m); o.position.set(x, y, z); o.rotation.set(rx, ry, 0); to.add(o); return o; };
+    const frame = cel(0x3a2050), stripeA = cel(0xb8284a), stripeB = cel(0x1f6a70), cream = cel(0xffe0b0), dark = cel(0x1c1030), iron = cel(0x4a3a78), door = cel(0x6a3a24), panes = [0, 1, 2].map((i) => new THREE.MeshBasicMaterial({ map: shopWindow(i) })), tubes = [N.turq, N.crimson, N.gold, N.violet].map((c) => new THREE.MeshBasicMaterial({ color: c })), warm = new THREE.MeshBasicMaterial({ color: 0xffb050 });
+    const open = (x: number, z: number) => LOTS.some(([a, b, c, d]) => x > a && x < c && z > b && z < d) && !BLOCKS.some(([a, b, c, d]) => x > a && x < c && z > b && z < d) && !DRUMS.some(([a, b, q]) => Math.hypot(x - a, z - b) < q);
+    const kinds = ['martini', 'cards', 'boot', 'horseshoe', 'slots', 'revolver', 'bronco'] as const; let nth = 0;
+    /** Dress one stretch of wall. `yaw` faces out of it. */
+    const shop = (x: number, z: number, yaw: number, top: number) => {
+      const f = new THREE.Group(); f.position.set(x, LOW, z); f.rotation.y = yaw; const k = nth++, awn = k % 2 ? stripeA : stripeB;
+      if (k % 5 === 4) { for (let i = 0; i < 3; i++) add(f, B(5.6, 0.12, 0.14), iron, 0, 0.6 + i * 0.9, 0.1); add(f, B(5.8, 3.2, 0.1), dark, 0, 1.6, 0.05); }
+      else {
+        add(f, B(6.2, 3.7, 0.24), frame, 0, 1.85, 0.05); add(f, new THREE.PlaneGeometry(3, 2.25), panes[k % 3], -1.3, 1.75, 0.19); add(f, B(1.5, 2.8, 0.1), door, 1.7, 1.4, 0.2); add(f, new THREE.PlaneGeometry(0.9, 1.1), warm, 1.7, 1.9, 0.27);
+        for (let i = 0; i < 8; i++) add(f, B(0.8, 0.12, 1.7), i % 2 ? cream : awn, -2.8 + i * 0.8, 3.75, 0.9, 0, 0.3);
+      }
+      add(f, B(6.4, 0.14, 0.14), tubes[k % 4], 0, 4.35, 0.2);
+      // Windows upstairs, some of them awake.
+      for (let y = 6.4; y < Math.min(top - LOW - 1.5, 15); y += 3.2) for (const u of [-2, 0, 2]) if (r() < 0.55) add(f, new THREE.PlaneGeometry(1.2, 1.7), r() < 0.7 ? warm : panes[(k + 1) % 3], u, y, 0.06);
+      if (k % 3 === 0) { add(f, B(0.5, 0.18, 1.6), iron, 2.6, 8.6, 0.8); add(f, B(0.4, 4.4, 1.3), dark, 2.6, 6.6, 1.2); for (const s of [-1, 1]) { add(f, B(0.1, 4.2, 0.12), tubes[(k + 1) % 4], 2.6 + s * 0.24, 6.6, 1.2 + 0.55); add(f, B(0.1, 4.2, 0.12), tubes[(k + 1) % 4], 2.6 + s * 0.24, 6.6, 1.2 - 0.55); } for (let i = 0; i < 4; i++) add(f, new THREE.OctahedronGeometry(0.32), tubes[(k + 2) % 4], 2.6, 5.1 + i, 1.2).scale.x = 1.3; }
+      g.add(f);
+      if (k % 6 === 2 && top - LOW > 11) { const q: Sign = { art: kinds[(k / 6 | 0) % kinds.length], at: V(x + Math.sin(yaw) * 0.5, LOW + 9.2, z + Math.cos(yaw) * 0.5), yaw, w: 5.4, tint: N.gold, sick: k % 4 === 0 }, b = board(q, art); this.root.add(b.g); this.signs.push({ q, m: b.m }); }
+    };
+    for (const [x0, z0, x1, z1, top] of [...WALLS, ...BLOCKS]) for (const [ax, az, bx, bz, yaw] of [[x0, z1, x1, z1, 0], [x0, z0, x1, z0, Math.PI], [x1, z0, x1, z1, Math.PI / 2], [x0, z0, x0, z1, -Math.PI / 2]] as const) {
+      const l = Math.hypot(bx - ax, bz - az), n = Math.floor(l / 7);
+      for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t, ox = Math.sin(yaw), oz = Math.cos(yaw); if (top - LOW > 6 && open(x + ox * 1.5, z + oz * 1.5) && open(x + ox * 4, z + oz * 4) && !(z > 104 && Math.abs(x - 1) < 14) && !(x > 26 && Math.abs(z - 44) < 9)) shop(x + ox * 0.02, z + oz * 0.02, yaw, top); }
+    }
+    // Lamps with a pool of light each, bins, bollards, and cars nobody has moved in weeks.
+    const pool = new THREE.MeshBasicMaterial({ color: 0xffb050, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending });
+    for (const [x, z] of [[-26, 62], [2, 72], [22, 64], [22, 100], [-8, 92], [18, 40], [21, 14], [-28, 14], [-36, 48], [-52, 58], [-84, 58], [-92, 24], [-60, 8], [-44, -8], [-24, -14], [-76, -18], [-82, -50], [-30, -36], [36, 70], [58, 104], [40, 104], [-24, 104], [-70, 106]]) if (open(x, z)) { add(g, new THREE.CylinderGeometry(0.12, 0.22, 6.4, 6), iron, x, LOW + 3.2, z); add(g, B(1.5, 0.14, 0.14), iron, x + 0.6, LOW + 6.3, z); add(g, new THREE.SphereGeometry(0.4, 8, 6), warm, x + 1.3, LOW + 6, z); add(lit, new THREE.CircleGeometry(4.2, 24).rotateX(-Math.PI / 2), pool, x + 1.3, LOW + 0.05, z); }
+    for (const [x, z, a, c] of [[24, 50, 0, 0], [25, 6, 0.1, 1], [-50, 62, 1.6, 2], [-97, 14, 0, 1], [-82, -44, 0.2, 0], [58, 92, 0, 2], [-24, 48, 1.5, 0], [10, 108, 1.6, 1]] as const) if (open(x, z)) { const f = new THREE.Group(), body = [stripeA, stripeB, cream][c]; f.position.set(x, LOW, z); f.rotation.y = a; add(f, B(2.2, 0.75, 5.2), body, 0, 0.75, 0); add(f, new THREE.SphereGeometry(1.05, 9, 5, 0, 7, 0, 1.6).scale(1, 0.8, 1.4), cel(0x3f8f9a, { emissive: 0x124048 }), 0, 1.1, -0.3); for (const s of [-1, 1]) { add(f, B(0.16, 0.9, 1.5), body, s * 1, 1.4, -2); for (const w of [-1.6, 1.6]) add(f, new THREE.CylinderGeometry(0.45, 0.45, 0.3, 10).rotateZ(Math.PI / 2), dark, s * 1, 0.42, w); add(f, B(0.4, 0.2, 0.1), warm, s * 0.7, 0.85, 2.62); add(f, B(0.4, 0.2, 0.1), tubes[1], s * 0.7, 0.85, -2.62); } g.add(f); }
+    for (let i = 0; i < 26; i++) { const x = -96 + r() * 122, z = -66 + r() * 172; if (!open(x, z) || open(x + 3, z) && open(x - 3, z) && open(x, z + 3) && open(x, z - 3)) continue; add(g, new THREE.CylinderGeometry(0.5, 0.42, 1.2, 9), i % 2 ? iron : stripeB, x, LOW + 0.6, z); add(g, new THREE.CylinderGeometry(0.56, 0.56, 0.14, 9), dark, x, LOW + 1.25, z); }
+    fuse(g, true); this.root.add(g); fuse(lit, true); this.root.add(lit);
+    // Washing, lanterns: something strung over every crossing.
+    const strings = new THREE.Group(); for (const [x0, z0, x1, z1, y] of [[-32, 14, -15, 8, -14], [29, 56, 6, 74, -15], [-46, 30, -30, 34, -19], [-20, 34, 0, 50, -17], [-99, 40, -86, 36, -15], [30, 94, 8, 111, -14], [-34, -20, -21, -30, -15], [-72, -58, -66, -71, -14]] as const) for (let i = 0; i <= 9; i++) { const t = i / 9, sag = Math.sin(t * Math.PI) * -2; add(strings, new THREE.SphereGeometry(0.34, 7, 5).scale(1, 1.25, 1), tubes[(i + (x0 & 3)) % 4 === 1 ? 1 : 2], x0 + (x1 - x0) * t, y + sag, z0 + (z1 - z0) * t); } fuse(strings, true); this.root.add(strings);
+  }
+
   private town(art: Map<string, THREE.Texture>) {
     const wood = cel(0x6a3a24), pale = cel(0xc88a4c), teal = cel(0x1f6a70), dark = cel(0x2a1430), brass = cel(N.brass, { emissive: N.gold, emissiveIntensity: 0.25 }), pipe = cel(0x8a4a34), warm = new THREE.MeshBasicMaterial({ color: 0xffb050 });
     const panes = [0, 1, 2].map((i) => new THREE.MeshBasicMaterial({ map: shopWindow(i) })), faces = [0, 1, 2, 3].map((i) => new THREE.MeshBasicMaterial({ map: bandit(i) }));
