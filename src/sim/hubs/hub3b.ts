@@ -1,5 +1,5 @@
 import { BoxGeometry, Quaternion, Vector3 } from 'three';
-import { EAST, type HubKit, NORTH, SOUTH, V } from './kit';
+import { EAST, type HubKit, NORTH, SOUTH, V, WEST } from './kit';
 
 const TICK = 1 / 120, mod = (x: number, n: number) => ((x % n) + n) % n, ease = (v: number) => v * v * (3 - 2 * v);
 /** The back streets, under everything he built. */
@@ -50,6 +50,11 @@ export function backstreets(k: HubKit) {
   for (const [x, z, r, top] of DRUMS) pillar(x, top, z, r, top - LOW, 14);
   pillar(-50, 24, 96, 10, 24 - LOW, 8);
   for (const [x, z, yaw, w] of [[-27, 47, 2.35, 13], [-88, 62, 2.3, 14], [-86, -66, 0.9, 13]]) for (const s of [-0.3, 0.3]) { const a = x + Math.cos(yaw) * s * w - Math.sin(yaw) * 0.4, b = z - Math.sin(yaw) * s * w - Math.cos(yaw) * 0.4; box(a - 0.35, LOW, b - 0.35, a + 0.35, LOW + 14, b + 0.35); }
+
+  // ───────────── Somebody shady ─────────────
+  // An alley between two buildings, behind the bins, naturally.
+  k.paint('steel'); box(-39.6, LOW, 21.6, -37.2, LOW + 1.7, 24); box(-46.6, LOW, 20, -44.6, LOW + 1.5, 21.8);
+  k.stranger(V(-42, LOW, 22.2), WEST, 'Down on the streets, in the alley south-west of the plaza, behind the bins.');
 
   // ───────────── Ways up ─────────────
   // Steam out of the gratings: fast, and tall enough to reach the roofs. And pads, for the hurried.

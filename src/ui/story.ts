@@ -1,5 +1,6 @@
 import type { Adventure, Progress } from '../sim/adventure';
 import { HEARTS, rules } from '../sim/adventure';
+import { PACE, PEARSON, type Talk } from '../sim/antlers';
 
 import { HUB_COUNT } from '../sim/hubs';
 
@@ -54,6 +55,16 @@ export class StoryUI {
     }
   }
 
+  /** Letters arrive as they're said; the rest is there but unseen, so the lines never re-wrap. */
+  talk(k: Talk | null) {
+    const box = $('talk'); show(box, !!k); if (!k) { this.said = -1; return; }
+    const text = k.lines[k.i].text, n = Math.min(text.length, Math.floor(k.t * PACE)); if (n === this.said && this.line === text) return;
+    this.said = n; this.line = text; set($('talkName'), k.who.name); box.classList.toggle('heffer', k.who.prop.kind === 'heffer'); box.classList.toggle('done', n >= text.length);
+    $('talkText').replaceChildren(text.slice(0, n), el('span', '', text.slice(n)));
+  }
+  private said = -1;
+  private line = '';
+
   /** The hat list, shown whenever the game is paused inside a hub. */
   list(a: Adventure) {
     const found = a.hub.hats.map((h) => {
@@ -70,7 +81,8 @@ export class StoryUI {
     const { boss, arena, gear, exit } = a.hub, more = el('li', a.beaten ? 'got' : ''), m = el('div');
     m.append(el('b', '', a.beaten ? gear.name : boss.name), el('span', '', a.beaten ? `${gear.how}. ${exit.how}.` : a.open || a.mode === 'fight' ? `${boss.tip}.` : `Any five hats open the ${arena.name}.`));
     more.append(el('i'), m);
-    $('hatList').replaceChildren(...found, li, more);
+    const met = !!a.progress.met[i], deer = el('li', met ? 'got patch' : 'patch'), d = el('div'); d.append(el('b', '', met ? PEARSON : 'Poncho patch'), el('span', '', met ? 'Sewn onto your poncho. Don\'t worry about it.' : a.hub.stranger.clue)); deer.append(el('i'), d);
+    $('hatList').replaceChildren(...found, li, deer, more);
   }
 
   /** Hub buttons for the menu. */
@@ -87,12 +99,12 @@ export class StoryUI {
   }
 
   finish(p: Progress) {
-    const total = p.hats.length, n = p.patches.filter(Boolean).length;
+    const total = p.hats.length, n = p.patches.filter(Boolean).length + p.met.filter(Boolean).length;
     $('endHats').textContent = `${total} of ${TOTAL}`;
-    $('endPatches').textContent = `${n} of 3`;
+    $('endPatches').textContent = `${n} of 6`;
     $('endTime').textContent = clockText(p.time);
     $('endFalls').textContent = String(p.falls);
-    $('endText').textContent = total === TOTAL && n === 3 ? 'Every hat and every patch. There is nothing left to find.' : 'The Vulture is out of business and the sky is quiet. There are still hats out there if you want them.';
+    $('endText').textContent = total === TOTAL && n === 6 ? 'Every hat and every patch. There is nothing left to find.' : 'The Vulture is out of business and the sky is quiet. There are still hats out there if you want them.';
   }
 }
 

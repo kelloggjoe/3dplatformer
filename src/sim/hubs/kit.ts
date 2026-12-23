@@ -1,6 +1,8 @@
 import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Adventure, Boss, Hat, HubLevel, Patch, Prop, Stake } from '../adventure';
+import { type Folk, PEARSON, type Stranger } from '../antlers';
+import { HEFFER } from '../heffer';
 import { Builder, clean } from '../builder';
 import { Body, Collider } from '../collision';
 import type { Laser } from '../laser';
@@ -101,6 +103,18 @@ export class HubKit extends Builder {
   badge!: Patch;
   /** The one well-hidden extra in each hub. */
   patch(name: string, pos: Vector3, solve: string) { this.badge = { name, pos, solve, prop: this.prop('patch', pos) }; }
+  shady!: Stranger;
+  /** Where Antlers Pearson is lurking, and which way he has his back turned from. */
+stranger(pos: Vector3, yaw: number, clue: string) { this.shady = { ...this.folk(PEARSON, 'antlers', pos, yaw, 2.9), clue }; }
+  cow!: Folk;
+  /** Alex Heffer, who greets you. */
+  guide(pos: Vector3, yaw: number) { this.cow = this.folk(HEFFER, 'heffer', pos, yaw, 2.5); }
+  private folk(name: string, kind: string, pos: Vector3, yaw: number, near: number): Folk {
+    // Solid enough to bump into.
+    const was = this.coats.at(-1); this.paint('clear'); this.pillar(pos.x, pos.y + 1.9, pos.z, 0.5, 2.2, 9); if (was) this.paint(was.skin, was.mid); else this.paint('street');
+    const prop = this.prop(kind, pos, 1, yaw); prop.pose = kind === 'heffer' ? 'chew' : 'jingle';
+    return { name, pos, yaw, prop, near, met: false };
+  }
   stake(pos: Vector3, hit?: Stake['hit'], on = true, kind = 'stake') {
     const s: Stake = { pos, down: false, prop: this.prop(kind, pos, 1, 0, on), hit };
     this.stakes.push(s);
@@ -168,7 +182,7 @@ export class HubKit extends Builder {
       ground: new Body(new Collider(solid)), groundGeometry,
       movers: this.movers, springs: this.springs, hooks: this.hooks, vents: this.vents, rails: this.rails, lasers: this.lasers,
       drones: this.drones, launchers: this.launchers, signs: this.signs, scuffs: this.scuffs, courses: [], fences: this.fences,
-      hats: this.hats, props: this.props, stakes: this.stakes, scripts: this.scripts, patch: this.badge, ...rest,
+      hats: this.hats, props: this.props, stakes: this.stakes, scripts: this.scripts, patch: this.badge, stranger: this.shady, guide: this.cow, ...rest,
     };
   }
 }

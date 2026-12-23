@@ -11,6 +11,8 @@
 <body>
 <canvas id="view"></canvas>
 
+<div id="vignette"></div><div id="grain"></div>
+
 <div id="hud">
   <div id="trial" hidden><b id="clock">0.00</b><span id="split"></span><span id="ring"></span></div>
   <div id="corner">
@@ -22,6 +24,8 @@
     <div id="fight" hidden><span id="hearts" role="img"></span><div><span id="bossPips" role="img"></span></div></div>
     <div id="timer" hidden></div>
     <div id="banner" aria-live="polite"></div>
+    <div id="talk" hidden><b id="talkName"></b><p id="talkText" aria-live="polite"></p><i aria-hidden="true"></i></div>
+    <button id="skip" type="button" hidden>Skip <kbd id="skipKey"></kbd></button>
   </div>
   <div id="telemetry" hidden>
     <canvas id="graph" width="480" height="112"></canvas>
@@ -39,7 +43,6 @@
   </div>
 </div>
 
-<div id="vignette"></div><div id="grain"></div>
 <div id="flash"></div>
 <div id="fade"></div>
 
@@ -49,7 +52,7 @@
   <section>
     <h1 id="menuTitle">Masked Drifter</h1>
     <p id="menuText">Three hubs, twelve golden hats in each. Find any five to open the way to the boss.</p>
-    <div class="go"><button id="play" type="button">Play</button><button id="homeBtn" type="button" hidden>Back to hub entrance</button><button id="tuneBtn" type="button">Tune</button></div>
+    <div class="go"><button id="play" type="button">Play</button><button id="homeBtn" type="button" hidden>Back to hub entrance</button><button id="filmBtn" type="button" hidden>Watch the intro</button><button id="tuneBtn" type="button">Tune</button></div>
     <h2>Adventure</h2>
     <div id="hubs"></div>
     <button id="wipe" class="quiet" type="button">Start over</button>

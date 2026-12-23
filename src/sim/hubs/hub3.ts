@@ -305,6 +305,7 @@ export function buildHub3(): HubLevel {
   }
 
   backstreets(k);
+  k.guide(V(6.2, 0, 31), -0.9);
 
   // The patch: as far as the poncho can possibly carry you, and then as far again.
   k.paint('chip');

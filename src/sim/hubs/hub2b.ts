@@ -52,6 +52,11 @@ export function docks(k: HubKit) {
   // A ramp down from the old town, as wide as a wagon.
   k.paint('deck'); k.profile([[0, 0], [24, lo]], lo - 0.5, -3.5, 4, (d, y, s) => V(s, y, 52 + d));
 
+  // ───────────── Somebody shady ─────────────
+  // The slot between the back wall of the old town and a container that never got collected.
+  k.paint('cargo'); box(-15.4, lo - 0.2, -33.4, -8.8, lo + 2.6, -30.8); box(-17, lo - 0.2, -30.4, -14.8, lo + 1.3, -28.2);
+  k.stranger(V(-9.4, lo, -28.4), EAST, 'North quay, in the slot between the old town wall and a stack of containers.');
+
   // ───────────── Ways up ─────────────
   launcher(V(-36, lo, 20), V(-26, 0.2, 22), 5, 1.8, EAST); launcher(V(51.5, lo, 11), V(42, 0.2, 10), 5, 1.9, WEST); launcher(V(12, lo, -31), V(12, 0.2, -21), 5, 1.8, SOUTH); launcher(V(-42, lo, 58), V(-39, 0.2, 48), 5, 2, NORTH);
 

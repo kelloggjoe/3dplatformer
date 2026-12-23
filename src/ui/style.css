@@ -109,3 +109,17 @@ kbd { font: 700 15px/1 var(--t); background: var(--cream); color: var(--ink); bo
 #end dl { display: grid; grid-template-columns: repeat(4, auto); grid-auto-flow: column; grid-template-rows: auto auto; gap: 2px 44px; margin: 0 0 34px; } #end dt { font-size: 15px; opacity: .8; } #end dd { margin: 0; font: 700 38px/1 var(--t); font-variant-numeric: tabular-nums; }
 #endBtn { background: var(--coral); color: #fff; min-height: 54px; font-size: 22px; padding: 0 32px; }
 @media (max-width: 720px) { #banner b { font-size: 36px; } #banner.boss b { font-size: 52px; } #end h1 { font-size: 48px; } #end dl { gap: 2px 20px; } #end dd { font-size: 28px; } #timer { width: 64px; height: 64px; font-size: 30px; } }
+
+/* Somebody talking. */
+#talk { position: absolute; left: 50%; bottom: calc(26px + env(safe-area-inset-bottom)); translate: -50% 0; width: min(760px, calc(100% - 28px)); min-height: 138px; padding: 34px 30px 24px; border-radius: 14px; background: var(--cream); color: var(--ink); box-shadow: 0 0 0 4px var(--ink), 0 10px 0 4px #17323d55; pointer-events: auto; cursor: pointer; animation: talk .22s ease-out; }
+@keyframes talk { from { transform: translateY(24px) scale(.96); opacity: 0; } }
+#talkName { position: absolute; left: 22px; top: -22px; padding: 8px 16px 9px; border-radius: 9px; background: var(--coral); color: #fff; font: 700 27px/1 var(--t); box-shadow: 0 0 0 4px var(--ink); }
+#talk.heffer #talkName { background: var(--teal); }
+#talkText { margin: 0; font: 600 23px/1.36 var(--b); } #talkText span { visibility: hidden; }
+#talk i { position: absolute; right: 22px; bottom: 16px; width: 20px; height: 13px; background: var(--coral); clip-path: polygon(0 0, 100% 0, 50% 100%); opacity: 0; } #talk.done i { opacity: 1; animation: nudge .7s ease-in-out infinite; } @keyframes nudge { 50% { transform: translateY(5px); } }
+#hud.chat #tally, #hud.chat #banner { opacity: 0; }
+#skip { position: absolute; right: calc(16px + env(safe-area-inset-right)); bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 1; background: #fff6e62e; color: var(--cream); display: flex; align-items: center; gap: 9px; } #skip:hover { background: #fff6e655; }
+@media (max-width: 720px) { #talk { padding: 28px 20px 20px; min-height: 120px; } #talkText { font-size: 19px; } #talkName { font-size: 23px; } }
+@media (prefers-reduced-motion: reduce) { #talk, #talk.done i { animation: none; } }
+@media (max-height: 560px) { #talk { min-height: 92px; padding: 26px 24px 16px; bottom: calc(14px + env(safe-area-inset-bottom)); } #talkText { font-size: 18px; } #talkName { font-size: 21px; top: -18px; } }
+#hud.cine #skip { bottom: calc(8px + env(safe-area-inset-bottom)); }

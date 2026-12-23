@@ -3,7 +3,7 @@ import { clean } from '../builder';
 import type { Body } from '../collision';
 import { Rail } from '../rail';
 import { aboard, CACTI, FLOOR, floor, PEN, POND, RING, rocks, WRECK } from './canyon';
-import { type HubKit, NORTH, V } from './kit';
+import { EAST, type HubKit, NORTH, V } from './kit';
 
 const TICK = 1 / 120, UP = V(0, 1, 0), mod = (x: number, n: number) => ((x % n) + n) % n;
 /** The boulder run: foot of the slope, its length, the top, and how wide. */
@@ -62,6 +62,11 @@ export function canyon(k: HubKit, arena: Vector3) {
       }
     });
   }
+
+  // ───────────── Somebody shady ─────────────
+  // Under the hill road, up against the cliff, behind a load of crates nobody has come back for.
+  k.paint('crate'); box(62.2, FLOOR - 1, 13.4, 65.4, FLOOR + 2.6, 15.8); box(65.4, FLOOR - 1, 14, 67.2, FLOOR + 1.5, 16); box(67.4, FLOOR - 1, 9.4, 69.8, FLOOR + 2.4, 12.2);
+  k.stranger(V(65, FLOOR, 11.4), EAST, 'Down on the canyon floor, east side, in the gap between the town cliff and the hill road.');
 
   // ───────────── Rolling Stone ─────────────
   {

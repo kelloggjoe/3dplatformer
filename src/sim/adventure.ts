@@ -1,4 +1,6 @@
 import { Vector3 } from 'three';
+import { AGAIN, type Folk, type Line, MEETINGS, PACE, type Stranger, type Talk } from './antlers';
+import { DONE, HELLO, JINGLE, RIDDLES } from './heffer';
 import type { Body } from './collision';
 import { Game, TICK } from './game';
 import type { Level } from './level';
@@ -82,6 +84,9 @@ export interface HubLevel extends Level {
   props: Prop[];
   stakes: Stake[];
   patch: Patch;
+  stranger: Stranger;
+  /** Alex Heffer, by the way in. */
+  guide: Folk;
   scripts: ((a: Adventure) => void)[];
   boss: Boss;
   arena: { pos: Vector3; radius: number; name: string; zoom: number };
@@ -96,8 +101,14 @@ export interface HubLevel extends Level {
   tour: [Vector3, Vector3][];
 }
 
-export interface Progress { hats: string[]; bosses: boolean[]; patches: boolean[]; hub: number; time: number; falls: number; done: boolean }
-export const fresh = (): Progress => ({ hats: [], bosses: [false, false, false], patches: [false, false, false], hub: 0, time: 0, falls: 0, done: false });
+export interface Progress { hats: string[]; bosses: boolean[]; patches: boolean[]; hub: number; time: number; falls: number; done: boolean;
+  /** Per hub: which meeting with Antlers Pearson that was, or 0. The first three each come with a patch for the poncho. */
+  met: number[];
+  /** Hubs where Alex Heffer has said hello. */
+  greeted: boolean[];
+  /** Which hubs' opening films have been shown. */
+  seen: boolean[] }
+export const fresh = (): Progress => ({ hats: [], bosses: [false, false, false], patches: [false, false, false], hub: 0, time: 0, falls: 0, done: false, met: [0, 0, 0], greeted: [false, false, false], seen: [false, false, false] });
 export const NEEDED = 5;
 /** While `free` is on, every hub and boss is open from the start, with whatever gear the hub expects you to have. */
 export const rules = { free: true };
@@ -127,6 +138,8 @@ export class Adventure extends Game {
   losses = 0;
   /** What happened this tick, for scripts. */
   now: GameEvent[] = [];
+  /** Somebody has your ear. You stand and listen; jump or dive hurries them along. */
+  talk: Talk | null = null;
   private mark = 0;
   /** Which way the player is heading, and how fast that is turning. */
   private course0 = 0;
@@ -188,6 +201,7 @@ export class Adventure extends Game {
     for (const f of hub.scripts) f(this);
     this.collect();
     this.sew();
+    this.chat();
     if (this.clock && (this.clock.left -= TICK) <= 0) this.clock = null;
     this.battle();
     this.reward();
@@ -220,6 +234,64 @@ export class Adventure extends Game {
     if (!q.prop.on || q.pos.distanceTo(tmp.copy(this.p.pos).setY(this.p.pos.y + 0.8)) > 1.4) return;
     this.progress.patches[i] = true;
     this.say('patch', q.pos, i, q.name);
+  }
+
+  /** Whoever is in earshot. While somebody is talking, everybody else gets on with what they were doing. */
+  private chat() {
+    const { stranger, guide } = this.hub, p = this.p, k = this.talk;
+    const act = (f: Folk, m: string) => { if (f.prop.pose !== m) { f.prop.pose = m; f.prop.a = 0; } };
+    const face = (f: Folk, to: number, by: number) => { f.prop.yaw += Math.atan2(Math.sin(to - f.prop.yaw), Math.cos(to - f.prop.yaw)) * by; };
+    for (const f of [stranger, guide]) {
+      f.prop.a += TICK;
+      const d = Math.hypot(p.pos.x - f.pos.x, p.pos.z - f.pos.z), dy = Math.abs(p.pos.y - f.pos.y), sly = f === stranger;
+      if (k?.who === f) {
+        const l = k.lines[k.i], step = (t: number) => Math.floor((t * PACE) / 4), was = k.t; k.t += TICK;
+        act(f, l.mood);
+        if (step(k.t) !== step(was) && k.t * PACE < l.text.length && /\w/.test(l.text[Math.floor(k.t * PACE)])) this.say(sly ? 'mumble' : 'moo', f.pos, l.mood === 'startle' ? 2 : 1);
+        if (l.mood === 'drop' && was < 0.1 && k.t >= 0.1) this.say('jingle', f.pos, 1.6);
+        if (l.mood === 'give' && k.t > 0.9) this.pin();
+        const to = Math.atan2(p.pos.x - f.pos.x, p.pos.z - f.pos.z), off = Math.atan2(Math.sin(to + Math.PI - p.facing), Math.cos(to + Math.PI - p.facing));
+        face(f, to, 0.09); if (p.speed < 0.5) p.facing += off * 0.1;
+        continue;
+      }
+      if (d > f.near + (sly ? 4 : 1.6)) f.met = false;
+      if (sly && f.met) { act(f, 'shifty'); continue; }
+      face(f, f.yaw, 0.05); act(f, sly ? 'jingle' : 'chew');
+      // The only clue there is: you can hear him from round the corner.
+      if (sly && d < 34 && dy < 9 && Math.floor(f.prop.a / 0.42) !== Math.floor((f.prop.a - TICK) / 0.42) && f.prop.a % 5 < 3.4) this.say('jingle', f.pos, (1 - d / 34) ** 1.5);
+      if (k || f.met || d > f.near || dy > 1.2 || !p.grounded || this.mode !== 'explore' || this.clock) continue;
+      // Running past isn't stopping to chat.
+      if (!sly && p.speed > 3) continue;
+      f.met = true;
+      if (sly) this.meet(); else this.riddle();
+      this.say('talk', f.pos);
+      return;
+    }
+  }
+  private meet() {
+    const s = this.hub.stranger, { met } = this.progress, i = this.hub.index, first = !met[i];
+    if (first) met[i] = Math.max(...met) + 1;
+    const meeting = met[i]; s.prop.c = meeting; s.prop.b = first ? 0 : 1;
+    this.talk = { who: s, lines: first ? MEETINGS[meeting - 1] : [AGAIN[meeting - 1]], i: 0, t: 0, meeting, gift: first };
+  }
+  /** The patch changes hands, once. */
+  private pin() { const k = this.talk; if (k?.gift) { k.gift = false; this.say('pinned', this.p.pos, k.meeting); } }
+  private asked = 0;
+  /** One riddle a visit, going round whatever is still out there. Things you can't get to yet come last. */
+  private riddle() {
+    const { guide, hats, index } = this.hub, { met, greeted } = this.progress, able = (h: Hat) => !h.needs || this.p.gear[h.needs];
+    const left = hats.filter((h) => !this.has(h)), pick = left.filter(able).length ? left.filter(able) : left, h = pick[this.asked++ % Math.max(1, pick.length)];
+    const say: Line[] = h ? [{ mood: 'muse', text: RIDDLES[h.id] }] : met[index] ? DONE : [{ mood: 'muse', text: JINGLE }];
+    this.talk = { who: guide, lines: greeted[index] ? say : [...HELLO[index], ...say], i: 0, t: 0, meeting: 0, gift: false };
+    greeted[index] = true;
+  }
+  /** Finish the line, or go on to the next. */
+  next() {
+    const k = this.talk; if (!k || k.t < 0.18) return;
+    if (k.t * PACE < k.lines[k.i].text.length) { k.t = k.lines[k.i].text.length / PACE; return; }
+    if (k.lines[k.i].mood === 'give') this.pin();
+    k.i++; k.t = 0;
+    if (k.i >= k.lines.length) this.talk = null;
   }
 
   /** So many of the things that lift a hat's glass are done. Lights round the foot of it keep count. */
@@ -368,6 +440,7 @@ export class Adventure extends Game {
 
   /** Back to the front door. */
   home() {
+    this.talk = null;
     this.mode = 'explore';
     this.hub.fence.off = true;
     this.clock = null;
@@ -380,6 +453,7 @@ export class Adventure extends Game {
   }
 
   step(intent: Intent) {
+    if (this.talk) { if (intent.jump || intent.dive || intent.lasso) this.next(); intent = IDLE; }
     if (this.mode === 'gone') {
       if (this.p.state === 'run') return;
       // Drift away on the wind.

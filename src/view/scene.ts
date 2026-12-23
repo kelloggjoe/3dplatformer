@@ -391,6 +391,8 @@ export class SceneView {
     for (const m of [this.cores, this.glows, this.ends]) m.instanceMatrix.needsUpdate = true;
   }
 
+  /** Nobody home: no shadow to find your feet by. */
+  bare = false;
   update(dt: number, alpha: number, game: Game, pos: THREE.Vector3, cam: THREE.Camera, hand: THREE.Object3D) {
     this.drawLasso(dt, alpha, game, hand, cam);
     this.level.drones.forEach((d, i) => {
@@ -454,8 +456,8 @@ export class SceneView {
       if (!h || p.y > h.point.y) h = { t: o.y - p.y, point: p, normal: new THREE.Vector3(0, 1, 0), body: this.level.ground };
     }
     const airborne = !game.player.grounded;
-    this.blob.visible = !!h;
-    this.ring.visible = !!h && airborne && h.t > 1.2;
+    this.blob.visible = !!h && !this.bare;
+    this.ring.visible = !!h && !this.bare && airborne && h.t > 1.2;
     if (h) {
       const drop = Math.max(0, h.t - 0.5);
       for (const m of [this.blob, this.ring]) {

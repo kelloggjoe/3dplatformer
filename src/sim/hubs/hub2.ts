@@ -271,6 +271,7 @@ export function buildHub2(): HubLevel {
   }
 
   docks(k);
+  k.guide(V(-7.2, 0, 32), 0.9);
 
   // ───────────── The Outlaw Train ─────────────
   const c = V(0, 8, -116), boss = new Train(k, c);

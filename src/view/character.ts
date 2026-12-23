@@ -1,6 +1,7 @@
-import { BufferAttribute, BufferGeometry, Color, DoubleSide, Group, Mesh, MeshStandardMaterial, Object3D, RepeatWrapping, SRGBColorSpace, TextureLoader, TorusGeometry, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, Group, Mesh, MeshStandardMaterial, Object3D, RepeatWrapping, SRGBColorSpace, TorusGeometry, Vector3 } from 'three';
 import cloth from '../../assets/character/poncho.png?inline';
 import model from './character-model.json';
+import { patchArt } from './antlers';
 import { badge } from './props';
 import type { Player } from '../sim/player';
 
@@ -22,6 +23,9 @@ function part(name: keyof typeof model) {
   g.computeVertexNormals();
   return g;
 }
+
+/** A pose for the camera. Hands and feet are measured from the waist. */
+export interface Stance { at: P3; yaw: number; tilt: P3; head: P3; drop: number; H: [P3, P3]; F: [P3, P3]; squash?: number; fall?: number; wind?: number }
 
 /**
  * The Masked Drifter. Loose parts, posed in code: floating hands and feet make every state readable
@@ -121,8 +125,9 @@ export class Character {
     }
     g.setAttribute('uv', new BufferAttribute(uv, 2));
     g.setIndex(idx);
-    const map = new TextureLoader().load(cloth);
+    const c = document.createElement('canvas'), map = (this.weave = new CanvasTexture(c)); c.width = 1024; c.height = 512;
     map.colorSpace = SRGBColorSpace; map.wrapS = RepeatWrapping; map.anisotropy = 8;
+    this.plain.onload = () => this.stitch(); this.plain.src = cloth;
     const m = new MeshStandardMaterial({ map, side: DoubleSide, roughness: 0.88 });
     this.mats.push(m);
     const mesh = new Mesh(g, m);
@@ -157,6 +162,17 @@ export class Character {
     }
   }
 
+  private weave!: CanvasTexture;
+  private plain = new Image();
+  private sewn = [false, false, false];
+  /** Patches from Antlers Pearson, sewn on across the back where you can see them: which of the three you have. */
+  sew(got: boolean[]) { this.sewn = got; this.stitch(); }
+  private stitch() {
+    const x = (this.weave.image as HTMLCanvasElement).getContext('2d')!; x.clearRect(0, 0, 1024, 512); if (this.plain.width) x.drawImage(this.plain, 0, 0, 1024, 512);
+    // The seam is down the middle of the back, so whatever sits on it is drawn at both ends. Cloth is longer than it is tall, hence the squeeze.
+    this.sewn.forEach((on, i) => { if (on) for (const at of [0, 1024]) { x.save(); x.translate(at + [-122, 0, 122][i], [292, 262, 292][i]); x.rotate([-0.14, 0.05, 0.12][i]); x.scale(1.02, 1.95); x.translate(-50, -50); patchArt(x, i); x.restore(); } });
+    this.weave.needsUpdate = true;
+  }
   wear(found: boolean[]) { this.patches.forEach((g, i) => { g.visible = found[i]; }); }
   reset(p: Player) { this.yaw = p.facing; this.pop = 0; this.flipT = 1; this.squash = 1; this.squashV = 0; }
   addPop(y: number) { this.pop = clamp(this.pop - y, -0.6, 0.6); }
@@ -183,6 +199,17 @@ export class Character {
     else if (move === 'Spring') this.tumble('y', 1, 0.7);
     else if (move === 'Ground pound') this.tumble('x', 1, 0.2);
     else if (move === 'Wall jump') this.tumble('y', 1, 0.36);
+  }
+
+  /** On film: put exactly where the script says. */
+  act(q: Stance, dt: number) {
+    this.idle += dt;
+    this.root.visible = true; this.root.position.set(...q.at); this.root.rotation.set(0, q.yaw, 0);
+    const s = q.squash ?? 1; this.root.scale.set(1 / Math.sqrt(s), s, 1 / Math.sqrt(s));
+    this.spin.rotation.set(q.tilt[0], q.tilt[1], q.tilt[2]); this.spin.position.y = 0.78 + q.drop; this.twigs.visible = false;
+    this.head.rotation.set(...q.head);
+    for (let i = 0; i < 2; i++) { this.hands[i].position.set(...q.H[i]); this.feet[i].position.set(...q.F[i]); }
+    this.drape(dt, { state: 'air', grounded: !q.fall, vel: { y: -(q.fall ?? 0) }, speed: q.wind ?? 0 } as unknown as Player);
   }
 
   setOpacity(o: number) {

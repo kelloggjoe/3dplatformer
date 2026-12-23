@@ -40,6 +40,7 @@ export function buildHub1(): HubLevel {
   k.paint('clear');
   for (const [x0, z0, x1, z1, h] of LITTER) box(x0, 0, z0, x1, h, z1);
   spring(5, 0, -8, 8.5);
+  k.guide(V(-5.6, 0, 32.4), 0.9);
   // A ring between the big roofs, for the fun of it as much as the shortcut.
   k.hook(15.5, 12.4, 9.6);
 

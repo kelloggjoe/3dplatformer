@@ -1,4 +1,4 @@
-import { CapsuleGeometry, Group, Mesh, MeshBasicMaterial, SphereGeometry, Vector3 } from 'three';
+import { CapsuleGeometry, Group, type PerspectiveCamera, Mesh, MeshBasicMaterial, SphereGeometry, Vector3 } from 'three';
 import './ui/style.css';
 import { Sound } from './audio';
 import { Input } from './input';
@@ -13,6 +13,8 @@ import { StoryUI } from './ui/story';
 import { buildPanel, load, save, SETTINGS, type Settings } from './ui/panel';
 import { OrbitCamera } from './view/camera';
 import { Character } from './view/character';
+import type { Film } from './view/film';
+import { makeFilm } from './view/films';
 import { Effects, SceneView } from './view/scene';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -48,6 +50,12 @@ const sound = new Sound();
 document.fonts?.load('700 40px "Barlow Condensed"').catch(() => {}).finally(() => { fonts = true; view?.addSigns(); });
 
 const ui = new StoryUI();
+/** The film that's on, and the last one's leftovers. */
+let film: Film | null = null, struck: Film | null = null, reel = '';
+/** Coming back to the player after a film or a chat: where the lens was, and how far it has got. */
+let back = 1;
+/** 0..1, how far into a conversation the camera is. */
+let chat = 0;
 let scrape = 0, acc = 0, last = performance.now(), dust = 0, wasAir = false;
 
 // The best run, replayed alongside you.
@@ -65,6 +73,7 @@ function enter(next: Game) {
   const old = view as SceneView | undefined;
   old?.scene.remove(hero.root, ghost);
   old?.dispose();
+  strike(); chat = 0; back = 1;
   game = next;
   view = new SceneView(canvas, next.level, old?.renderer);
   document.body.classList.toggle('night', next instanceof Adventure && next.hub.index === 2);
@@ -109,7 +118,7 @@ function setPlaying(on: boolean) {
 }
 function showBest() {
   const a = story();
-  $('homeBtn').hidden = !a || !everPlayed;
+  $('homeBtn').hidden = $('filmBtn').hidden = !a || !everPlayed || !!film;
   $('hatPane').hidden = !a || !everPlayed;
   if (a) ui.list(a);
   // Paused in a hub the hat list comes first; anywhere else, the controls and courses.
@@ -170,9 +179,13 @@ input.onCommand = (c) => {
 };
 $('play').onclick = () => {
   // A new game arrives in the first hub the way you arrive in the others.
-  if (!everPlayed && progress.time === 0 && story()) goHub(0, true);
+  if (!everPlayed && story() && (progress.time === 0 || !progress.seen[progress.hub])) goHub(progress.time ? progress.hub : 0, true);
   setPlaying(true);
 };
+$('filmBtn').onclick = () => { setPlaying(true); story()?.home(); game.events.length = 0; roll(); };
+$('skip').onclick = () => cut();
+$('talk').onclick = () => story()?.next();
+canvas.addEventListener('pointerdown', () => { if (playing && !input.locked) story()?.next(); });
 $('homeBtn').onclick = () => { setPlaying(true); story()?.home(); };
 let sure = false;
 $('wipe').onclick = () => {
@@ -182,7 +195,7 @@ $('wipe').onclick = () => {
   Object.assign(progress, fresh());
   keep();
   everPlayed = false;
-  hero.wear(progress.patches);
+  dress();
   enter(new Adventure(buildHub(0), tuning, progress));
   resetView(game.level.spawnFacing);
   setPlaying(false);
@@ -240,15 +253,72 @@ function goHub(i: number, arrive = false) {
   $('banner').classList.remove('on');
   const a = new Adventure(buildHub(i), tuning, progress);
   enter(a);
-  hero.wear(progress.patches);
+  dress();
   resetView(a.hub.spawnFacing);
   camera.zoom = a.hub.arena.zoom;
   fade(1, 0); requestAnimationFrame(() => fade(0, 0.6));
+  if (!progress.seen[i]) return roll();
   if (arrive) {
     const t = a.hub.tour;
     t.forEach(([from, look], k) => shoot({ from, look, to: from.clone().lerp(look, 0.12), hold: k === t.length - 1 ? 1.6 : 2.2, live: true }));
   }
   ui.banner(a.hub.name, arrive ? 5.5 : 3.5);
+}
+
+/** Everything you've been given, sewn on. */
+function dress(who = hero) { who.wear(progress.patches); who.sew([1, 2, 3].map((n) => progress.met.includes(n))); }
+
+// ── The short before the level ──
+const lens = { pos: new Vector3(), look: new Vector3(), fov: 58 };
+/** Swing from one camera position to another round `c`, never through it. */
+function swing(a: Vector3, b: Vector3, c: Vector3, k: number, out: Vector3) {
+  const p = Math.atan2(a.x - c.x, a.z - c.z), q = Math.atan2(b.x - c.x, b.z - c.z), t = p + Math.atan2(Math.sin(q - p), Math.cos(q - p)) * k, r = Math.hypot(a.x - c.x, a.z - c.z), s = Math.hypot(b.x - c.x, b.z - c.z), d = r + (s - r) * k;
+  return out.set(c.x + Math.sin(t) * d, a.y + (b.y - a.y) * k, c.z + Math.cos(t) * d);
+}
+function roll() {
+  const a = story(); if (!a) return;
+  strike();
+  shots = []; a.talk = null;
+  $('banner').classList.remove('on');
+  const floor = a.world.raycast(a.hub.spawn.clone().setY(a.hub.spawn.y + 0.5), new Vector3(0, -1, 0), 4), at = a.hub.spawn.clone(); if (floor) at.y = at.y + 0.5 - floor.t;
+  film = makeFilm(a.hub.index, a.hub, at);
+  dress(film.hero);
+  view.scene.add(film.tail);
+  view.renderer.compile(film.set, camera.cam);
+  input.drain(); acc = 0; back = 1;
+  fade(1, 0); requestAnimationFrame(() => fade(0, 0.5));
+}
+/** The end of the film, or as much of it as anyone wanted. */
+function cut() {
+  const a = story(); if (!film || !a) return;
+  const f = film; film = null;
+  progress.seen[a.hub.index] = true; keep();
+  lens.pos.copy(camera.cam.position); camera.cam.getWorldDirection(lens.look).multiplyScalar(5).add(lens.pos); lens.fov = camera.cam.fov;
+  // Skipped from indoors: straight there. Otherwise the camera comes round behind him.
+  back = f.outside && f.t > f.script.length - 4 ? 0 : 1;
+  if (back) { fade(1, 0); requestAnimationFrame(() => fade(0, 0.4)); f.dispose(); } else { struck = f; f.hero.root.removeFromParent(); }
+  input.drain(); resetView(a.hub.spawnFacing);
+  ui.banner(a.hub.name, 4);
+}
+function strike() { film?.dispose(); struck?.dispose(); film = struck = null; }
+
+/** Over the shoulder while somebody's talking. */
+let side = 1, whom: Vector3 | null = null;
+const tcam = { pos: new Vector3(), look: new Vector3() };
+function talking(real: number, a: Adventure | null, cam: PerspectiveCamera) {
+  const k = playing && a?.talk;
+  if (k) {
+    const f = k.who.pos, p = drawn, base = Math.atan2(p.x - f.x, p.z - f.z), head = new Vector3(f.x, f.y + 1.7, f.z);
+    const place = (a: number) => { const t = base + a, way = new Vector3(Math.sin(t) * 0.99, 0.12, Math.cos(t) * 0.99), hit = game.world.raycast(head, way, 4.7); return { free: hit ? Math.max(0.8, hit.t - 0.4) : 4.3, way }; };
+    // Whichever angle has room, as near over his shoulder as it can be without being in the way.
+    if (whom !== f) { whom = f; let best = -9; for (const a of [0.55, -0.55, 0.85, -0.85, 1.2, -1.2, 1.6, -1.6]) { const v = place(a).free - Math.abs(a) * 0.7; if (v > best) { best = v; side = a; } } if (chat <= 0) tcam.pos.set(NaN, 0, 0); }
+    const { free, way } = place(side), at = head.clone().addScaledVector(way, free), m = 1 - Math.exp(-5 * real); if (Number.isNaN(tcam.pos.x)) tcam.pos.copy(at); else tcam.pos.lerp(at, m); tcam.look.set(f.x + (p.x - f.x) * 0.22, f.y + 1.3, f.z + (p.z - f.z) * 0.22);
+  } else whom = null;
+  chat = Math.min(1, Math.max(0, chat + (k ? real / 0.55 : -real / 0.45)));
+  if (chat > 0) {
+    const e = chat * chat * (3 - 2 * chat), dir = cam.getWorldDirection(new Vector3()).multiplyScalar(6).add(cam.position);
+    swing(cam.position.clone(), tcam.pos, drawn, e, cam.position); cam.lookAt(dir.lerp(tcam.look, e));
+  }
 }
 
 function theEnd() {
@@ -268,7 +338,9 @@ function storyBeat(e: GameEvent, a: Adventure) {
       keep();
       break;
     }
-    case 'patch': hero.onMove('Triple jump'); fx.burst(e.pos, 26, 8, 0.16); hitStop = 0.4; hero.wear(progress.patches); keep(); break;
+    case 'patch': hero.onMove('Triple jump'); fx.burst(e.pos, 26, 8, 0.16); hitStop = 0.4; dress(); keep(); break;
+    case 'pinned': hero.onMove('Triple jump'); fx.burst(e.pos.clone().setY(e.pos.y + 0.8), 22, 6, 0.14); dress(); keep(); break;
+    case 'talk': input.rumble(0.3, 0.4, 90); break;
     case 'reveal': {
       fx.burst(e.pos, 14, 5, 0.15);
       const off = e.pos.clone().sub(p.pos).setY(0); if (off.length() < 1) off.set(0, 0, -1); off.setLength(7);
@@ -320,7 +392,7 @@ function storyBeat(e: GameEvent, a: Adventure) {
 function flash() { const f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
 
 enter(new Adventure(buildHub(Math.min(progress.hub, HUB_COUNT - 1)), tuning, progress));
-hero.wear(progress.patches);
+dress();
 resetView(game.level.spawnFacing);
 
 // ───────────────────────────── Feedback ─────────────────────────────
@@ -449,13 +521,24 @@ function frame(now: number) {
   const real = Math.min(0.1, Math.max(0, (now - last) / 1000));
   last = now;
   update(real);
-  view.renderer.render(view.scene, camera.cam);
+  draw();
 }
+function draw() { view.renderer.render(film && !film.outside ? film.set : view.scene, camera.cam); }
 
 function update(real: number) {
   const look = input.poll(real);
   let p = game.player;
   const a = story();
+  if (film && a) {
+    if (playing) { film.play(real, (n, q) => sound.play(n, '', q)); if (film.over || (film.t > 0.6 && input.skip())) cut(); }
+    if (film) {
+      if (film.outside) { if (playing) a.idle(real); drawn.copy(p.pos); view.bare = true; view.update(playing ? real : 0, 1, game, drawn, camera.cam, hero.hands[0]); hero.root.visible = false; }
+      film.frame(camera.cam, !settings.shake);
+      ui.update(real, a); hud();
+      return;
+    }
+  }
+  view.bare = false;
   const shot = shots[0];
   if (shot && playing) {
     shot.t += real;
@@ -488,7 +571,13 @@ function update(real: number) {
     camera.cam.position.copy(q.from).lerp(q.to ?? q.from.clone().lerp(q.look, 0.08), e);
     camera.cam.lookAt(q.look);
   }
-  hero.setOpacity(Math.min(1, Math.max(0.15, (camera.arm - 0.9) / 1.6)));
+  if (back < 1 && playing) {
+    back = Math.min(1, back + real / 1.1); const e = back * back * (3 - 2 * back), c = camera.cam, dir = c.getWorldDirection(new Vector3()).multiplyScalar(5).add(c.position);
+    swing(lens.pos, c.position.clone(), drawn, e, c.position); c.lookAt(lens.look.clone().lerp(dir, e)); c.fov = lens.fov + (c.fov - lens.fov) * e; c.updateProjectionMatrix();
+    if (struck && struck.clear(1 - back * 3)) { struck.dispose(); struck = null; }
+  }
+  talking(real, a, camera.cam);
+  hero.setOpacity(chat > 0.5 || back < 1 ? 1 : Math.min(1, Math.max(0.15, (camera.arm - 0.9) / 1.6)));
   view.update(dt, alpha, game, drawn, camera.cam, hero.hands[0]);
 
   // Continuous dust for anything that scrapes.
@@ -541,9 +630,17 @@ function update(real: number) {
   splitT -= real; if (splitT <= 0) { $('split').textContent = ''; $('split').className = ''; }
   callT -= real; if (callT <= 0) $('call').classList.remove('on');
   ui.update(real, a);
-  $('hud').classList.toggle('cine', shots.length > 0);
-  $('touch').hidden = input.device !== 'touch' || !playing;
+  hud();
   if (settings.telemetry && playing) telemetry();
+}
+function hud() {
+  const k = story()?.talk ?? null;
+  $('hud').classList.toggle('cine', shots.length > 0 || !!film);
+  $('hud').classList.toggle('chat', !!k);
+  $('touch').hidden = input.device !== 'touch' || !playing || !!film || !!k;
+  $('skip').hidden = !film || !playing;
+  const how = input.device === 'touch' ? '' : input.device === 'gamepad' ? 'A' : 'Space'; if (how !== reel) { reel = how; $('skipKey').textContent = how; $('skipKey').hidden = !how; }
+  ui.talk(k);
 }
 if (rules.free) $('menuText').textContent = 'Three hubs, twelve golden hats in each. Every hub and boss is open: start anywhere.';
 if (input.device === 'touch') $('menuText').textContent += ' Left thumb moves, right thumb looks.';
@@ -551,6 +648,6 @@ showBest();
 requestAnimationFrame(frame);
 
 // A handle for automated playtests and console tinkering.
-const handle = { camera, input, tuning, settings, hero, progress, setPlaying, startCourse, goHub, update, skipShots: () => { shots = []; } };
-Object.defineProperties(handle, { game: { get: () => game }, view: { get: () => view }, fx: { get: () => fx }, fading: { get: () => fadeAt }, shots: { get: () => shots.length } });
+const handle = { camera, input, tuning, settings, hero, progress, setPlaying, startCourse, goHub, update, skipShots: () => { shots = []; cut(); back = 1; struck?.dispose(); struck = null; }, roll, cut, draw };
+Object.defineProperties(handle, { game: { get: () => game }, view: { get: () => view }, fx: { get: () => fx }, fading: { get: () => fadeAt }, shots: { get: () => shots.length }, film: { get: () => film } });
 Object.assign(window, { gym: handle });

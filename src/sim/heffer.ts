@@ -1,0 +1,54 @@
+import type { Line } from './antlers';
+
+/** Alex Heffer: a cow, by the front gate of every hub, who knows where everything is and will not simply say so. */
+export const HEFFER = 'Alex Heffer';
+
+/** First words in each hub. */
+export const HELLO: Line[][] = [
+  [{ mood: 'look', text: 'Mm. A hat with legs. Alex Heffer. I\'m a cow.' }, { mood: 'muse', text: 'I know where every golden hat is. I\'ll tell you, too. Just not so you\'d understand it.' }],
+  [{ mood: 'look', text: 'You made it to the sea. I walked. Don\'t ask me how.' }],
+  [{ mood: 'look', text: 'Bright here at night. Nobody will let me graze. It\'s all carpet.' }],
+];
+/** One riddle for each hat. */
+export const RIDDLES: Record<string, string> = {
+  tower: 'The thirsty climb up to drink. The clever climb up and look down.',
+  closing: 'A door is waiting for you at the bottom. It won\'t wait for feet. Tumbleweeds, though, it likes.',
+  wheel: 'Out west there\'s a flower with four petals. Hold on to one until it forgets which way is up.',
+  fly: 'I swat them with my tail. You could use them as stairs. Don\'t let your boots remember the ground.',
+  pound: 'Five heads stick up out of town. Bow to the one in the road first, and hurry.',
+  well: 'I went to a well once. It was empty. That was the interesting part.',
+  spurs: 'There\'s a road off the roof that shoes can\'t walk. Come back when your heels sing.',
+  herd: 'My cousins go round and round below the south edge. The one in front thinks very highly of his hat.',
+  boulder: 'A wall that won\'t open for you will open for something rounder. Be somewhere else when it knocks.',
+  hare: 'Past the dry well lives a rabbit with a coat rack on its head. It\'s only fast until it\'s tired. Aren\'t we all.',
+  dive: 'Someone built a road off the back of the hill, and it stops halfway. Three rings. One puddle.',
+  bones: 'A ship died in the corner of this canyon. Run along its back, and don\'t stop to pay respects.',
+  lanes: 'One line becomes three. Two of them are always wrong, and they take turns.',
+  shutters: 'West, the walls are breathing. In, out. Go when they breathe out.',
+  rustler: 'Round and round goes a thief with your hat. Chasing works better if you lean.',
+  water: 'Step on the floor of the glass room and the sea comes to see you. Be taller than it is.',
+  spark: 'You\'ll light it yourself, at the north-west corner. Then you\'ll wish you were a faster person.',
+  tank: 'Three drums stand in a row. I\'ve got four stomachs, so I know what empty sounds like.',
+  updraft: 'There\'s a rail in the sky with no beginning. The wind knows the way to it. Dress for the wind.',
+  skiffs: 'Every boat in the old basin has the same problem. Don\'t be on it when it notices.',
+  signal: 'A red eye watches the tracks to the north. It can\'t see things that don\'t move. I\'ve lived my life by this.',
+  bells: 'Four sisters stand round a stone. Thump the stone, and they sing. Sing it back.',
+  crane: 'The boxes go up, and the boxes come down. Be one of the ones going up.',
+  drain: 'There\'s a hole beneath us that clears its throat. Stand aside when it does. It\'s only polite.',
+  flight: 'East, the street is breathing out. Borrow a breath, then another one, then another.',
+  faithful: 'Out west there\'s a wheel, and the ground around it hiccups in order. Hiccups always come back.',
+  drop: 'The tall tower is all outside and no inside. Fall down it slowly. The floors are cross with you.',
+  stars: 'Six stars over the ballroom. They don\'t trust anyone who has touched the ground.',
+  tour: 'A storm is standing in the corner with its pockets full of money. It wants to dance. Let it lead.',
+  under: 'There\'s a plank behind you that goes nowhere. Nowhere has a downstairs.',
+  point: 'Three gold birds, all pointing. For once in his life he\'s telling the truth.',
+  sevens: 'At the south end, three wheels are looking for the same number. Stamp on it when it comes round.',
+  felt: 'The hole in the road is polite. It changes colour every time you jump. Trust gold.',
+  lights: 'Behind the ballroom, the lamps are looking for somebody. Try to be nobody.',
+  die: 'By the west wall there\'s a die that hates being sat on. Go on, sit on it.',
+  neon: 'A very tall man is waving at you. It would be rude not to take his hand.',
+};
+/** When there's nothing left to find. */
+export const DONE: Line[] = [{ mood: 'nod', text: 'You\'ve found them all here. I\'ve nothing left to be mysterious about. I might just eat some grass.' }];
+/** For the ones who've also not met somebody. */
+export const JINGLE = 'Every hat, found. But sometimes, on a quiet day, I hear jingling. I don\'t ask.';

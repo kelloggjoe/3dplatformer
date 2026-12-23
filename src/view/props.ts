@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import type { HubLevel, Prop } from '../sim/adventure';
+import { pearson } from './antlers';
+import { heffer } from './heffer';
 import { champion, keg } from './bull';
 import { car, thief } from './outlaw';
 import { block, line } from './race';
@@ -209,6 +211,8 @@ const KINDS: Record<string, (q: Prop, hub: HubLevel) => Drawn> = {
     return { root };
   },
   statue: (q) => statue(q.a),
+  antlers: () => pearson(),
+  heffer: () => heffer(),
   /** Streaks blowing across the table, and a good deal of money. */
   gust(q) {
     const root = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false }), note = new THREE.MeshBasicMaterial({ map: bill(), side: THREE.DoubleSide }), paper = new THREE.PlaneGeometry(0.9, 0.45);

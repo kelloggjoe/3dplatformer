@@ -35,11 +35,11 @@ export class Sound {
     o.start(t); o.stop(t + dur + 0.02);
   }
 
-  private noise(f0: number, f1: number, dur: number, gain: number, q = 0.8) {
+  private noise(f0: number, f1: number, dur: number, gain: number, q = 0.8, delay = 0) {
     const c = this.ctx;
     if (!c || this.volume === 0) return;
     this.out.gain.value = this.volume;
-    const t = c.currentTime, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain();
+    const t = c.currentTime + delay, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain();
     s.buffer = this.noiseBuf;
     b.type = 'bandpass'; b.Q.value = q;
     b.frequency.setValueAtTime(f0, t);
@@ -114,6 +114,35 @@ export class Sound {
       case 'bossStun': case 'crumble': this.tone(140, 40, 0.3, 0.6, 'sine'); this.noise(500, 80, 0.3, 0.8); break;
       case 'poof': this.noise(1400, 200, 0.5, 0.7); break;
       case 'leave': this.tone(262, 784, 1.4, 0.25, 'triangle'); break;
+      // ── People ──
+      case 'jingle': for (let i = 0; i < 4; i++) { const f = 3100 + Math.random() * 1900; this.tone(f, f * 0.995, 0.13, 0.055 * power, 'sine', i * 0.045); this.tone(f * 1.47, f * 1.46, 0.08, 0.03 * power, 'sine', i * 0.045); } this.noise(7200, 6000, 0.12, 0.07 * power, 3); break;
+      case 'mumble': { const f = (power > 1 ? 330 : 165) * (0.85 + Math.random() * 0.45); this.tone(f, f * (0.75 + Math.random() * 0.5), 0.075, 0.1, 'square'); break; }
+      case 'moo': { const f = 98 * (0.9 + Math.random() * 0.25); this.tone(f, f * 0.86, 0.13, 0.2, 'sawtooth'); break; }
+      case 'talk': this.tone(520, 780, 0.09, 0.16); break;
+      case 'pinned': [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, f, 0.34, 0.18, 'triangle', i * 0.08)); for (let i = 0; i < 8; i++) { const f = 3300 + Math.random() * 1700; this.tone(f, f, 0.14, 0.05, 'sine', i * 0.07); } break;
+      // ── The band. Power is the pitch ──
+      case 'bass': this.tone(power, power * 0.99, 0.2, 0.2, 'triangle'); break;
+      case 'chord': this.tone(power, power, 0.09, 0.05, 'triangle'); break;
+      case 'key': this.tone(power, power, 0.17, 0.1, 'triangle'); this.tone(power * 2.01, power * 2, 0.09, 0.035, 'square'); break;
+      case 'reed': this.tone(power, power * 1.005, 0.2, 0.05, 'sawtooth'); this.tone(power * 1.008, power, 0.2, 0.04, 'square'); break;
+      // ── Slapstick ──
+      case 'clink': this.tone(2350, 2320, 0.22, 0.13, 'sine'); this.tone(3720, 3700, 0.15, 0.07, 'sine'); this.noise(2600, 1200, 0.03, 0.2); break;
+      case 'glug': this.tone(190, 420, 0.11, 0.3, 'sine'); this.tone(150, 300, 0.09, 0.2, 'sine', 0.11); break;
+      case 'hic': this.tone(420, 980, 0.07, 0.24, 'triangle'); break;
+      case 'whip': this.noise(700, 3400, 0.16, 0.4, 1.4); break;
+      case 'squeak': this.tone(900, 1500, 0.09, 0.09, 'sine'); this.tone(1500, 1050, 0.08, 0.08, 'sine', 0.1); break;
+      case 'scratch': this.noise(700, 3600, 0.16, 0.9, 5); this.noise(3400, 500, 0.24, 0.9, 5, 0.15); break;
+      case 'gasp': this.noise(600, 2100, 0.32, 0.5, 2.2); this.tone(330, 560, 0.26, 0.07, 'sawtooth'); break;
+      case 'snort': this.noise(380, 130, 0.3, 0.9, 1.1); this.tone(105, 62, 0.28, 0.3, 'sawtooth'); break;
+      case 'thunk': this.tone(180, 70, 0.12, 0.45, 'sine'); this.noise(600, 200, 0.07, 0.4); break;
+      case 'boing': this.tone(140, 620, 0.12, 0.3); for (let i = 0; i < 4; i++) this.tone(520 - i * 60, 300 - i * 30, 0.1, 0.2 - i * 0.04, 'triangle', 0.12 + i * 0.09); break;
+      case 'yell': this.tone(620, 880, 0.16, 0.18, 'sawtooth'); this.tone(880, 260, 0.75, 0.2, 'sawtooth', 0.15); this.tone(1320, 420, 0.7, 0.07, 'square', 0.16); break;
+      case 'slurp': for (let i = 0; i < 6; i++) this.noise(500 + i * 260, 800 + i * 330, 0.12, 0.4, 4, i * 0.1); this.tone(200, 900, 0.62, 0.08, 'sine'); break;
+      case 'splat': this.noise(500, 120, 0.2, 0.9 * power, 0.7); this.tone(260, 80, 0.14, 0.25 * power, 'sine'); break;
+      case 'clack': this.noise(260, 120, 0.08, 0.5 * power, 1.4); this.tone(74, 60, 0.12, 0.22 * power, 'sine'); break;
+      case 'flip': this.noise(3000, 1500, 0.05, 0.3, 1.6); break;
+      case 'flutter': for (let i = 0; i < 9; i++) this.noise(2400 - i * 120, 1500, 0.04, 0.16, 2, i * 0.11); break;
+      case 'laugh': for (let i = 0; i < 6; i++) this.tone(520 - i * 34, 330 - i * 26, 0.12, 0.24, 'sawtooth', i * 0.15); break;
       case 'finish': [523, 659, 784, 1047].forEach((f, i) => this.tone(f, f, 0.32, 0.22, 'triangle', i * 0.09)); break;
     }
   }
