@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Platformer movement gym</title>
-<meta name="claude:search" content="A playable 3D platformer movement prototype in the browser. The player runs, chains triple jumps, wall jumps, dives, slides and grabs ledges , swings from hooks with a lasso, grinds rails and glides with a poncho around a floating greybox gym and three timed obstacle courses with laser beams, checkpoints, medals, a ghost and live tuning sliders for every physics value. Works with keyboard and mouse, gamepad or touch. Similar in style to a 3D Mario movement test level.">
+<meta name="claude:search" content="A playable 3D platformer movement prototype in the browser. The player runs, chains triple jumps, wall jumps, dives, slides and grabs ledges , swings from hooks with a lasso, grinds rails, glides with a poncho, runs along walls, rolls like a tumbleweed, bounces off drones and walks around small planets with their own gravity around a floating greybox gym and four timed obstacle courses with laser beams, checkpoints, medals, a ghost and live tuning sliders for every physics value. Works with keyboard and mouse, gamepad or touch. Similar in style to a 3D Mario movement test level.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
@@ -29,6 +29,7 @@
   <div id="touch" hidden>
     <button id="tCrouch" type="button">Crouch</button>
     <button id="tLasso" type="button">Lasso</button>
+    <button id="tRoll" type="button">Roll</button>
     <button id="tDive" type="button">Dive</button>
     <button id="tJump" type="button">Jump</button>
   </div>
@@ -50,9 +51,10 @@
       <tbody>
         <tr><th>Move, look</th><td><kbd>WASD</kbd> Mouse or arrows</td><td>Sticks</td></tr>
         <tr><th>Jump</th><td><kbd>Space</kbd></td><td><kbd>A</kbd></td></tr>
-        <tr><th>Crouch</th><td><kbd>Shift</kbd> <kbd>C</kbd> Right click</td><td>Triggers</td></tr>
+        <tr><th>Crouch</th><td><kbd>Shift</kbd> <kbd>C</kbd> Right click</td><td>Triggers, <kbd>LB</kbd></td></tr>
         <tr><th>Dive</th><td><kbd>E</kbd> Click</td><td><kbd>X</kbd></td></tr>
         <tr><th>Lasso</th><td><kbd>F</kbd> Middle click</td><td><kbd>Y</kbd></td></tr>
+        <tr><th>Roll</th><td><kbd>V</kbd> Hold</td><td><kbd>RB</kbd></td></tr>
         <tr><th>Camera behind</th><td><kbd>Q</kbd></td><td>Right stick press</td></tr>
         <tr><th>Retry, restart course</th><td><kbd>R</kbd> <kbd>T</kbd></td><td><kbd>View</kbd> to restart</td></tr>
         <tr><th>Tuning panel</th><td><kbd>Tab</kbd></td><td></td></tr>
@@ -68,6 +70,10 @@
       <dt>Lasso swing</dt><dd>In the air, lasso a gold ring. Push to swing, jump to launch, crouch to let go</dd>
       <dt>Poncho glide</dt><dd>Press jump again in the air and keep holding. Vents carry you up</dd>
       <dt>Rail grind</dt><dd>Land on a rail. Push sideways and jump to hop to another</dd>
+      <dt>Wall run</dt><dd>Jump beside a wall at speed and push along it. Jump to kick across</dd>
+      <dt>Tumbleweed roll</dt><dd>Hold roll. Fast downhill, bounces off walls, and jumps</dd>
+      <dt>Bounce chain</dt><dd>Land on drones. Hold jump to go higher, and point at the next one</dd>
+      <dt>Planets</dt><dd>Jump near one and it pulls you in. Every move works all the way round</dd>
       <dt>Slide</dt><dd>Hold crouch at a run. Hills make you faster</dd>
       <dt>Rollout</dt><dd>Jump out of a dive's belly slide</dd>
     </dl>

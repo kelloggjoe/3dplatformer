@@ -1,10 +1,10 @@
-import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Vector3 } from 'three';
+import { BoxGeometry, IcosahedronGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Body, Collider } from './collision';
 import { buildCourses, type Course } from './courses';
 import type { Laser } from './laser';
 import { Rail } from './rail';
-import type { Hook, Spring, Vent } from './player';
+import type { Drone, Hook, Launcher, Planet, Spring, Vent } from './player';
 
 export interface Sign { text: string; sub?: string; pos: Vector3; yaw: number; flat?: boolean; size: number }
 export interface Mover { body: Body; geometry: BufferGeometry }
@@ -17,6 +17,9 @@ export interface Level {
   vents: Vent[];
   rails: Rail[];
   lasers: Laser[];
+  planets: Planet[];
+  drones: Drone[];
+  launchers: Launcher[];
   /** The gym's own time trial first, then the obstacle courses. */
   courses: Course[];
   signs: Sign[];
@@ -40,6 +43,15 @@ export function buildLevel(): Level {
   const hooks: Hook[] = [];
   const vents: Vent[] = [];
   const rails: Rail[] = [];
+  const planets: Planet[] = [], drones: Drone[] = [], launchers: Launcher[] = [];
+  /** Planets collide like any ground but are drawn on their own, so they're kept out of the visible mesh. */
+  const round: BufferGeometry[] = [];
+  const planet = (pos: Vector3, radius: number, field: number) => {
+    planets.push({ pos, radius, field });
+    round.push(clean(new IcosahedronGeometry(radius, 15).translate(pos.x, pos.y, pos.z)));
+  };
+  const drone = (x: number, y: number, z: number) => { drones.push({ pos: V(x, y, z), prev: V(x, y, z), home: V(x, y, z), down: 0, hit: 0 }); };
+  const launcher = (pos: Vector3, to: Vector3, height: number, time: number, up = V(0, 1, 0)) => { launchers.push({ pos, up, radius: 1.3, to, height, time }); };
   const rail = (...p: [number, number, number][]) => { rails.push(new Rail(p.map((q) => V(...q)))); };
   const hook = (x: number, y: number, z: number) => { hooks.push({ pos: V(x, y, z), prev: V(x, y, z) }); };
 
@@ -255,6 +267,40 @@ export function buildLevel(): Level {
   box(-6, 0, -12, -3, 3.6, -5);
   floorSign('Ledge grab', undefined, -4.5, 0, -3.8, NORTH, 0.7);
 
+  // ───────────── The frontier: a deck to the south for wall runs, rolling, bouncing and planets ─────────────
+  function frontier() {
+    floorSign('Frontier', 'Wall run, roll, bounce, planets', -6.5, 0, 9.6, 0, 0.62);
+    launcher(V(-6.5, 0, 14), V(0, 0.5, 84), 9, 1.7);
+    box(-20, -2, 74, 20, 0, 106);
+    launcher(V(-15, 0, 78), V(0, 0.5, 8), 9, 1.7);
+    floorSign('Back to the plaza', undefined, -15, 0, 81.5, NORTH, 0.6);
+
+    // Wall run: alternate walls heading west, then a pad home.
+    floorSign('Wall run', 'Push along the wall', -15.5, 0, 90, WEST, 0.8);
+    box(-34, -5, 87, -22, 8, 88);
+    box(-48, -5, 92.4, -34.5, 8, 93.4);
+    box(-60, -2, 86, -51, 0, 94);
+    launcher(V(-57, 0, 90), V(-8, 0.5, 90), 5, 1.3);
+
+    // Drones heading east.
+    floorSign('Bounce', 'Land on the drones', 15.5, 0, 90, EAST, 0.8);
+    for (let i = 0; i < 5; i++) drone(25.5 + i * 6.2, 0.4 + i * 0.25, 90 + (i % 2 ? 1.2 : -1.2));
+    box(56, -2, 86, 65, 0, 94);
+    launcher(V(62, 0, 90), V(8, 0.5, 90), 5, 1.4);
+
+    // Roll: thrown to the top of a hill that runs back down to the deck.
+    floorSign('Roll hill', 'Hold roll on the way down', 15.5, 0, 79, EAST, 0.7);
+    launcher(V(18, 0, 79), V(64, 14.5, 79), 5, 1.5);
+    box(61, 8, 75.5, 70, 14, 82.5);
+    profile(Array.from({ length: 41 }, (_, i): [number, number] => { const d = i / 40; return [61 - d * 41, 14 * (1 - d * d * (3 - 2 * d))]; }).reverse(), -3, 75.5, 82.5, (x, y, s) => V(x, y, s));
+
+    // Three small worlds off the south edge, and a pad back from the last.
+    floorSign('Planets', 'Jump in. Down is down', 0, 0, 101.5, 0, 0.9);
+    planet(V(0, -8, 117), 6, 6); planet(V(4, 0.5, 130.5), 5, 5.5); planet(V(-5, 3, 144), 6.5, 6);
+    const up = V(-0.5, 0.75, 0.43).normalize();
+    launcher(V(-5, 3, 144).addScaledVector(up, 6.5), V(0, 0.5, 92), 12, 1.9, up);
+  }
+
   function mover(g: BufferGeometry, motion: (t: number, b: Body) => void) {
     const geometry = clean(g);
     const body = new Body(new Collider(geometry), 'mover');
@@ -264,14 +310,15 @@ export function buildLevel(): Level {
   }
 
   const lasers: Laser[] = [];
+  frontier();
   const courses: Course[] = [
     { id: 'trial', name: 'Warm-up trial', blurb: 'A lap of the gym.', gates, start: { pos: V(0, 0, -15), facing: NORTH }, medals: [28, 36, 50] },
-    ...buildCourses({ box, profile, mover, signs, springs, hooks, vents, rails, lasers }),
+    ...buildCourses({ box, profile, mover, signs, springs, hooks, vents, rails, lasers, drones, launchers, planet }),
   ];
 
   const groundGeometry = mergeGeometries(parts)!;
   return {
-    ground: new Body(new Collider(groundGeometry)), groundGeometry, movers, springs, hooks, vents, rails, lasers, courses, signs,
+    ground: new Body(new Collider(mergeGeometries([...parts, ...round])!)), groundGeometry, movers, springs, hooks, vents, rails, lasers, planets, drones, launchers, courses, signs,
     spawn: V(0, 0, 6), spawnFacing: NORTH,
     killY: -20,
   };

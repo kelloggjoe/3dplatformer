@@ -52,6 +52,18 @@ export class Bot {
 
   // ── Course vocabulary. Each ends standing, unless it says otherwise. ──
 
+  /** Cross a planet's surface to `to`, jumping any beam that comes close. */
+  roam(to: Vector3, done: () => boolean, still = false) {
+    const p = this.p, d = to.clone();
+    for (let n = 0; !done(); n++) {
+      if (n > 1500 || this.g.respawns) this.fail('lost on a planet');
+      const f = this.g.world.frame;
+      f.dirToLocal(d.copy(to).sub(p.at)).setY(0).normalize();
+      const at = p.at, near = this.g.level.lasers.some((l) => l.move && l.a.clone().add(l.b).multiplyScalar(0.5).distanceTo(at) < 3.3);
+      const go = still && p.at.distanceTo(to) < 1 ? 0 : 1;
+      this.tick({ x: d.x * go, z: d.z * go, jump: near && p.grounded, jumpHeld: !p.grounded });
+    }
+  }
   /** Run until level with a point. */
   runTo(p: P, extra: Partial<Intent> = {}) {
     const d = this.toward(p.x, p.z);

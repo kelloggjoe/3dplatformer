@@ -38,6 +38,9 @@ export class Game {
     this.player.hooks = level.hooks;
     this.player.vents = level.vents;
     this.player.rails = level.rails;
+    this.player.planets = level.planets;
+    this.player.drones = level.drones;
+    this.player.launchers = level.launchers;
     this.moveHooks();
     this.moveHooks();
     this.player.events = this.events;
@@ -48,11 +51,17 @@ export class Game {
     this.time += TICK;
     for (const m of this.level.movers) m.body.advance(this.time);
     this.moveHooks();
-    const p = this.player;
+    for (const d of this.level.drones) {
+      d.prev.copy(d.pos);
+      d.motion?.(this.time, d);
+      d.down = Math.max(0, d.down - TICK); d.hit = Math.max(0, d.hit - TICK * 3);
+    }
+    const p = this.player, was = p.at;
     p.step(TICK, intent);
-    if (p.pos.y < this.killY()) this.respawn();
+    // The far side of a planet is well below the rings, and that's fine.
+    if (!p.planet && p.state !== 'fling' && p.at.y < this.killY()) this.respawn();
     else this.burn();
-    this.trial(p.prev, p.pos);
+    this.trial(was, p.at);
   }
 
   private moveHooks() {
@@ -75,11 +84,13 @@ export class Game {
   private burn() {
     this.shield = Math.max(0, this.shield - TICK);
     const p = this.player;
+    const f = this.world.frame, at = p.at;
     this.lo.copy(p.pos).y += RADIUS;
     this.hi.copy(p.pos).y += Math.max(RADIUS, p.height - RADIUS);
+    f.toWorld(this.lo); f.toWorld(this.hi);
     for (const l of this.level.lasers) {
       l.move?.(this.time, l);
-      if (this.shield > 0 || Math.abs(l.a.x - p.pos.x) + Math.abs(l.a.z - p.pos.z) > 40 || (l.on && !l.on(this.time))) continue;
+      if (this.shield > 0 || Math.abs(l.a.x - at.x) + Math.abs(l.a.z - at.z) > 40 || (l.on && !l.on(this.time))) continue;
       // Slightly kinder than it looks: only a real overlap counts.
       if (segmentDistance(this.lo, this.hi, l.a, l.b) > RADIUS * 0.75 + LASER_RADIUS) continue;
       this.events.push({ type: 'zap', pos: p.pos.clone(), power: 1 });

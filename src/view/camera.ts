@@ -29,6 +29,8 @@ export class OrbitCamera {
   private fallTilt = 0;
   private lift = 0;
   private trauma = 0;
+  private tip = 0;
+  private bank = 0;
   private time = 0;
 
   snap(p: Vector3, yaw?: number) {
@@ -36,6 +38,13 @@ export class OrbitCamera {
     if (yaw !== undefined) this.yaw = yaw;
     this.look.set(0, 0, 0);
     this.arm = this.distance;
+  }
+  /** Follow the player into new coordinates without the picture moving. */
+  rebase(yaw: number, from: Vector3, to: Vector3) {
+    const up = new Vector3(0, 1, 0);
+    this.focus.sub(from).applyAxisAngle(up, yaw).add(to);
+    this.look.applyAxisAngle(up, yaw);
+    this.yaw = wrap(this.yaw + yaw);
   }
   shake(x: number) { this.trauma = Math.min(1, this.trauma + x); }
   recenter() { this.recentre = true; }
@@ -57,17 +66,17 @@ export class OrbitCamera {
       this.yaw = wrap(this.yaw + d * (1 - Math.exp(-14 * dt)));
       this.pitch = damp(this.pitch, 0.32, 10, dt);
       if (Math.abs(d) < 0.02) this.recentre = false;
-    } else if (speed > 1 && p.state !== 'wall' && p.state !== 'ledge' && p.state !== 'swing' && p.move !== 'Wall jump') {
+    } else if (speed > 1 && p.state !== 'wall' && p.state !== 'ledge' && p.state !== 'swing' && p.move !== 'Wall jump' && p.move !== 'Wall kick') {
       const d = wrap(Math.atan2(vx, vz) - this.yaw);
       // sin() is zero running toward the camera, so it never whips round on a retreat.
-      const pull = Math.sin(d) * Math.min(1.4, speed / p.T.runSpeed) * this.follow * (p.state === 'grind' ? 3.6 : 2.1);
+      const pull = Math.sin(d) * Math.min(1.4, speed / p.T.runSpeed) * this.follow * (p.state === 'grind' || p.state === 'roll' ? 3.6 : 2.1);
       this.yaw = wrap(this.yaw + pull * smooth(0.5, 1.8, this.idle) * dt);
     }
 
     // ── Focus: tight sideways, lazy vertically ──
     this.focus.x = damp(this.focus.x, pos.x, 22, dt);
     this.focus.z = damp(this.focus.z, pos.z, 22, dt);
-    const settled = p.grounded || p.state === 'wall' || p.state === 'ledge' || p.state === 'mantle' || p.state === 'steep' || p.state === 'glide' || p.state === 'grind';
+    const settled = p.grounded || p.state === 'wall' || p.state === 'ledge' || p.state === 'mantle' || p.state === 'steep' || p.state === 'glide' || p.state === 'grind' || p.state === 'wallrun' || p.state === 'fling';
     const rise = pos.y - this.focus.y;
     // How far a jump may rise before the view follows; less when the camera is close.
     const slack = Math.min(2.7, this.arm * 0.33);
@@ -87,7 +96,9 @@ export class OrbitCamera {
     // Aim higher when there's a hook to look at.
     this.lift = damp(this.lift, p.hook ? 1.7 : p.target && !p.grounded ? 1.3 : 0, 4, dt);
     const pivot = new Vector3(this.focus.x + this.look.x, this.focus.y + 1.35 + this.lift, this.focus.z + this.look.z);
-    const pitch = clamp(this.pitch + this.fallTilt, -0.45, 1.35);
+    // Little worlds curve away fast, so look down on them a bit more.
+    this.tip = damp(this.tip, p.planet ? 0.26 : 0, 2.5, dt);
+    const pitch = clamp(this.pitch + this.fallTilt + this.tip, -0.45, 1.35);
     const back = new Vector3(-Math.sin(this.yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(this.yaw) * Math.cos(pitch));
 
     // ── Collision ──
@@ -125,6 +136,9 @@ export class OrbitCamera {
 
     this.cam.position.copy(pivot).addScaledVector(back, this.arm);
     this.cam.lookAt(pivot);
+    // Lean away from the wall being run on.
+    this.bank = damp(this.bank, p.state === 'wallrun' ? 0.13 * (p.wallN.x * side.x + p.wallN.z * side.z) : 0, 7, dt);
+    this.cam.rotateZ(this.bank);
     this.trauma = Math.max(0, this.trauma - dt * 2.2);
     const s = this.trauma ** 2 * this.shakeScale, t = this.time * 38;
     this.cam.rotateZ(Math.sin(t * 1.1) * 0.02 * s);

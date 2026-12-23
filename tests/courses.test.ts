@@ -10,13 +10,13 @@ const ghosts = bake ? {} : JSON.parse(readFileSync(file, 'utf8'));
 
 const all = new Map<string, number>();
 
-describe.each([[1], [2], [3]])('course %i', (i) => {
-  it('can be finished without a fall, using lasso, glide and rails at least five times each', () => {
+describe.each([[1], [2], [3], [4]])('course %i', (i) => {
+  it('can be finished without a fall, leaning on its signature moves', () => {
     const b = new Bot(), c = b.g.level.courses[i];
     b.g.toStart(i);
     c.route!(b);
     expect(b.g.finished!.falls).toBe(0);
-    for (const k of ['lasso', 'glide', 'grind']) expect(b.log.filter((l) => l.split(/[ :]/)[1] === k).length, k).toBeGreaterThanOrEqual(5);
+    for (const k of i < 4 ? ['lasso', 'glide', 'grind'] : ['wallrun', 'roll', 'bounce', 'fling']) expect(b.log.filter((l) => l.split(/[ :]/)[1] === k).length, k).toBeGreaterThanOrEqual(i < 4 ? 5 : 3);
     for (const [k, v] of b.moves) all.set(k, (all.get(k) ?? 0) + v);
     if (bake) {
       const f = b.g.finished!, q = f.track.map((v) => Math.round(v * 100));
@@ -59,7 +59,7 @@ it('every ring is always safe to stand on', () => {
     expect(floor!.point.y).toBeCloseTo(r.pos.y - 1.9, 2);
   }
 });
-it.each([1, 2, 3])('course %i survives random play from every ring', (i) => {
+it.each([1, 2, 3, 4])('course %i survives random play from every ring', (i) => {
   const { g, p } = new Bot(), gates = g.level.courses[i].gates;
   let s = 7 + i; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   let x = 0, z = 0, jumpHeld = false, crouchHeld = false, still = 0;

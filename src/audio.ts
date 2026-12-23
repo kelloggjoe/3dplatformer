@@ -53,7 +53,7 @@ export class Sound {
   play(type: string, move = '', power = 1) {
     switch (type) {
       case 'jump': {
-        const f = { 'Double jump': 380, 'Triple jump': 470, 'Backflip': 420, 'Side flip': 420, 'Wall jump': 360, 'Pound jump': 300, 'Long jump': 280 }[move] ?? 310;
+        const f = { 'Double jump': 380, 'Triple jump': 470, 'Backflip': 420, 'Side flip': 420, 'Wall jump': 360, 'Pound jump': 300, 'Long jump': 280, 'Wall kick': 380, 'Roll jump': 260 }[move] ?? 310;
         this.tone(f, f * 1.9, 0.17, 0.22);
         if (move === 'Triple jump') this.tone(f * 1.5, f * 2.6, 0.22, 0.13, 'triangle', 0.07);
         if (move === 'Wall jump') this.noise(1400, 500, 0.07, 0.35);
@@ -75,6 +75,13 @@ export class Sound {
       case 'ledge': this.tone(240, 300, 0.05, 0.2, 'square'); this.noise(900, 400, 0.05, 0.25); break;
       case 'mantle': this.noise(400, 900, 0.12, 0.12); break;
       case 'spring': this.tone(170, 760, 0.32, 0.32); this.tone(340, 1100, 0.26, 0.1, 'sine', 0.02); break;
+      case 'wallrun': this.noise(900, 1700, 0.16, 0.3, 1.5); this.tone(260, 420, 0.12, 0.14); break;
+      case 'roll': this.noise(260, 700, 0.18, 0.4, 0.9); break;
+      case 'rumble': this.noise(140 + power * 260, 110 + power * 200, 0.13, 0.12 + power * 0.2, 1.2); break;
+      case 'bonk': this.tone(210, 70, 0.14, 0.25 + power * 0.3, 'sine'); this.noise(800, 250, 0.09, 0.4); break;
+      case 'bounce': { const f = 330 * 2 ** (Math.min(9, power - 1) / 7); this.tone(f, f * 2.1, 0.16, 0.3); this.tone(f * 1.5, f * 3, 0.14, 0.12, 'triangle', 0.03); this.noise(1800, 600, 0.06, 0.25); break; }
+      case 'fling': this.tone(150, 900, 0.5, 0.25, 'triangle'); this.noise(300, 3000, 0.5, 0.35, 0.7); break;
+      case 'gravity': this.tone(power ? 180 : 320, power ? 320 : 180, 0.35, 0.16, 'sine'); break;
       case 'zap': this.tone(1400, 90, 0.28, 0.3, 'square'); this.noise(4200, 500, 0.24, 0.5, 2); break;
       case 'respawn': this.tone(520, 260, 0.2, 0.12); break;
       case 'start': this.tone(660, 660, 0.12, 0.2); this.tone(990, 990, 0.2, 0.2, 'triangle', 0.09); break;

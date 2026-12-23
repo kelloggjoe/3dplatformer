@@ -76,6 +76,31 @@ export const DEFAULTS = {
   railHop: 8,
   railReach: 0.9,
 
+  // Wall run
+  wallRunSpeed: 11.5,
+  wallRunTime: 1.15,
+  wallRunLift: 3.4,
+  wallRunGravity: 7,
+  wallKickHeight: 2.5,
+  wallKickPush: 8,
+
+  // Tumbleweed roll
+  rollSpeed: 12,
+  rollMax: 30,
+  rollGravity: 36,
+  rollSteer: 135,
+  rollDrag: 1.6,
+  rollBounce: 0.75,
+  rollJumpHeight: 2.2,
+
+  // Bounce chain
+  bounceHeight: 3,
+  bounceBonus: 0.3,
+  bounceAssist: 1,
+
+  // Planets
+  gravityTurn: 400,
+
   // Lasso
   lassoRange: 10.5,
   ropeLength: 5.2,
@@ -169,6 +194,31 @@ export const GROUPS: { name: string; items: Meta[] }[] = [
     ['railJumpHeight', 'Jump height', 0.5, 6, 0.1, 'Metres'],
     ['railHop', 'Side hop', 2, 16, 0.5, 'Sideways speed when jumping to another rail'],
     ['railReach', 'Catch distance', 0.2, 2.5, 0.1, 'How far off a rail you can land, metres'],
+  ] },
+  { name: 'Wall run', items: [
+    ['wallRunSpeed', 'Speed', 6, 25, 0.5, 'm/s along the wall'],
+    ['wallRunTime', 'Time', 0, 4, 0.05, 'Seconds before you slip. 0 turns it off'],
+    ['wallRunLift', 'Lift', 0, 10, 0.1, 'Upward speed at the start'],
+    ['wallRunGravity', 'Gravity', 0, 40, 1, 'How fast the run sags'],
+    ['wallKickHeight', 'Kick height', 0.5, 6, 0.1, 'Metres'],
+    ['wallKickPush', 'Kick push', 2, 16, 0.5, 'Speed away from the wall'],
+  ] },
+  { name: 'Tumbleweed roll', items: [
+    ['rollSpeed', 'Flat speed', 6, 25, 0.5, 'm/s on level ground'],
+    ['rollMax', 'Top speed', 10, 45, 0.5, 'm/s'],
+    ['rollGravity', 'Slope pull', 0, 80, 1, 'Acceleration downhill'],
+    ['rollSteer', 'Steering', 20, 400, 5, 'Degrees per second'],
+    ['rollDrag', 'Drag', 0, 15, 0.1, 'How fast extra speed fades'],
+    ['rollBounce', 'Bounciness', 0, 1, 0.05, 'Speed kept when you hit a wall'],
+    ['rollJumpHeight', 'Jump height', 0.5, 6, 0.1, 'Metres'],
+  ] },
+  { name: 'Bounce chain', items: [
+    ['bounceHeight', 'Height', 0.5, 8, 0.1, 'Metres, holding jump'],
+    ['bounceBonus', 'Chain bonus', 0, 1.5, 0.05, 'Extra metres for each bounce in a row'],
+    ['bounceAssist', 'Aim assist', 0, 1, 1, 'Curve toward the next drone'],
+  ] },
+  { name: 'Planets', items: [
+    ['gravityTurn', 'Turn rate', 60, 1000, 10, 'Degrees per second when gravity changes'],
   ] },
   { name: 'Lasso', items: [
     ['lassoRange', 'Range', 3, 20, 0.5, 'Farthest hook you can catch, metres'],
