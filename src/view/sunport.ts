@@ -17,16 +17,18 @@ type X = CanvasRenderingContext2D;
 // ───────────── Pictures ─────────────
 
 /** The railway company's mark: an engine head on, with wings. In a 200 x 100 box. */
-export function winged(x: X, ink: string, back: string) {
+export function winged(x: X, ink: string, back = '') {
   x.fillStyle = ink;
   for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { x.beginPath(); x.moveTo(100 + s * 24, 34 + i * 11); x.bezierCurveTo(100 + s * 50, 22 + i * 11, 100 + s * 74, 26 + i * 11, 100 + s * (96 - i * 13), 14 + i * 14); x.bezierCurveTo(100 + s * (88 - i * 12), 34 + i * 12, 100 + s * 50, 40 + i * 11, 100 + s * 24, 42 + i * 11); x.fill(); }
-  x.beginPath(); x.arc(100, 48, 30, 0, 7); x.fill(); x.fillStyle = back; x.beginPath(); x.arc(100, 48, 23, 0, 7); x.fill(); x.fillStyle = ink; x.beginPath(); x.arc(100, 42, 9, 0, 7); x.fill(); x.fillRect(84, 55, 32, 5); x.beginPath(); x.moveTo(72, 76); x.lineTo(128, 76); x.lineTo(114, 94); x.lineTo(86, 94); x.fill();
-  x.fillStyle = back; for (const a of [90, 98, 106]) x.fillRect(a, 78, 3, 16);
+  // Head on: funnel, a round boiler with one big lamp, and a plough. Without a back colour, the gaps are holes.
+  const gap = (f: () => void) => { x.save(); if (back) x.fillStyle = back; else x.globalCompositeOperation = 'destination-out'; f(); x.restore(); }, disc = (r: number, y = 50) => { x.beginPath(); x.arc(100, y, r, 0, 7); x.fill(); };
+  gap(() => { disc(35); x.fillRect(66, 60, 68, 40); }); x.beginPath(); x.moveTo(84, 0); x.lineTo(116, 0); x.lineTo(108, 13); x.lineTo(108, 24); x.lineTo(92, 24); x.lineTo(92, 13); x.fill(); disc(29); gap(() => disc(23)); disc(19); gap(() => disc(9));
+  x.beginPath(); x.moveTo(68, 82); x.lineTo(132, 82); x.lineTo(118, 100); x.lineTo(82, 100); x.fill(); gap(() => { for (const a of [84, 98.5, 113]) x.fillRect(a, 85, 3, 15); });
 }
 const weather = (x: X, w: number, h: number, seed: number) => { const r = dice(seed); x.fillStyle = 'rgba(229,223,206,.5)'; for (let i = 0; i < 70; i++) x.fillRect(r() * w, r() * h, 2 + r() * w * 0.04, 2 + r() * h * 0.025); x.fillStyle = 'rgba(110,60,40,.28)'; for (let i = 0; i < 12; i++) x.fillRect(r() * w, 0, 2 + r() * 5, h * (0.1 + r() * 0.5)); };
 /** Three painted walls, side by side: a cold drink, a smoke at sundown, a ticket to somewhere golden. */
 const adverts = () => canvas(1536, 512, (x) => {
-  const at = (i: number, a: string, b: string, draw: () => void) => { x.save(); x.beginPath(); x.rect(i * 512, 0, 512, 512); x.clip(); x.translate(i * 512, 0); const g = x.createLinearGradient(0, 0, 0, 512); g.addColorStop(0, a); g.addColorStop(1, b); x.fillStyle = g; x.fillRect(0, 0, 512, 512); draw(); weather(x, 512, 512, 11 + i); x.lineWidth = 22; x.strokeStyle = '#e5dfce'; x.strokeRect(11, 11, 490, 490); x.restore(); };
+  const at = (i: number, a: string, b: string, draw: () => void) => { x.save(); x.beginPath(); x.rect(i * 512, 0, 512, 512); x.clip(); x.translate(i * 512, 0); const g = x.createLinearGradient(0, 0, 0, 512); g.addColorStop(0, a); g.addColorStop(1, b); x.fillStyle = g; x.fillRect(0, 0, 512, 512); draw(); weather(x, 512, 512, 11 + i);  x.restore(); };
   const rays = (cx: number, cy: number, c: string, n = 12) => { x.fillStyle = c; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; x.beginPath(); x.moveTo(cx, cy); x.arc(cx, cy, 720, a, a + Math.PI / n); x.fill(); } };
   at(0, '#2f8f8c', '#4fa89c', () => {
     rays(256, 270, 'rgba(240,226,186,.28)'); x.fillStyle = '#f0d49a'; x.beginPath(); x.arc(256, 262, 176, 0, 7); x.fill();
@@ -70,7 +72,7 @@ const warning = () => canvas(192, 256, (x) => { x.fillStyle = '#d5a44c'; x.fillR
 
 const clock = { value: 0 }, art: { ads?: THREE.Texture; mark?: THREE.Texture } = {};
 export function surface() {
-  art.ads ??= adverts(); art.mark ??= canvas(256, 128, (x) => { x.translate(28, 14); winged(x, '#fff', 'rgba(0,0,0,0)'); x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(100, 48, 23, 0, 7); x.fill(); x.globalCompositeOperation = 'source-over'; x.fillStyle = '#fff'; x.beginPath(); x.arc(100, 42, 9, 0, 7); x.fill(); x.fillRect(84, 55, 32, 5); });
+  art.ads ??= adverts(); art.mark ??= canvas(256, 128, (x) => { x.translate(28, 14); winged(x, '#fff'); });
   return painted('sunport', { uAds: { value: art.ads }, uMark: { value: art.mark }, uT: clock }, `uniform sampler2D uAds, uMark; uniform float uT;
     const vec3 PALE = ${glsl(H.pale)}, STEEL = ${glsl(H.steel)}, CRIMSON = ${glsl(H.crimson)}, TURQ = ${glsl(H.turq)}, SHADE = ${glsl(H.shade)}, YELLOW = ${glsl(H.yellow)}, SKY = ${glsl(H.sky)}, WOOD = ${glsl(H.tobacco)}, RUST = ${glsl(H.rust)}, GLASS = ${glsl(0x3c5a78)}, BRASS = ${glsl(H.brass)};
     vec3 concrete(vec2 p, float n) { float s = soft(p * .21 + n) * .6 + soft(p * .9 + n) * .4; vec3 c = PALE * mix(.86, 1.02, s) * (1. + brush(p) * .09); return mix(c, c * vec3(.9, .8, .7), smoothstep(.55, .95, soft(p * .33 + n + 5.) * .7 + soft(p * 1.7) * .3)); }
@@ -79,7 +81,7 @@ export function surface() {
     vec3 hue(float k) { return k < .17 ? CRIMSON : k < .34 ? TURQ : k < .5 ? YELLOW : k < .67 ? STEEL : k < .84 ? ${glsl(0xc9764a)} : ${glsl(0x4a6f9a)}; }
     // Floors of glass between bands of white, storey over storey.
     vec3 storeys(vec2 p, float n, out float shine) {
-      float y = p.y / 3.6, f = fract(y), far = smoothstep(.25, .8, fwidth(y)), g = step(.34, f) * step(f, .8); vec2 cell = floor(vec2(p.x / 2.2, y)); float bar = stripe(p.x / 2.2, .05);
+      float y = p.y / 3.6, f = fract(y), far = smoothstep(.12, .42, fwidth(y)), g = step(.34, f) * step(f, .8); vec2 cell = floor(vec2(p.x / 2.2, y)); float bar = mod(n, 2.) < .5 ? 0. : stripe(p.x / 2.2, .05);
       vec3 pane = mix(GLASS, mix(${glsl(0x7fa8b8)}, SKY, .35), step(.62, h2(cell + n)) * .7); pane = mix(pane, pane * 1.5, step(.55, f)); shine = 0.;
       vec3 wall = PALE * (1.02 - .1 * step(f, .07)) * (.97 + .05 * soft(p * .07)); return mix(mix(wall, mix(pane, wall, bar * .8), g), mix(PALE, GLASS, .4), far);
     }`, `
@@ -87,12 +89,12 @@ export function surface() {
       if (top) {
         // Paving, forty summers old, with the old goods line still set in it.
         vec2 c = vP.xz / 2.4; float t = h2(floor(c)); base = concrete(vP.xz, 0.) * (.95 + t * .08); base *= 1. - max(stripe(c.x, .012), stripe(c.y, .012)) * .3;
-        bool yard = vBox.w > 20. || (vExt.y > 3.9 && abs(vP.x) < 46. && abs(vP.y) < .5 && vP.z > -24. && r > -1. && min(vBox.w, vExt.x) > 9.);
+        bool yard = abs(vP.y) < .1 && abs(vP.x + .5) < 48.6 && vP.z > -40. && vP.z < 53. && !(vP.x < -37.8 && vP.z > 29. && vP.z < 40.01 && vP.x < -45.5);
         if (yard) {
           // A paved way up the middle, straight to the gate.
-          float way = abs(vP.x); vec2 b = vec2(vP.x / .9 + floor(vP.z / .45) * .5, vP.z / .45); vec3 brick = mix(${glsl(0xc98a62)}, ${glsl(0xb5684a)}, h2(floor(b))) * (1. - max(stripe(b.x, .05), stripe(b.y, .08)) * .22);
+          float way = vP.z < 50. ? abs(vP.x) : 99.; vec2 b = vec2(vP.x / .9 + floor(vP.z / .45) * .5, vP.z / .45); vec3 brick = mix(${glsl(0xc98a62)}, ${glsl(0xb5684a)}, h2(floor(b))) * (1. - max(stripe(b.x, .05), stripe(b.y, .08)) * .22);
           base = mix(base, brick, step(way, 3.4)); base = mix(base, TURQ * 1.15, step(abs(way - 3.65), .25));
-          for (int i = 0; i < 2; i++) { float x = vP.x + (i == 0 ? 23.5 : -23.5), e = abs(x); base = mix(base, mix(WOOD * 1.15, PALE * .7, .3) * (1. - stripe(vP.z / .8, .16) * .3), step(e, 1.5)); base = mix(base, STEEL * .8, step(abs(e - .8), .09)); }
+          for (int i = 0; i < 2; i++) { float x = vP.x + (i == 0 ? 23.5 : -23.5), e = vP.z > -26. && vP.z < 40. ? abs(x) : 99.; base = mix(base, mix(WOOD * 1.15, PALE * .7, .3) * (1. - stripe(vP.z / .8, .16) * .3), step(e, 1.5)); base = mix(base, STEEL * .8, step(abs(e - .8), .09)); }
           float z = abs(vP.z - 13.); base = mix(base, PALE * 1.04, step(z, 1.3) * step(.5, fract(vP.x * .55)) * step(3.9, way) * step(way, 9.));
         } else {
           // Yellow line: stand behind it.
@@ -100,7 +102,7 @@ export function surface() {
         }
       } else {
         vec2 p = vec2(along, vP.y); base = concrete(p, 3.) * .96; base *= 1. - max(stripe(along / 4.8, .008), stripe(vP.y / 2.4, .01)) * .35;
-        base = mix(base, CRIMSON, step(abs(rel.y + .75), .28)); float drip = soft(vec2(along * 1.1, 3.)); base = mix(base, base * vec3(.7, .56, .5), smoothstep(.55, .8, drip) * smoothstep(-5., -.6, rel.y) * .7); base = mix(base, PALE * 1.06, step(-.42, rel.y));
+        bool shaft = vP.x > 30.9 && vP.x < 47.1 && vP.z < -15. && vP.z > -22.5 && vP.y > 1.; base = mix(base, shaft ? YELLOW * 1.2 : CRIMSON, step(abs(rel.y + .75), shaft ? .8 : .28)); float drip = soft(vec2(along * 1.1, 3.)); base = mix(base, base * vec3(.7, .56, .5), smoothstep(.55, .8, drip) * smoothstep(-5., -.6, rel.y) * .7); base = mix(base, PALE * 1.06, step(-.42, rel.y));
       }
     } else if (skin == 41.) {
       float n = floor(vBox.x + .5) + floor(vBox.z + .5) * 3., k = h1(n + 2.); vec3 paint = k < .2 ? ${glsl(0xd9b48c)} : k < .4 ? ${glsl(0xa9c0b0)} : k < .6 ? ${glsl(0xdc9a84)} : k < .8 ? ${glsl(0xe2cf9f)} : ${glsl(0xb7bccb)};
@@ -111,7 +113,17 @@ export function surface() {
           // Flats: a window each, and whatever has been hung out of it.
           vec2 c = vec2(p.x / 2.6, (p.y - 3.6) / 3.), i = floor(c), f = fract(c); float h = h2(i + n), w = step(.2, f.x) * step(f.x, .8) * step(.3, f.y) * step(f.y, .8), edge = step(.14, f.x) * step(f.x, .86) * step(.22, f.y) * step(f.y, .86);
           if (p.y > 3.6) { base = mix(base, PALE * .96, edge); vec3 pane = mix(GLASS * .8, h > .7 ? ${glsl(0xf0c070)} : ${glsl(0x8fb0b8)}, step(f.x + f.y * .6, .75) * .6); pane = mix(pane, PALE * .5, step(abs(f.x - .5), .03)); base = mix(base, pane, w); base = mix(base, hue(h2(i + 7.)) * (.9 + .1 * step(.5, fract(f.x * 9.))), step(.52, h) * step(h, .7) * step(.16, f.x) * step(f.x, .84) * step(.1, f.y) * step(f.y, .46)); base *= 1. - step(f.y, .05) * .25; }
-          else if (p.y > 0.) { float bay = floor(p.x / 4.2), fx = fract(p.x / 4.2); base = mix(${glsl(0x3a2a30)}, ${glsl(0xe09a4c)}, step(p.y, 1.9) * step(.55, h2(vec2(floor(p.x / .7), floor(p.y / .62)))) * .8); base = mix(base, PALE * .8, step(.47, abs(fx - .5))); base = mix(base, mix(hue(h1(bay + n)), PALE, step(.5, fract(p.x / .8))), step(2.5, p.y)); }
+          else if (vBox.y - vExt.y < -20.) { base = mix(concrete(p, 2.) * .82, ${glsl(0x5a6a62)}, smoothstep(2.2, .2, p.y + soft(vec2(p.x * .6, 1.)) * 1.4) * .8); vec2 ty = vec2(fract(p.x / 4.4) - .5, 0.) * 4.4; ty.y = p.y - 1.9; base = mix(base, SHADE * 1.2, ring(length(ty), .42, .16)); }
+          else if (p.y > 0.) {
+            // Four kinds of shop, big shapes: shutter half down, a lit window with things hung in it, a way in, a counter.
+            float bay = floor(p.x / 4.2), k = floor(h1(bay * 1.7 + n) * 3.99), fx = (fract(p.x / 4.2) - .5) * 4.2, y = p.y; vec3 lamp = ${glsl(0xf2bc6a)}, in1 = ${glsl(0x7a4a3c)}, tone = hue(h1(bay + n));
+            if (k < 1.) { base = mix(${glsl(0xa8a69c)}, ${glsl(0x8a8a88)}, step(.5, fract(y / .22))); base = mix(base, tone, step(abs(y - 1.75), .22)); base = mix(base, mix(lamp, in1, step(y, .45)), step(y, 1.1)); }
+            else if (k < 2.) { base = mix(tone * .8, lamp, step(abs(fx), 1.7) * step(.7, y)); float hang = abs(fract(fx / .8) - .5) * .8; base = mix(base, ${glsl(0xa8482c)}, step(hang, .2) * step(1.35 + h1(floor(fx / .8) + bay) * .3, y) * step(abs(fx), 1.6)); base = mix(base, in1, step(abs(y - 2.42), .05)); }
+            else if (k < 3.) { base = mix(${glsl(0xd8c4a0)}, tone, step(y, .9)); float dr = max(abs(fx + .7) - .62, y - 2.1); base = mix(base, in1, step(dr, .1)); base = mix(base, TURQ, step(dr, 0.)); base = mix(base, lamp, step(abs(fx + .7), .4) * step(abs(y - 1.5), .4)); base = mix(base, lamp, step(abs(fx - 1.1), .62) * step(abs(y - 1.5), .5)); base = mix(base, in1, step(abs(fx - 1.1), .04) * step(abs(y - 1.5), .5)); }
+            else { base = mix(lamp * .92, WOOD * 1.3, step(y, .95)); base = mix(base, WOOD * .9, step(abs(y - .95), .07)); vec2 cr = vec2(abs(fract(fx / .9) - .5) * .9, y - 1.2); base = mix(base, hue(h1(floor(fx / .9) + bay * 3.)), step(length(cr), .26) * step(1., y)); base = mix(base, in1, step(abs(y - 1.95), .04)); }
+            base = mix(base, PALE * .74, step(1.95, abs(fx))); base = mix(base, base * vec3(.84, .76, .86), step(2.25, y)); base = mix(base, mix(tone, PALE, step(.5, fract(p.x / .8))), step(2.5, y));
+          }
+          else if (false) { float bay = floor(p.x / 4.2), fx = fract(p.x / 4.2); base = mix(${glsl(0x3a2a30)}, ${glsl(0xe09a4c)}, step(p.y, 1.9) * step(.55, h2(vec2(floor(p.x / .7), floor(p.y / .62)))) * .8); base = mix(base, PALE * .8, step(.47, abs(fx - .5))); base = mix(base, mix(hue(h1(bay + n)), PALE, step(.5, fract(p.x / .8))), step(2.5, p.y)); }
           else base = concrete(p, 2.) * .8;
         } else { vec2 c = vec2(q.x / 3.1 + .5, q.y / 3.6), f = fract(c); float w = step(abs(f.x - .5), .3) * step(.36, f.y) * step(f.y, .76); base = mix(base, mix(GLASS, ${glsl(0xf0c070)}, step(.5, h1(floor(c.x) + n)) * .7) * (1. - stripe(q.x / .62, .06) * .4), w); base = mix(base, TURQ, step(q.y, .8)); base = mix(base, CRIMSON, step(vExt.y - .4, q.y)); }
       }
@@ -120,7 +132,7 @@ export function surface() {
       if (top) { base = ribs(vBox.w > vExt.x ? vP.xz : vP.zx, c * 1.06); base = mix(base, c * .75, step(rim, .22)); }
       else {
         base = ribs(vec2(along, vP.y), c); float fr = step(min(hw - abs(q.x), min(q.y, vExt.y - q.y)), .22); base = mix(base, c * .7, fr);
-        if (hw > 1.6 && vExt.y > 1.6) { float s = min(hw * 1.3, vExt.y * 1.5); vec2 u = vec2(q.x / s * .5 + .5, (q.y - vExt.y * .5) / s + .5); base = mix(base, PALE, texture2D(uMark, u).a * step(abs(u.x - .5), .5) * step(abs(u.y - .5), .5) * smoothstep(.82, .74, soft(q * 2.)) * (1. - fr)); }
+        float kind = mod(floor(floor(abs(vBox.x) * 2. + .25) * .7 + floor(abs(vBox.z) * 2. + .25) * 1.1 + .13), 3.); if (kind == 1.) base = mix(base, PALE * .95, (step(abs(q.y - vExt.y * .5), .32) + step(abs(q.y - vExt.y * .5 - .7), .12)) * (1. - fr)); if (kind == 2. && hw > 1.2) base = mix(base, mix(c * .6, YELLOW, hazard(q)), step(q.y, .75) * step(.22, q.y) * (1. - fr)); if (kind == 0. && hw > 1.6 && vExt.y > 1.6) { float s = min(hw * 1.3, vExt.y * 1.5); vec2 u = vec2(q.x / s * .5 + .5, (q.y - vExt.y * .5) / s + .5); base = mix(base, PALE, texture2D(uMark, u).a * step(abs(u.x - .5), .5) * step(abs(u.y - .5), .5) * (1. - fr)); }
       }
     } else if (skin == 43.) {
       if (top) { base = TURQ * 1.35 * (1. + brush(vP.xz) * .12); base = mix(base, PALE, ring(r, vBox.w - .3, .14)); base *= 1. - stripe(ang * 8. / 6.2832, .02) * .25; }
@@ -128,11 +140,11 @@ export function surface() {
     } else if (skin == 44.) {
       vec2 p = vec2(along, vP.y); bool in0 = vP.x > 30.9 && vP.x < 47.1 && vP.z > -22.1 && vP.z < -4.;
       if (top) { base = concrete(vP.xz, 2.); base = mix(base, CRIMSON, step(rim, .3)); }
-      else if (in0) { vec2 c = p / 1.1; base = mix(${glsl(0x9cc4bc)}, ${glsl(0xb8d4c6)}, step(.5, h2(floor(c)))) * (1. - max(stripe(c.x, .03), stripe(c.y, .03)) * .25); base = mix(base, PALE, step(abs(fract(p.y / 6.) - .5), .05)); base = mix(base, base * vec3(.8, .86, .84), step(vP.y, 6.) * .5); }
-      else { float sh; base = storeys(p, 4., sh); base = mix(base, PALE * 1.04, step(hw - .9, abs(q.x))); base = mix(base, CRIMSON, step(vExt.y - 1.1, q.y)); base = mix(base, concrete(p, 1.), step(vP.y, 1.)); }
+      else if (in0) { vec2 c = p / 1.1; base = mix(${glsl(0x9cc4bc)}, ${glsl(0xb8d4c6)}, step(.5, h2(floor(c)))) * (1. - max(stripe(c.x, .03), stripe(c.y, .03)) * .25); base = mix(base, PALE, step(abs(fract(p.y / 6.) - .5), .05)); base = mix(base, base * vec3(.8, .86, .84), step(vP.y, 6.) * .5); glow += base * .12; }
+      else { float sh; vec3 tint = mix(vec3(1.), h1(id + 3.) < .5 ? vec3(.93, .96, 1.) : vec3(1., .94, .86), .8); base = storeys(p, id, sh) * tint; base = mix(base, PALE * 1.04, step(hw - .9, abs(q.x))); base = mix(base, CRIMSON, step(vExt.y - 1.1, q.y)); base = mix(base, concrete(p, 1.), step(vP.y, 1.)); }
     } else if (skin == 45.) {
       vec2 p = vec2(along, vP.y);
-      if (hw > 3.) { vec2 u = vec2(q.x / hw * .5 + .5, q.y / vExt.y); float n = mod(id, 3.); vec2 t = vec2((n + clamp(u.x, .004, .996)) / 3., u.y); base = texture2D(uAds, t).rgb; base *= 1. - max(stripe(u.x * 4., .006), stripe(u.y * 4., .006)) * .28; base *= 1. + brush(p) * .06; }
+      if (hw > 3.) { vec2 u = vec2(q.x / hw * .5 + .5, q.y / vExt.y); float n = mod(id, 3.); vec2 t = vec2((n + clamp(u.x, .004, .996)) / 3., u.y); base = texture2D(uAds, t).rgb; base *= 1. - max(stripe(u.x * 4., .006), stripe(u.y * 4., .006)) * .28; base *= 1. + brush(p) * .06; float fe = min(hw - abs(q.x), min(q.y, vExt.y - q.y)); base = mix(base, mix(STEEL * .9, STEEL * .6, step(.86, fract((abs(q.x) + q.y) / .8))), step(fe, .42)); }
       else base = STEEL * (1. - stripe(vP.y / 1.2, .06) * .4); if (top) base = STEEL * 1.2;
     } else if (skin == 46.) {
       // Roller shutter: slats, a hazard band, and a lit edge.
@@ -258,12 +270,18 @@ export class Sunport implements Stage {
     const busy: [number, number, number][] = [[0, 8, 62], [84, 66, 44], [30, 113, 46], [84, 113, 40], [-19, 113, 40], [-70, 8, 40], [-110, 8, 40], [-150, 8, 40], [-90, -22, 36], [-136, -44, 40], [-100, -65, 38], [-50, -62, 40], [0, -116, 62], [0, -60, 46], [-73, 100, 40], [-60, 50, 40], [54, 60, 40]];
     const clear = (x: number, z: number) => Math.min(...busy.map(([a, b, q]) => Math.hypot(a - x, b - z) - q));
     // The skyline proper. Terraced, round-cornered, each with a mast.
-    const spires: THREE.BufferGeometry[] = [], tall = (x: number, z: number, w: number, d: number, h: number, turn: number) => { add(rounded(w, d, SEA, h, 4), 'tower', x, z, turn); if (h > 50) { add(rounded(w * 0.7, d * 0.7, h, h + 13, 3), 'tower', x, z, turn); spires.push(facet(new THREE.CylinderGeometry(0.4, 0.9, 26, 6).translate(x, h + 26, z))); } for (const s of [-1, 1]) add(new THREE.BoxGeometry(1.8, h - SEA + 3, 2.4).translate(s * (w / 2 + 0.6), (h + SEA) / 2, 0), 'deck', x, z, turn); };
+    let nth = 0; const spires: THREE.BufferGeometry[] = [], tall = (x: number, z: number, w: number, d: number, h: number, turn: number) => {
+      const kind = nth++ % 4, slab = (rx: number, rz: number, tr: number, y0: number, y1: number, ox = 0) => add(new THREE.CylinderGeometry(1, 1, y1 - y0, tr).scale(rx, 1, rz).translate(ox, (y0 + y1) / 2, 0), 'tower', x, z, turn);
+      // A drum with a disc on top; a pair with a bridge; pods up a spine; and the plain ones.
+      if (kind === 1) { slab(w * 0.52, w * 0.52, 14, SEA, h); slab(w * 0.68, w * 0.68, 16, h, h + 6); slab(w * 0.3, w * 0.3, 10, h + 6, h + 17); spires.push(facet(new THREE.CylinderGeometry(0.4, 0.9, 26, 6).translate(x, h + 28, z))); for (let i = 0; i < 6; i++) add(new THREE.BoxGeometry(1.4, h - SEA, 2).translate(0, (h + SEA) / 2, w * 0.54).rotateY(i * 1.047), 'deck', x, z, turn); return; }
+      if (kind === 2) { for (const s of [-1, 1]) add(rounded(w * 0.46, d * 0.8, SEA, h - (s > 0 ? 14 : 0), 4).translate(s * w * 0.42, 0, 0), 'tower', x, z, turn); for (const k of [0.45, 0.72]) add(new THREE.BoxGeometry(w * 0.6, 5, d * 0.36).translate(0, SEA + (h - SEA) * k, 0), 'cargo', x, z, turn); return; }
+      if (kind === 3 && h > 44) { add(new THREE.BoxGeometry(w * 0.3, h - SEA + 8, d * 0.3).translate(0, (h + SEA) / 2 + 4, 0), 'deck', x, z, turn); const n = Math.floor((h - SEA) / 21); for (let i = 0; i < n; i++) add(rounded(w * (i % 2 ? 0.8 : 1), d * (i % 2 ? 1 : 0.8), SEA + 3 + i * 21, SEA + 20 + i * 21, 6), 'tower', x, z, turn); return; }
+      add(rounded(w, d, SEA, h, 4), 'tower', x, z, turn); if (h > 50) { add(rounded(w * 0.7, d * 0.7, h, h + 13, 3), 'tower', x, z, turn); spires.push(facet(new THREE.CylinderGeometry(0.4, 0.9, 26, 6).translate(x, h + 26, z))); } for (const s of [-1, 1]) add(new THREE.BoxGeometry(1.8, h - SEA + 3, 2.4).translate(s * (w / 2 + 0.6), (h + SEA) / 2, 0), 'deck', x, z, turn); };
     for (const [x, z, w, d, h, a] of [[-64, -196, 26, 22, 84, 0.2], [58, -204, 30, 22, 62, -0.1], [96, -168, 24, 24, 104, 0.4], [-118, -170, 30, 24, 58, 0.5], [128, -96, 26, 30, 78, 0.1], [116, -34, 24, 24, 60, 0.3], [150, 20, 30, 26, 96, 0], [150, 92, 26, 30, 66, 0.2], [96, 184, 30, 24, 88, 0.4], [20, 190, 26, 24, 56, 0], [-60, 184, 30, 26, 98, -0.3], [-130, 130, 28, 28, 70, 0.6], [-196, 60, 26, 30, 90, 0.2], [-206, -30, 28, 28, 62, 0], [-190, -110, 30, 26, 108, 0.4]] as const) tall(x, z, w, d, h, a);
     for (let i = 0; i < 240 && g.length < 330; i++) {
       const a = r() * 6.283, d = 92 + r() * 250, x = Math.sin(a) * d, z = Math.cos(a) * d - 10, far = d > 215, k = clear(x, z); if (k < 8) continue;
       // Leave open water ahead, past the turntable, so the towers there stand against the sky.
-      if (Math.abs(x) < 34 && z < -150) continue;
+      if (Math.abs(x) < 52 && z < -140) continue;
       if (far && r() > 0.45) tall(x, z, 18 + r() * 14, 18 + r() * 12, 26 + r() ** 2 * 90, r() * 3); else add(new THREE.BoxGeometry(13 + r() * 10, 1, 12 + r() * 9).scale(1, (far ? 46 : 16 + r() * 22), 1).translate(0, SEA + (far ? 23 : 12), 0), 'flats', x, z, Math.round(r() * 4) * 0.4);
     }
     const all = join(g); dress(all, g.map((q, i) => ({ g: q, skin: skins[i] })));
@@ -281,7 +299,7 @@ export class Sunport implements Stage {
       root.add(g); return c;
     };
     // Over the back of the plaza, so its trains drag their shadows across you.
-    const high = track([[-260, 30, 96], [-120, 30, 72], [-40, 30, 49.4], [20, 30, 48.6], [70, 30, 53], [150, 30, 50], [280, 30, 30]], 5, 4, true);
+    const high = track([[-260, 36, 96], [-120, 36, 72], [-40, 36, 49.4], [20, 36, 48.6], [70, 36, 53], [150, 36, 50], [280, 36, 30]], 5, 4, true);
     const bay = track([[-290, 6, -70], [-160, 8, -150], [-60, 9, -168], [40, 9, -172], [120, 12, -132], [180, 14, -40], [210, 14, 60], [290, 16, 130]], 6, 5);
     const low = track([[60, -10, 260], [58, -10, 150], [56, -9, 90], [68, -9, -4], [66, -8, -60], [80, -8, -160], [110, -8, -290]], 5, 4);
     fuse(root, true); root.traverse((o) => { o.receiveShadow = true; }); this.root.add(root);
@@ -320,7 +338,10 @@ export class Sunport implements Stage {
     });
     // ── A three-wheeler that has done a lot of miles, and a stack of somebody's freight ──
     { const g = at(22.5, 0, -24.2, E); put(B(1.5, 1.1, 1.7), turq, 0, 0.95, 1, 0, 0, 0, g); put(B(1.35, 0.6, 1.2), dark, 0, 1.45, 1.1, 0, 0, 0, g); put(B(1.5, 0.12, 1.6), cream, 0, 1.78, 1, 0, 0, 0, g); put(B(1.7, 0.7, 2.3), yellow, 0, 0.85, -0.95, 0, 0, 0, g); put(new THREE.SphereGeometry(0.17, 7, 5), glow, 0, 0.95, 1.9, 0, 0, 0, g); for (const [x, z] of [[0, 1.6], [-0.8, -1.2], [0.8, -1.2]]) put(C(0.36, 0.36, 0.24, 10).rotateZ(E), dark, x, 0.36, z, 0, 0, 0, g); for (let i = 0; i < 4; i++) put(B(0.6, 0.45, 0.6), wood, (i % 2) * 0.7 - 0.35, 1.4, -1.4 + Math.floor(i / 2) * 0.8, 0, 0, 0, g); }
-    { const g = at(27.4, 0, 12.4); put(B(1.8, 1, 2.6), red, 0, 0.5, 0, 0, 0, 0, g); put(B(1.4, 0.7, 1.2), yellow, 0.1, 1.35, -0.4, 0.2, 0, 0, g); }
+    { const g = at(27.4, 0, 12.4); put(B(1.6, 0.14, 2.6), dark, 0, 0.42, 0, 0, 0, 0, g); for (const x of [-0.7, 0.7]) for (const z of [-0.9, 0.9]) put(C(0.26, 0.26, 0.14, 9).rotateZ(E), steel, x, 0.26, z, 0, 0, 0, g); for (const x of [-0.7, 0.7]) put(B(0.08, 1.3, 0.08), brass, x, 1.05, -1.25, 0, 0, 0, g); put(B(1.5, 0.08, 0.08), brass, 0, 1.7, -1.25, 0, 0, 0, g);
+      for (const [x, y, z, w, h, d, m, a] of [[0, 0.8, -0.6, 1.3, 0.62, 0.9, wood, 0.05], [-0.1, 0.78, 0.55, 1, 0.58, 0.9, red, -0.1], [0.1, 1.36, -0.5, 0.95, 0.42, 0.7, turq, 0.2]] as const) { put(B(w, h, d), m, x, y, z, a, 0, 0, g); for (const s of [-0.28, 0.28]) put(B(0.09, h + 0.03, d + 0.03), cream, x + s * w, y, z, a, 0, 0, g); put(B(0.3, 0.07, 0.07), brass, x, y + h / 2 + 0.05, z, a, 0, 0, g); } }
+    // Something to look at from the platform: shop signs on masts either side of the way.
+    for (const [x, z, s, k] of [[-7.6, 17.6, -1, 0], [7.4, 25.4, 1, 3]] as const) { put(C(0.13, 0.2, 7, 7), dark, x, 3.5, z); put(new THREE.SphereGeometry(0.26, 8, 6), glow, x, 7.1, z); for (let i = 0; i < 3; i++) { const w = [1.15, 0.9, 1][i], X = x + s * (i % 2 ? -0.75 : 0.85); put(B(w + 0.14, w * 2 + 0.14, 0.14), dark, X, 5.6 - i * 1.5 + (i ? 0 : 0.2), z); for (const f of [1, -1]) put(part(w, w * 2, (k + i) % 6, 6), signs, X, 5.6 - i * 1.5 + (i ? 0 : 0.2), z + f * 0.08, f > 0 ? 0 : Math.PI); } }
 
     // ── Clocks, signals, enamel, a bell ──
     const post = (x: number, z: number, h: number) => put(C(0.1, 0.16, h, 7), dark, x, h / 2, z);

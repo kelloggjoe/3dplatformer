@@ -11,7 +11,7 @@ const mod = (x: number, n: number) => ((x % n) + n) % n;
 /** What stands about on the plaza, drawn by the view: x0, z0, x1, z1, height. */
 export const STALLS: [number, number, number, number, number][] = [
   [-38, 40.4, -32.4, 43, 2.7], [-29.4, 43.4, -24, 45.8, 2.7], [31.4, 43, 37, 45.6, 2.7], [23.4, 43.8, 28.6, 46.2, 2.7],
-  [-19.4, -25.6, -14.6, -23.4, 2.7], [-39.4, -24.6, -37.4, -20.4, 0.1], [20.4, -25.2, 24.6, -23.2, 1.7], [26.4, 11, 28.4, 13.8, 1.8],
+  [-19.4, -25.6, -14.6, -23.4, 2.7], [-39.4, -24.6, -37.4, -20.4, 0.1], [20.4, -25.2, 24.6, -23.2, 1.7], [26.4, 11, 28.4, 13.8, 1.8], [-8, 17.2, -7.2, 18, 7], [7, 25, 7.8, 25.8, 7],
 ];
 /** Old apartment blocks along the edge of the plaza, tall enough that nobody looks for a way up: middle x, z, size, roof. */
 export const BLOCKS: [number, number, number, number, number][] = [[12, 58, 15, 13, 19], [30, 59, 17, 14, 25], [-29, 58, 19, 13, 22], [54, 40, 13, 20, 21]];
@@ -23,6 +23,8 @@ export function buildHub2(): HubLevel {
 
   // ───────────── The yard ─────────────
   box(-32, -4, -26, 32, 0, 40);
+  // Pavement for the old town to stand on.
+  box(-40, -4, 39, 40, 0, 52); box(39.9, -4, 29, 47.8, 0, 52);
   for (const [x, z, r] of [[-30, 36, 12], [30, 36, 12], [-32, -20, 11]]) pillar(x, 0, z, r, 4, 12);
   // Engine shed, and three water tanks behind it, off to one side of the view to the gate.
   k.paint('flats'); box(5.5, 0, -2, 18, 3.6, 10); k.paint('cargo'); box(2.5, 0, 2, 5.5, 1.8, 7);

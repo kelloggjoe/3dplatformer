@@ -109,7 +109,7 @@ export function surface() {
             // Loose stuff lies where it can.
             float lie = smoothstep(.3, .6, gn.y); base = mix(base, mix(ORANGE, SUN, .5) * (1. + brush(vP.xz) * .2), lie * .75);
           }
-          if (gn.y < -.3) base = SHADE;
+          if (gn.y < -.3) { base = mix(SHADE, RED, .5); glow += ${glsl(0x4a2030)} * .5; }
           
         } else if (skin == 22.) {
           bool longX = vBox.w > vExt.x; vec2 p = top ? (longX ? vP.zx : vP.xz) : (vExt.y > max(vBox.w, vExt.x) * 1.2 ? vec2(along, vP.y) : vec2(vP.y, along));
@@ -157,7 +157,9 @@ export function surface() {
         } else if (skin == 29.) {
           // Boards bolted over railway iron. He has been through them before.
           float a = ang * 24.; if (top) base = IRON * 1.7 * (1. + brush(vP.xz) * .3);
-          else { float bay = floor(ang * 12. / 6.2832 + .5); base = planks(vec2(vP.y, a), .74, WOOD * 1.3); vec3 coat = mod(bay, 2.) > .5 ? ${glsl(0xb5472f)} : BONE * .95; base = mix(base, coat, smoothstep(.62, .52, soft(vec2(a * .8, vP.y * 2.)) * .6 + soft(vec2(a * 3., vP.y * 5.)) * .4) * .9); base *= 1. - stripe(vP.y / .74, .05) * .3; float post = abs(fract(ang * 24. / 6.2832) - .5); base = mix(base, IRON * 1.5, step(.465, post)); base = mix(base, SUN, smoothstep(.6, .0, q.y) * .5); }
+          else { float bay = floor(ang * 12. / 6.2832 + .5); base = planks(vec2(vP.y, a), .74, WOOD * 1.3); vec3 coat = mod(bay, 2.) > .5 ? ${glsl(0xb5472f)} : BONE * .95; float wear = soft(vec2(a * .55, vP.y * 1.1)) * .75 + soft(vec2(a * 2., vP.y * 3.)) * .25; base = mix(base, coat * (1. + brush(vec2(a, vP.y)) * .14), smoothstep(.66, .63, wear + (1. - smoothstep(.2, 1.3, q.y)) * .16) * .94); base = mix(base, coat, .3);
+            // Where somebody has been practising: three furrows, right through the paint.
+            float bx = (fract(ang * 12. / 6.2832 + .5) - .5) * 12.56; if (h1(bay + 4.) < .3) for (int i = 0; i < 3; i++) { float u = bx + 1.6 - float(i) * 1.1 - (q.y - 1.2) * .7, w = .17 * smoothstep(.25, .8, q.y) * smoothstep(vExt.y - .15, vExt.y - .8, q.y); base = mix(base, SHADE * .8, step(abs(u), w)); base = mix(base, SUN * 1.1, step(abs(u - w - .05), .05) * step(.02, w)); } base *= 1. - stripe(vP.y / .74, .05) * .3; float post = abs(fract(ang * 24. / 6.2832) - .5); base = mix(base, IRON * 1.5, step(.465, post)); base = mix(base, SUN, smoothstep(.6, .0, q.y) * .5); }
         } else if (skin == 30.) {
           vec2 u = vec2(q.x / hw * .5 + .5, q.y / vExt.y);
           if (!top && hw > 3. && gn.z > .5) { base = texture2D(uPoster, u).rgb; base = mix(base, base * vec3(1.05, .98, .86) + .05, .6); base *= 1. - max(stripe(u.x * 5., .008), stripe(u.y * 3., .008)) * .3; } else base = planks(top ? vP.xz : vec2(along, vP.y), .7, WOOD);
@@ -284,10 +286,15 @@ export class Frontier implements Stage {
     const flat = new THREE.Mesh(sea, sand); this.root.add(flat);
 
     // A ship nobody came back for, up to its ribs in sand.
-    const bone = cel(0xb9a88c), hull = cel(0x8f6a58), hulk = new THREE.Group(), add = (g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); hulk.add(o); };
+    const bone = cel(0xb9a88c), hull = cel(0xb27a5c), hulk = new THREE.Group(), add = (g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(facet(g), m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); hulk.add(o); };
     for (let i = 0; i < 8; i++) add(new THREE.TorusGeometry(11 - Math.abs(i - 3) * 0.9, 0.8, 5, 14, Math.PI), bone, i * 7 - 24, 0, 0, 0, Math.PI / 2, 0);
-    add(new THREE.CylinderGeometry(9, 11, 22, 10, 1, false, 0, Math.PI * 1.25), hull, 38, 2, 0, 0, 0, Math.PI / 2 - 0.16); add(new THREE.BoxGeometry(1.2, 26, 12), hull, 44, 15, 0, 0, 0, -0.35); add(new THREE.ConeGeometry(8, 20, 9), hull, -38, 1, 0, 0, 0, Math.PI / 2 + 0.2); add(new THREE.BoxGeometry(56, 1, 1), bone, 0, 10.4, 0);
-    fuse(hulk, true); hulk.position.set(-112, FLOOR, 34); hulk.rotation.y = 0.9; this.root.add(hulk);
+     add(new THREE.CylinderGeometry(2.6, 8, 20, 4).scale(0.16, 1, 1), hull, 42, 14, 0, 0, 0, -0.35); add(new THREE.CylinderGeometry(2.7, 3.4, 2.4, 4).scale(0.17, 1, 1), bone, 45, 20.6, 0, 0, 0, -0.35); add(new THREE.ConeGeometry(8, 20, 9), hull, -38, 1, 0, 0, 0, Math.PI / 2 + 0.2); add(new THREE.BoxGeometry(56, 1, 1), bone, 0, 10.4, 0);
+    // The stern: painted once, portholes, three cold engines, all of it going under.
+    { const tail = new THREE.Group(), cream = cel(0xe6d0a4), rust = cel(0x9c4a30), dark = cel(0x3a2a34), bell = cel(0x6e5a60), on = (g: THREE.BufferGeometry, m: THREE.Material, x: number, y = 0, z = 0) => { const o = new THREE.Mesh(facet(g), m); o.position.set(x, y, z); tail.add(o); }, hoop = (r0: number, r1: number, l: number) => new THREE.CylinderGeometry(r0, r1, l, 14).rotateZ(-Math.PI / 2);
+      tail.position.set(38, 0, 0); hulk.add(tail); on(hoop(11, 9.2, 24), hull, 0); on(hoop(10.05, 9.75, 3), cream, -4.4); on(hoop(10.3, 10.1, 1.8), rust, -1.6); on(hoop(11.5, 11.4, 1.6), rust, 11.6); on(hoop(9.8, 9.8, 0.4), dark, 12.4); for (const d of [-9.6, 2.6, 7.4]) on(hoop(10.2 + d * 0.075, 10.2 + d * 0.075, 0.35), dark, d);
+      for (const [y, z] of [[5, 0], [-1.6, 4.9], [-1.6, -4.9]]) { on(hoop(4, 2.4, 4.4), bell, 14.2, y, z); on(hoop(3.4, 3.4, 0.2), dark, 16.4, y, z); }
+      for (const d of [-1, 5, 10]) for (const s of [-1, 1]) { const r = 10.1 + d * 0.075, a = 0.62; for (const [q, m, h] of [[1.35, cream, 0], [0.95, dark, 0.25]] as const) on(new THREE.CylinderGeometry(q, q, 0.6, 9).rotateX(s * (Math.PI / 2 - a)), m, d, Math.sin(a) * (r + h), s * Math.cos(a) * (r + h)); } }
+    fuse(hulk, true); hulk.position.set(-148, FLOOR + 3, 78); hulk.rotation.set(0.05, 0.9, 0.07); hulk.scale.setScalar(1.6); this.root.add(hulk);
 
     // Things that grow here, on the desert floor and in the corners of town.
     const green: THREE.BufferGeometry[] = [], cactus = (x: number, y: number, z: number, s: number, k: number) => {
@@ -299,6 +306,14 @@ export class Frontier implements Stage {
     for (const [x, z, s, k] of [[-44.6, 27, 1.1, 0], [37.4, 45.6, 1.2, 1], [47.4, 30, 0.9, 2], [-42.6, -31, 1.1, 3], [43.6, -30, 1, 4], [-28, 46, 0.8, 5]]) cactus(x, 0, z, s, k);
     for (const [x, y, z, s, k] of [[63.4, 18, -51.6, 1, 1], [79, 18, -52, 0.8, 2], [57.4, 1, 88, 1, 1], [73, 1, 58.6, 0.8, 0], [-136, 10, -11, 0.7, 1]]) cactus(x, y, z, s, k);
     const plants = new THREE.Mesh(join(green), cel(F.cactus)); plants.castShadow = true; this.root.add(plants);
+    // Things that never grew on Earth: lantern stalks, fan coral, a barrel with a beak.
+    const odd: THREE.BufferGeometry[][] = [[], [], []], grow = (x: number, y: number, z: number, s: number, k: number) => { const on = (g: THREE.BufferGeometry, m: number) => odd[m].push(g.scale(s, s, s).translate(x, y, z)), q = dice(Math.round(x * 7 + z * 13) + 900);
+      if (k === 0) for (let i = 0; i < 5; i++) { const a = i * 1.26 + q(), l = 1.6 + q() * 2.4, u = Math.sin(a) * (0.3 + l * 0.22), w = Math.cos(a) * (0.3 + l * 0.22); on(taper([[0, 0, 0], [u * 0.5, l * 0.6, w * 0.5], [u, l, w]], [0.16, 0.1, 0.06], 5), 0); on(new THREE.SphereGeometry(0.42, 7, 5).scale(1, 1.3, 1).translate(u, l + 0.3, w), 1); }
+      else if (k === 1) for (let i = 0; i < 6; i++) { const a = (i - 2.5) * 0.42; on(new THREE.CircleGeometry(1, 5).scale(0.5, 1.7, 1).translate(0, 1.7, 0).rotateZ(a).rotateY(q() * 0.7 + x), 2); on(new THREE.CircleGeometry(1, 5).scale(0.5, 1.7, 1).translate(0, 1.7, 0).rotateZ(a).rotateY(q() * 0.7 + x + Math.PI), 2); }
+      else { on(new THREE.SphereGeometry(1.1, 9, 6).scale(1, 0.85, 1).translate(0, 0.7, 0), 0); on(new THREE.ConeGeometry(0.75, 1.3, 7).translate(0, 1.9, 0), 2); for (let i = 0; i < 6; i++) on(new THREE.ConeGeometry(0.16, 0.7, 4).rotateX(1.9).translate(0, 0.8, 1.2).rotateY(i * 1.05), 1); } };
+    { const q = dice(417); for (let i = 0; i < 46; i++) { const a = q() * 6.3, d = 62 + q() * 90; grow(Math.sin(a) * d, FLOOR, Math.cos(a) * d - 20, 2.6 + q() * 3.4, i % 3); } }
+    for (const [x, z, s, k] of [[-45.4, 22, 0.8, 1], [-43.6, 45, 0.9, 0], [46.6, 24.4, 0.9, 0], [44.6, -27, 0.8, 1], [-45, -24, 0.9, 0], [-30.5, -38, 0.7, 1], [30, 48.6, 0.8, 2], [-47.6, 34, 0.7, 2]]) grow(x, 0, z, s, k);
+    odd.forEach((l, i) => { const o = new THREE.Mesh(join(l), cel([0x3f7f86, 0xf0a0b8, 0x7a5a98][i], i === 1 ? { emissive: 0xa04060, emissiveIntensity: 0.25 } : { side: THREE.DoubleSide })); o.castShadow = true; this.root.add(o); });
     // And things that shouldn't: glass bulbs that lean after the planet.
     const stem: THREE.BufferGeometry[] = [], bulb: THREE.BufferGeometry[] = [];
     for (const [x, y, z] of [[-45.6, 0, 40], [38.8, 0, -33.8], [27, 0, 47.4], [-38, 0, -37.4], [-133, 10, -4.6], [79.4, 18, -38], [-47, -14, 5.4], [-48.6, -14, 15]]) for (let i = 0; i < 4; i++) { const h = 0.7 + ((i * 7) % 4) * 0.45, u = x + Math.sin(i * 2) * 0.6, w = z + Math.cos(i * 2) * 0.6; stem.push(new THREE.CylinderGeometry(0.05, 0.09, h, 5).translate(u, y + h / 2, w)); bulb.push(new THREE.OctahedronGeometry(0.3 - i * 0.03).scale(1, 1.5, 1).translate(u, y + h + 0.25, w)); }
@@ -375,12 +390,14 @@ export class Frontier implements Stage {
     // ── Corral ──
     { const rail = (x0: number, z0: number, x1: number, z1: number, broken = -1) => { const l = Math.hypot(x1 - x0, z1 - z0), n = Math.round(l / 2.6), a = Math.atan2(x1 - x0, z1 - z0); for (let i = 0; i <= n; i++) put(B(0.24, 1.7, 0.24), wood, x0 + ((x1 - x0) * i) / n, 0.8, z0 + ((z1 - z0) * i) / n, a + i, 0, i === broken ? 0.5 : 0); for (let i = 0; i < n; i++) for (const y of [0.55, 1.15]) { const k = (i + 0.5) / n; if (i === broken) { put(B(0.1, 0.2, l / n / 2.2), pale, x0 + (x1 - x0) * k, y - 0.3, z0 + (z1 - z0) * k, a + 0.6, 0.5); continue; } put(B(0.1, 0.22, l / n), i % 3 === 1 ? iron : pale, x0 + (x1 - x0) * k, y, z0 + (z1 - z0) * k, a); } };
       rail(-47, 31.2, -31.2, 31.2); rail(-31.2, 31.2, -31.2, 46); this.steer(-39.8, 38, 1.2, 0); this.steer(-36.4, 42.5, 2.9, 1);
-      put(B(2.4, 0.6, 0.9), wood, -34, 0.3, 33.4); put(B(2.1, 0.1, 0.6), cel(0x5aa8a8), -34, 0.58, 33.4); }
+      put(B(2.4, 0.6, 0.9), wood, -34, 0.3, 33.4); put(C(0.06, 0.08, 1.5, 6), iron, -32.6, 0.75, 33.4); put(B(0.5, 0.1, 0.1), iron, -32.8, 1.4, 33.4); put(B(2.1, 0.1, 0.6), cel(0x5aa8a8), -34, 0.58, 33.4); }
     // ── Fuel stop ──
     for (const [x, z, m] of [[42.4, 38.6, red], [45.4, 36.8, turq]] as const) { const g = group(x, 0, z, -2.4); put(B(1.5, 2, 1.1), m, 0, 1.05, 0, 0, 0, 0, g); put(C(0.62, 0.62, 0.7, 14).rotateX(E), cream, 0, 2.55, 0, 0, 0, 0, g); put(C(0.46, 0.46, 0.76, 14).rotateX(E), glass, 0, 2.55, 0, 0, 0, 0, g); put(B(1.1, 0.7, 0.06), cream, 0, 1.4, 0.56, 0, 0, 0, g); for (let i = 0; i < 3; i++) put(B(0.24, 0.4, 0.08), dark, i * 0.32 - 0.32, 1.4, 0.58, 0, 0, 0, g); put(new THREE.TorusGeometry(0.5, 0.07, 5, 12, 4), dark, 0.85, 1, 0, E, 0, 0, g); }
     { const g = group(47.6, 0, 40.4, -2.4); put(C(0.12, 0.16, 7, 6), iron, 0, 3.5, 0, 0, 0, 0, g); put(B(3.4, 1.8, 0.16), wood, 0, 6.6, 0.1, 0, 0, 0, g); put(new THREE.PlaneGeometry(3.1, 1.55), map(board('pump')), 0, 6.6, 0.2, 0, 0, 0, g); }
     // ── A truck that got in the way ──
-    { const g = group(-11.1, 0.95, -30.2, 0.12); g.rotation.z = Math.PI / 2 - 0.12; put(B(1.9, 1.3, 4.6), turq, 0, 0, 0, 0, 0, 0, g); put(B(1.8, 1, 1.5), turq, 0, 1, 1, 0, 0, 0, g); put(B(1.6, 0.7, 1.52), dark, 0, 1.06, 1.02, 0, 0, 0, g); for (const x of [-1, 1]) for (const z of [-1.5, 1.5]) put(C(0.5, 0.5, 0.36, 10).rotateZ(E), dark, x * 0.95, -0.7, z, 0, 0, 0, g); put(new THREE.IcosahedronGeometry(0.8, 0), iron, 0.7, 0.2, -0.4, 0, 0, 0, g).scale.set(0.5, 0.8, 1.2); }
+    { const g = group(-11.1, 0.95, -30.2, 0.12); g.rotation.z = Math.PI / 2 - 0.12; put(B(1.9, 1.3, 4.6), turq, 0, 0, 0, 0, 0, 0, g); put(B(1.8, 1, 1.5), turq, 0, 1, 1, 0, 0, 0, g); put(B(1.6, 0.7, 1.52), dark, 0, 1.06, 1.02, 0, 0, 0, g); for (const x of [-1, 1]) for (const z of [-1.5, 1.5]) put(C(0.5, 0.5, 0.36, 10).rotateZ(E), dark, x * 0.95, -0.7, z, 0, 0, 0, g); for (const x of [-1, 1]) for (const z of [-1.5, 1.5]) put(C(0.24, 0.24, 0.4, 8).rotateZ(E), cream, x * 0.95, -0.7, z, 0, 0, 0, g); put(B(1.94, 0.3, 4.64), cream, 0, 0.1, 0, 0, 0, 0, g); put(B(1.5, 0.5, 0.1), iron, 0, 0, 2.34, 0, 0, 0, g); for (const x of [-0.62, 0.62]) put(C(0.2, 0.2, 0.14, 9).rotateX(E), cream, x, 0.42, 2.34, 0, 0, 0, g); put(B(1.66, 0.5, 0.1), glass, 0, 1.1, 1.76, 0.0, -0.1, 0, g); put(B(1.5, 0.1, 5), iron, 0, -0.68, 0, 0, 0, 0, g); put(new THREE.IcosahedronGeometry(0.8, 0), dark, 0.75, 0.2, -0.9, 0, 0, 0, g).scale.set(0.42, 0.62, 0.8);
+      // What he left of the bed: two holes, a horn apart.
+      for (const z of [-1.9, 0.1]) put(C(0.3, 0.3, 0.1, 7), dark, 0.97, 0, z, 0, 0, E, g); for (let i = 0; i < 5; i++) put(B(0.9, 0.08, 0.16), wood, -1.6 - i * 0.5, 0.5 + (i % 3) * 0.8, -3 + i * 1.3, i, 0.3, 0.2, g); }
 
     // ── Prints. Each one is as long as you are ──
     const hoof = canvas(64, 64, (x) => { x.fillStyle = 'rgba(96,44,30,.72)'; for (const s of [-1, 1]) { x.beginPath(); x.moveTo(32 + s * 3, 58); x.bezierCurveTo(32 + s * 30, 58, 32 + s * 26, 14, 32 + s * 7, 6); x.bezierCurveTo(32 + s * 3, 20, 32 + s * 3, 40, 32 + s * 3, 58); x.fill(); } }), tracks: THREE.BufferGeometry[] = [];

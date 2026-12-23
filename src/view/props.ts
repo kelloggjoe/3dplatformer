@@ -50,8 +50,8 @@ export function badge(i: number) {
 
 const glowMat = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, side: THREE.DoubleSide,
-  vertexShader: 'varying float h; void main(){ h = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-  fragmentShader: 'varying float h; void main(){ gl_FragColor = vec4(1., .78, .2, .42 * pow(1. - h, 1.5)); }',
+  vertexShader: 'varying float h, z; void main(){ h = uv.y; vec4 p = modelViewMatrix * vec4(position, 1.); z = -p.z; gl_Position = projectionMatrix * p; }',
+  fragmentShader: 'varying float h, z; void main(){ gl_FragColor = vec4(1., .78, .2, .42 * pow(1. - h, 1.5) * smoothstep(7., 20., z)); }',
 });
 /** Chevrons marching toward where the danger ends. */
 const laneMat = () => new THREE.ShaderMaterial({
@@ -63,8 +63,10 @@ const laneMat = () => new THREE.ShaderMaterial({
       float y = u.y * len, x = abs(u.x - .5) * 2.;
       float c = fract((y + x * 1.3) * .42 - t * 2.6);
       float edge = smoothstep(.86, .9, x), chev = smoothstep(.42, .46, c) * (1. - smoothstep(.72, .76, c));
-      vec3 k = mix(vec3(.09, .2, .24), vec3(.94, .22, .08), hot);
-      float a = max(edge, chev * .75) * .75 + .16;
+      // Both will flatten you. The bright one ends at a keg.
+      vec3 k = mix(vec3(.62, .05, .1), vec3(.95, .16, .03), hot), rim = vec3(.1, .03, .12);
+      float out0 = smoothstep(.93, .95, x), mark = chev * (1. - out0); k = mix(k, mix(vec3(.95, .45, .35), vec3(1., .82, .2), hot), mark); k = mix(k, rim, out0);
+      float a = max(max(edge, mark), .62);
       a *= step(u.y, fill) * .9 + .1;
       gl_FragColor = vec4(k, a);
       #include <colorspace_fragment>
@@ -197,10 +199,10 @@ const KINDS: Record<string, (q: Prop, hub: HubLevel) => Drawn> = {
     return { root, sync: (_, t) => { for (let i = 0; i < at.count; i++) at.setY(i, Math.sin(at.getX(i) * 1.1 + t * 3) * 0.13 + Math.sin(at.getZ(i) * 1.4 - t * 2.3) * 0.11); at.needsUpdate = true; g.computeVertexNormals(); } };
   },
   glass(q) {
-    const root = new THREE.Group(), frame = mat(INK), pane = mesh(root, new THREE.PlaneGeometry(q.size, q.a), new THREE.MeshBasicMaterial({ color: 0xbfe6ee, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide }), [0, q.a / 2, 0]);
+    const root = new THREE.Group(), frame = mat(0x8fb0b4, { transparent: true, opacity: 0.55 }), pane = mesh(root, new THREE.PlaneGeometry(q.size, q.a), new THREE.MeshBasicMaterial({ color: 0xbfe6ee, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide }), [0, q.a / 2, 0]);
     pane.castShadow = false;
-    for (const x of [-2, 2]) mesh(root, cube, frame, [x, q.a / 2, 0], [0.16, q.a, 0.16]).castShadow = false;
-    for (let y = 4; y < q.a; y += 6.5) mesh(root, cube, frame, [0, y, 0], [q.size, 0.16, 0.16]).castShadow = false;
+    for (const x of [-2, 2]) mesh(root, cube, frame, [x, q.a / 2, 0], [0.1, q.a, 0.1]).castShadow = false;
+    for (let y = 4; y < q.a; y += 6.5) mesh(root, cube, frame, [0, y, 0], [q.size, 0.1, 0.1]).castShadow = false;
     return { root };
   },
   statue: (q) => statue(q.a),

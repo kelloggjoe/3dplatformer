@@ -47,6 +47,8 @@ export function outlaw() {
     // Steam pipes over the couplings.
     if (i < 4) { const g = fix(i * 0.7 + 0.35, 23.2, 1.2); put(g, new THREE.TorusGeometry(0.75, 0.12, 5, 10, PI).rotateZ(PI), dark); put(g, new THREE.TorusGeometry(0.75, 0.12, 5, 10, PI).rotateZ(PI), dark, [0, 0.7, 0.4]); }
   }
+  // The back end: a way through, two red lamps, and the first poster anybody put up.
+  { const g = fix(-0.3, 24.9, 0); put(g, box(0.14, 5.2, 1.9), dark, [-0.08, 2.6, 0]); put(g, box(0.2, 4.4, 1.4), red, [-0.14, 2.3, 0]); put(g, box(0.24, 1, 0.9), glow, [-0.16, 3.4, 0]); for (const z of [-1.8, 1.8]) { put(g, drum(0.42, 0.42, 0.3, 10), dark, [-0.16, 1.4, z]); put(g, drum(0.3, 0.3, 0.36, 10), fire, [-0.18, 1.4, z]); put(g, box(0.12, 0.16, 1.1), brass, [-0.3, 0.6, z]); put(g, box(0.12, 3.2, 0.12), brass, [-0.3, 2.2, z * 0.62]); } put(g, new THREE.PlaneGeometry(1.3, 1.8).rotateY(-E), paper, [-0.1, 4, 1.75], [0.06, 0, 0]); put(g, box(0.3, 0.3, 5), brass, [-0.1, 7.2, 0]); }
   // The engine's cylinder, where the rods come from.
   { const g = fix(4 * 0.7 + 0.285, 22.3, -0.95); put(g, drum(0.62, 0.62, 1.5, 10), cream); for (const x of [-0.8, 0.8]) put(g, drum(0.7, 0.7, 0.16, 10), brass, [x, 0, 0]); }
 

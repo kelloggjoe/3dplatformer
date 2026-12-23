@@ -281,18 +281,36 @@ export const BRUSHES = `
     return sqrt(b) - sqrt(a);
   }`;
 /** A cel material whose colour is worked out from the paint on each block. `body` sets `base`, and may add to `glow`. */
+/** Where the player is, so that nothing painted can stand between them and the lens. */
+export const who = { value: new THREE.Vector3(0, -999, 0) };
+/** Loose scenery gets out of the way too: between the lens and the player, or right up against the glass. */
+export function parting(root: THREE.Object3D) {
+  root.traverse((o) => {
+    const m = (o as THREE.Mesh).material as THREE.MeshToonMaterial;
+    if (!m?.isMeshToonMaterial || Object.hasOwn(m, 'onBeforeCompile') || (o as THREE.InstancedMesh).isInstancedMesh) return;
+    m.onBeforeCompile = (s) => {
+      s.uniforms.uWho = who;
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = (modelMatrix * vec4(position, 1.)).xyz;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt; uniform vec3 uWho;').replace('#include <color_fragment>', `#include <color_fragment>
+        { vec3 eye = uWho - cameraPosition, at = vAt - cameraPosition; float l = length(eye), k = dot(at, eye) / (l * l), n = fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))); if (l < 40. && (length(at) < 1.6 + n * .9 || (k > 0. && k * l < l - 1.3 && length(at - eye * k) / k / max(l, 5.) * 8. < 1.4 + .6 * n))) discard; }`);
+    };
+    m.customProgramCacheKey = () => 'parting';
+  });
+}
 export function painted(key: string, uniforms: Record<string, THREE.IUniform>, common: string, body: string, lift = '0.') {
   const m = cel(0xffffff);
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, uniforms);
+    Object.assign(s.uniforms, uniforms, { uWho: who });
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 box, ext; varying vec3 vP, vN, vW; varying vec4 vBox, vExt; varying mat3 vTurn;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvP = position; vN = normal; vBox = box; vExt = ext; vW = (modelMatrix * vec4(position, 1.)).xyz; vTurn = mat3(modelMatrix);\ntransformed += normal * (${lift});`)
       // Sides sit a hair behind the tops they meet, or joins between floors show as dotted lines.
       .replace('#include <project_vertex>', '#include <project_vertex>\nif (abs(normal.y) < .3) gl_Position.z += min(5e-4 * max(gl_Position.w, .5), .06 / max(gl_Position.w, .5));');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vP, vN, vW; varying vec4 vBox, vExt; varying mat3 vTurn;\n${BRUSHES}\n${common}`)
+      .replace('#include <common>', `#include <common>\nuniform vec3 uWho; varying vec3 vP, vN, vW; varying vec4 vBox, vExt; varying mat3 vTurn;\n${BRUSHES}\n${common}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
+        { vec3 eye = uWho - cameraPosition, at = vW - cameraPosition; float l = length(eye), k = dot(at, eye) / (l * l); // Never the ground they're standing on.
+          float up = vW.y - uWho.y + .9; if (k > 0. && k * l < l - 1.3 && l < 40. && (up > (vN.y > .5 ? 1.2 : .3) || cameraPosition.y < vW.y - .2)) { float away = length(at - eye * k) / k / max(l, 5.) * 8.; if (away < 1.4 + .6 * fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584))))) discard; } }
         vec3 gn = normalize(vN), base = vec3(1.), glow = vec3(0.), rel = vP - vBox.xyz;
         float skin = floor(vExt.w + .5), id = floor(vExt.z + .5), r = length(rel.xz), ang = atan(rel.x, rel.z);
         bool top = gn.y > .64;

@@ -10,7 +10,7 @@ export function champion(hub: HubLevel) {
   const root = new THREE.Group(), rig = new THREE.Group(), floor = hub.arena.pos.y;
   // He rears and bucks about his hips.
   rig.position.set(0, 1.15, -1.15); root.add(rig);
-  const hide = cel(0x7a3428), deep = cel(0x4a1f22), mane = cel(0x2a1620), bone = cel(0xf6e6c4), old = cel(0xcfa874), iron = cel(0x6a5e6a), dark = cel(0x1c1018), gold = cel(0xffc23c, { emissive: 0xb06a10, emissiveIntensity: 0.4 }), nose = cel(0xc98a78), pink = cel(0xe0a88c), red = cel(0xd0402c), turq = cel(0x4fb0ae);
+  const hide = cel(0x8a3c2c), deep = cel(0x4a1f22), mane = cel(0x2a1620), bone = cel(0xf6e6c4), old = cel(0xcfa874), iron = cel(0x6a5e6a), dark = cel(0x1c1018), gold = cel(0xffc23c, { emissive: 0xb06a10, emissiveIntensity: 0.4 }), nose = cel(0xe0a890), pink = cel(0xe0a88c), red = cel(0xd0402c), turq = cel(0x4fb0ae);
   const eye = new THREE.MeshBasicMaterial({ color: 0xffd23c });
   const put = (to: THREE.Object3D, g: THREE.BufferGeometry, m: THREE.Material, p: V3 = [0, 0, 0], s: V3 = [1, 1, 1], r: V3 = [0, 0, 0]) => { const o = new THREE.Mesh(g, m); o.position.set(...p); o.scale.set(...s); o.rotation.set(...r); o.castShadow = true; to.add(o); return o; };
   const ball = (a = 9, b = 7) => new THREE.SphereGeometry(1, a, b), box = (a: number, b: number, c: number) => new THREE.BoxGeometry(a, b, c), can = (a: number, b: number, h: number, n = 8) => new THREE.CylinderGeometry(a, b, h, n);
@@ -30,10 +30,10 @@ export function champion(hub: HubLevel) {
   for (const s of [-1, 1]) put(body, new THREE.PlaneGeometry(0.86, 0.86), cel(0xffffff, { map: burn, transparent: true, depthWrite: false }), [s * 0.83, 1.55, -1.12], [1, 1, 1], [0, s * Math.PI / 2, 0]).castShadow = false;
 
   // ── Armour off a freighter: shoulder plates, a strap, a buckle with somebody's face on it ──
-  const paint = canvas(128, 128, (x) => { x.fillStyle = '#e8d8b4'; x.fillRect(0, 0, 128, 128); x.fillStyle = '#c04a32'; x.fillRect(0, 46, 128, 30); x.strokeStyle = '#7a6450'; x.lineWidth = 3; for (const a of [32, 64, 96]) { x.beginPath(); x.moveTo(a, 0); x.lineTo(a, 128); x.stroke(); } x.fillStyle = '#8a4a2c'; for (let i = 0; i < 26; i++) x.fillRect((i * 47) % 128, (i * 71) % 128, 6 + (i % 5) * 4, 4 + (i % 4) * 4); });
+  const paint = canvas(128, 128, (x) => { x.fillStyle = '#c8ccd4'; x.fillRect(0, 0, 128, 128); x.fillStyle = '#e8ecf0'; x.fillRect(0, 0, 128, 26); x.strokeStyle = '#7a6450'; x.lineWidth = 3; for (const a of [32, 64, 96]) { x.beginPath(); x.moveTo(a, 0); x.lineTo(a, 128); x.stroke(); } x.fillStyle = '#6a6e7c'; for (let i = 0; i < 12; i++) { x.beginPath(); x.arc(16 + (i % 4) * 32, 40 + Math.floor(i / 4) * 36, 4, 0, 7); x.fill(); } x.fillStyle = '#a85a38'; x.fillRect(70, 84, 26, 9); x.fillRect(8, 104, 18, 7); });
   const plate = cel(0xffffff, { map: paint });
   for (const s of [-1, 1]) {
-    for (let i = 0; i < 3; i++) put(body, new THREE.SphereGeometry(1, 7, 3, 0, Math.PI * 2, 0, 1.05), i === 1 ? turq : plate, [s * (0.94 + i * 0.13), 2.3 - i * 0.4, 0.62], [0.72 - i * 0.05, 0.62, 0.86 - i * 0.1], [0, 0, -s * (0.75 + i * 0.22)]);
+    for (let i = 0; i < 3; i++) put(body, new THREE.SphereGeometry(1, 7, 3, 0, Math.PI * 2, 0, 1.05), i === 1 && s > 0 ? red : plate, [s * (0.94 + i * 0.13), 2.3 - i * 0.4, 0.62], [0.72 - i * 0.05, 0.62, 0.86 - i * 0.1], [0, 0, -s * (0.75 + i * 0.22)]);
     put(body, new THREE.ConeGeometry(0.17, 0.66, 6), iron, [s * 1.5, 2.95, 0.62], [1, 1, 1], [0, 0, -s * 0.7]);
     for (const z of [0.05, 1.2]) put(body, ball(6, 4), gold, [s * 1.32, 2.42, z], [0.09, 0.09, 0.09]);
   }
@@ -52,7 +52,7 @@ export function champion(hub: HubLevel) {
   const neck = new THREE.Group(); neck.position.set(0, 1.95, 1.35); body.add(neck);
   put(neck, ball(9, 7), hide, [0, 0, 0.2], [0.86, 0.84, 0.8]);
   const dewlap = new THREE.Group(); dewlap.position.set(0, -0.4, 0.2); neck.add(dewlap); put(dewlap, ball(7, 6), deep, [0, -0.36, 0], [0.28, 0.62, 0.62]);
-  const head = new THREE.Group(); head.position.set(0, -0.08, 0.75); neck.add(head);
+  const head = new THREE.Group(); head.position.set(0, 0.02, 0.8); head.scale.setScalar(1.22); neck.add(head);
   put(head, ball(8, 6), hide, [0, 0.12, 0.05], [0.66, 0.56, 0.62]); put(head, can(0.46, 0.6, 0.5, 8).rotateX(Math.PI / 2), hide, [0, 0.08, 0.4], [1.02, 0.82, 1], [0.16, 0, 0]);
   put(head, can(0.34, 0.5, 0.95, 8).rotateX(Math.PI / 2 + 0.36), hide, [0, -0.12, 0.62]); put(head, can(0.1, 0.22, 0.9, 5).rotateX(Math.PI / 2 + 0.36), old, [0, 0.16, 0.62], [1, 0.7, 1]);
   put(head, ball(9, 6), nose, [0, -0.33, 1.04], [0.46, 0.3, 0.32], [0.3, 0, 0]);
@@ -65,6 +65,8 @@ export function champion(hub: HubLevel) {
     put(head, new THREE.ConeGeometry(0.16, 0.6, 5), hide, [s * 0.76, 0.22, -0.12], [1, 1, 0.6], [0, 0, -s * 1.85]);
     put(head, taper([[s * 0.4, 0.42, 0], [s * 0.78, 0.5, 0]], [0.27, 0.25], 8), mane);
   }
+  // The day he lost.
+  put(head, box(0.09, 0.62, 0.05), pink, [0.45, 0.22, 0.74], [1, 1, 1], [-0.25, 0.3, 0.35]); put(head, box(0.2, 0.05, 0.05), pink, [0.4, 0.36, 0.74], [1, 1, 1], [0, 0.3, 0.35]); put(head, box(0.2, 0.05, 0.05), pink, [0.5, 0.06, 0.76], [1, 1, 1], [0, 0.3, 0.35]);
   // The long one, and the one he left in somebody's hull.
   put(head, taper([[0.6, 0.48, 0], [1.35, 0.5, 0.12], [1.8, 0.95, 0.42], [1.72, 1.55, 0.72]], [0.24, 0.21, 0.13, 0.015], 8), bone); put(head, taper([[1.05, 0.48, 0.05], [1.22, 0.49, 0.09]], [0.25, 0.245], 8), old);
   put(head, taper([[-0.6, 0.48, 0], [-1.05, 0.5, 0.04], [-1.32, 0.58, 0.12]], [0.24, 0.22, 0.2], 8), bone); put(head, can(0.24, 0.25, 0.3, 8), iron, [-1.32, 0.58, 0.12], [1, 1, 1], [0, 0.4, 1.35]); for (const a of [-0.1, 0.1]) put(head, new THREE.ConeGeometry(0.07, 0.24, 4), old, [-1.55, 0.64 + a, 0.16], [1, 1, 1], [0, 0, 1.4 + a * 4]);
@@ -95,7 +97,7 @@ export function champion(hub: HubLevel) {
     // Bounding: hips and shoulders trade places. Rearing: everything goes up but his back feet.
     rig.rotation.x = -air * 0.75 + Math.sin(stride) * 0.13 * run + low * 0.07 * (1 - run); rig.position.z = -1.15 - 0.28 * low * (1 - run); rig.position.y = 1.15 + Math.abs(Math.cos(stride)) * 0.16 * run - low * 0.1 * (1 - run);
     root.rotation.z = drop * 1.42 + Math.sin(t * 6) * 0.07 * buck * (1 - drop); if (fall) root.position.y += Math.sin(Math.min(1, fall * 1.3) * Math.PI) * 0.7 + drop * 0.5;
-    neck.rotation.x = low * 0.42 - air * 0.5 + buck * 0.35 + Math.sin(t * 1.6) * 0.04; head.rotation.x = low * 0.42 - air * 0.4 + Math.sin(stride) * -0.1 * run; head.rotation.z = Math.sin(t * 5.2) * 0.3 * buck; head.rotation.y = (1 - low) * (1 - buck) * Math.sin(t * 0.9) * 0.16;
+    neck.rotation.x = low * 0.24 - air * 0.5 + buck * 0.35 + Math.sin(t * 1.6) * 0.04; head.rotation.x = low * 0.34 - air * 0.4 + Math.sin(stride) * -0.1 * run; head.rotation.z = Math.sin(t * 5.2) * 0.3 * buck; head.rotation.y = (1 - low) * (1 - buck) * Math.sin(t * 0.9) * 0.16;
     jaw.rotation.x = 0.06 + air * 0.4 + buck * 0.3 + (fall ? 0.4 : 0);
     // Loose parts arrive late.
     const lag = Math.sin(stride - 0.9) * 0.3 * Math.max(run, go * 0.4); dewlap.rotation.x = lag + Math.sin(t * 2) * 0.05; dewlap.rotation.z = Math.sin(t * 5 - 1) * 0.3 * buck; ring.rotation.x = -neck.rotation.x - head.rotation.x + lag * 1.4; swing.forEach((s, i) => { s.rotation.z = lag * 0.9 + Math.sin(t * 3 + i) * 0.08; });

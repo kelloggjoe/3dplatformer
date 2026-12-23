@@ -5,6 +5,7 @@ import type { HubLevel } from '../sim/adventure';
 import { DRONE_R } from '../sim/player';
 import { City, coat } from './city';
 import { Frontier } from './frontier';
+import { parting, who } from './paint';
 import type { Stage } from './stage';
 import { Sunport } from './sunport';
 import { PropsView } from './props';
@@ -142,6 +143,7 @@ export class SceneView {
     const s = this.scene;
     const hub = 'boss' in level ? (level as HubLevel) : null;
     const stage: Stage | null = this.stage = hub?.index === 2 ? new City(hub) : hub?.index === 1 ? new Sunport(hub) : hub?.index === 0 ? new Frontier(hub) : null;
+    if (this.stage && hub!.index < 2) parting(this.stage.root);
     s.fog = stage?.fog ?? new THREE.Fog(C.haze, 60, 210);
 
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 16), new THREE.ShaderMaterial({
@@ -463,6 +465,7 @@ export class SceneView {
     const texel = 52 / 2048, S = (v: number) => Math.round(v / texel) * texel;
     this.sun.target.position.set(S(pos.x), S(pos.y), S(pos.z));
     this.sun.position.copy(this.sun.target.position).add(new THREE.Vector3(18, 44, 22));
+    who.value.set(pos.x, pos.y + 0.9, pos.z);
     if (this.stage) this.stage.update(game.time, cam.position); else this.sky.position.copy(cam.position);
   }
 }

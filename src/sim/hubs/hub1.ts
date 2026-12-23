@@ -180,7 +180,7 @@ export function buildHub1(): HubLevel {
 
   // ───────────── The Dry Well (secret) ─────────────
   {
-    k.paint('adobe');
+    k.paint('timber');
     for (const [x0, z0, x1, z1] of [[-15, 8, -11, 8.5], [-15, 11.5, -11, 12], [-15, 8.5, -14.5, 11.5], [-11.5, 8.5, -11, 11.5]]) {
       box(x0, -9.5, z0, x1, 1, z1);
     }
