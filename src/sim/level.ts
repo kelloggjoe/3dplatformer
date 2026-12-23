@@ -2,7 +2,8 @@ import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Vector3
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Body, Collider } from './collision';
 import type { Gate } from './game';
-import type { Hook, Spring } from './player';
+import { Rail } from './rail';
+import type { Hook, Spring, Vent } from './player';
 
 export interface Sign { text: string; sub?: string; pos: Vector3; yaw: number; flat?: boolean; size: number }
 export interface Mover { body: Body; geometry: BufferGeometry }
@@ -12,6 +13,8 @@ export interface Level {
   movers: Mover[];
   springs: Spring[];
   hooks: Hook[];
+  vents: Vent[];
+  rails: Rail[];
   gates: Gate[];
   signs: Sign[];
   spawn: Vector3; spawnFacing: number;
@@ -33,6 +36,9 @@ export function buildLevel(): Level {
   const springs: Spring[] = [];
   const movers: Mover[] = [];
   const hooks: Hook[] = [];
+  const vents: Vent[] = [];
+  const rails: Rail[] = [];
+  const rail = (...p: [number, number, number][]) => { rails.push(new Rail(p.map((q) => V(...q)))); };
   const hook = (x: number, y: number, z: number) => { hooks.push({ pos: V(x, y, z), prev: V(x, y, z) }); };
 
   const clean = (g: BufferGeometry) => {
@@ -160,6 +166,21 @@ export function buildLevel(): Level {
     spring(-45, H(35, 20), 0, 12);
   }
 
+  // ───────────── Rails and poncho ─────────────
+  // A loop off the north-east edge that brings you back to the plaza.
+  floorSign('Rail loop', 'Jump on', 18, 0, -15, EAST, 0.85);
+  rail([24, 0.8, -15], [34, 2, -14], [43, 1.4, -19], [47, 3, -28], [43, 4.6, -38], [33, 2, -44], [22, 3.6, -42.5], [15, 2.2, -36.5], [12, 1.3, -30], [12, 1, -24.2]);
+  // The long way down from the high deck: ride, hop across to the second rail, then a vent and a glide home.
+  floorSign('Long rail', 'Hop to the second one', -34, 10, 12.4, 0, 0.8);
+  rail([-34, 10.4, 17.6], [-33, 9, 28], [-29, 6, 39], [-20, 4.6, 48], [-6, 5.4, 52.5], [10, 4.4, 53]);
+  rail([-10, 5.2, 56.2], [2, 4.6, 56.6], [14, 5.4, 56], [26, 3.6, 52], [35, 2, 46.5], [39.5, 1.2, 40]);
+  box(32, -2.5, 20, 48, 0, 37.6);
+  vents.push({ pos: V(40, 0, 25), radius: 2.2, height: 16, speed: 9.5 });
+  floorSign('Glide home', 'Jump, then hold jump', 40, 0, 31, NORTH, 0.8);
+  // Practice vent on the plaza.
+  vents.push({ pos: V(6.5, 0, 14), radius: 2, height: 13, speed: 9 });
+  floorSign('Poncho glide', 'Jump, then hold jump', 6.5, 0, 9.6, 0, 0.7);
+
   // ───────────── Lasso trail ─────────────
   // A loop off the north-west corner: one swing, a chain of three, a moving hook, then a climb to the high deck.
   floorSign('Lasso trail', 'Jump, then F', -10.4, 0, -17.6, NORTH, 0.75);
@@ -242,7 +263,7 @@ export function buildLevel(): Level {
 
   const groundGeometry = mergeGeometries(parts)!;
   return {
-    ground: new Body(new Collider(groundGeometry)), groundGeometry, movers, springs, hooks, gates, signs,
+    ground: new Body(new Collider(groundGeometry)), groundGeometry, movers, springs, hooks, vents, rails, gates, signs,
     spawn: V(0, 0, 6), spawnFacing: NORTH,
     trialStart: { pos: V(0, 0, -15), facing: NORTH },
     killY: -20,

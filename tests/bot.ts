@@ -55,6 +55,44 @@ export class Bot {
     this.wait(0.4);
   }
 
+  /** Run at a rail, jump on, and ride until `done`. */
+  private board(x: number, z: number, edge: () => boolean) {
+    this.go(x, z, edge); this.jump(x, z);
+    this.go(x, z, () => this.p.state === 'grind');
+    this.held = false;
+  }
+
+  railLoop() {
+    const p = this.p;
+    p.spawn(p.pos.clone().set(12, 0, -15)); this.wait(0.2);
+    this.board(27, -14.9, () => p.pos.x > 21);
+    this.waitFor(() => p.state !== 'grind');
+    this.go(12, -10, () => p.grounded);
+  }
+
+  longRail() {
+    const p = this.p, vent = this.g.level.vents[0];
+    p.spawn(p.pos.clone().set(-34, 10, 6)); this.wait(0.2);
+    this.board(-33.8, 21, () => p.pos.z > 14.5);
+    this.waitFor(() => p.pos.x > -4);
+    this.held = true;
+    this.tick({ z: 1, jump: true, jumpHeld: true });
+    this.go(p.pos.x + 60, p.pos.z + 200, () => p.state === 'grind' && p.pos.z > 55);
+    this.held = false;
+    this.waitFor(() => p.state !== 'grind');
+    this.go(40, 34, () => p.grounded);
+    this.go(40, 28.6, () => p.pos.z < 28.9);
+    this.jump(40, 25); this.held = false;
+    for (let i = 0; i < 30; i++) this.tick(this.toward(40, 25));
+    this.jump(40, 25);
+    for (let i = 0; p.pos.y < vent.height - 2; i++) {
+      if (i > 900) throw new Error(`no lift: ${p.state} ${p.pos.toArray()}`);
+      this.tick({ ...(Math.hypot(p.pos.x - 40, p.pos.z - 25) > 0.6 ? this.toward(40, 25) : {}), jumpHeld: true });
+    }
+    this.go(10, 2, () => p.grounded);
+    this.held = false;
+  }
+
   lassoTrail() {
     const p = this.p, moving = this.g.level.hooks[4];
     p.spawn(p.pos.clone().set(-12, 0, -14)); this.wait(0.2);

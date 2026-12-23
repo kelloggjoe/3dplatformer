@@ -1,10 +1,11 @@
-import { CapsuleGeometry, Group, Mesh, MeshStandardMaterial, Object3D, SphereGeometry, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, CapsuleGeometry, Color, DoubleSide, Group, Mesh, MeshStandardMaterial, Object3D, SphereGeometry, Vector3 } from 'three';
 import type { Player } from '../sim/player';
 
 const TAU = Math.PI * 2;
 const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
 const wrap = (x: number) => Math.atan2(Math.sin(x), Math.cos(x));
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
+const SEG = 28, RINGS = 6;
 type P3 = [number, number, number];
 
 /**
@@ -19,6 +20,8 @@ export class Character {
   private feet: Object3D[] = [];
   private mats: MeshStandardMaterial[] = [];
 
+  private poncho!: BufferGeometry;
+  private spread = 0;
   private yaw = 0;
   private phase = 0;
   private squash = 1;
@@ -59,10 +62,53 @@ export class Character {
       this.hands.push(add(this.body, ball, cream, [s * 0.42, -0.08, 0], [0.11, 0.11, 0.11]));
       this.feet.push(add(this.body, ball, dark, [s * 0.16, -0.68, 0], [0.12, 0.1, 0.19]));
     }
+    this.buildPoncho();
     // The pivot sits at the waist so flips turn around the body's centre.
     this.spin.position.y = 0.78;
     this.spin.add(this.body);
     this.root.add(this.spin);
+  }
+
+  /** A ring of cloth from the neck: a cape at rest, a canopy when gliding. */
+  private buildPoncho() {
+    const g = (this.poncho = new BufferGeometry()), n = SEG * RINGS, idx: number[] = [], col = new Float32Array(n * 3);
+    g.setAttribute('position', new BufferAttribute(new Float32Array(n * 3), 3));
+    const main = new Color(0x2a8c82), stripe = new Color(0xffd35c);
+    for (let r = 0; r < RINGS; r++) for (let i = 0; i < SEG; i++) {
+      (r === RINGS - 2 ? stripe : main).toArray(col, (r * SEG + i) * 3);
+      if (r + 1 < RINGS) {
+        const a = r * SEG + i, b = r * SEG + ((i + 1) % SEG);
+        idx.push(a, a + SEG, b, b, a + SEG, b + SEG);
+      }
+    }
+    g.setAttribute('color', new BufferAttribute(col, 3));
+    g.setIndex(idx);
+    const m = new MeshStandardMaterial({ vertexColors: true, side: DoubleSide, roughness: 0.85 });
+    this.mats.push(m);
+    const mesh = new Mesh(g, m);
+    mesh.castShadow = true;
+    mesh.frustumCulled = false;
+    this.body.add(mesh);
+  }
+
+  private drape(dt: number, p: Player) {
+    this.spread = damp(this.spread, p.state === 'glide' ? 1 : 0, 14, dt);
+    const k = this.spread, pos = this.poncho.getAttribute('position');
+    // Falling lifts the hem; running streams it backward.
+    const air = p.grounded || p.state === 'grind' ? 0 : clamp(-p.vel.y / 24, -0.3, 0.7) * (1 - k);
+    const back = clamp(p.speed / 22, 0, 0.8) * (1 - k);
+    for (let r = 0; r < RINGS; r++) {
+      const t = r / (RINGS - 1);
+      for (let i = 0; i < SEG; i++) {
+        const a = (i / SEG) * TAU, s = Math.sin(a), c = Math.cos(a);
+        const flap = Math.sin(this.idle * (9 + k * 8) + a * 3 + t * 3) * t * (0.012 + 0.05 * k + 0.02 * p.speed / 15);
+        const wide = 0.17 + t * (0.27 + 0.1 * air + k * 0.85), deep = 0.17 + t * (0.2 + 0.1 * air + k * 0.45);
+        const y = 0.25 - t * t * (0.36 - air * 0.55 - k * 0.4) + flap - k * t * t * s * s * 0.12;
+        pos.setXYZ(r * SEG + i, s * wide, y + (c < 0 ? -c * back * t * 0.22 : 0), c * deep - (c < 0.2 ? back * t * 0.38 : 0));
+      }
+    }
+    pos.needsUpdate = true;
+    this.poncho.computeVertexNormals();
   }
 
   reset(p: Player) { this.yaw = p.facing; this.pop = 0; this.flipT = 1; this.squash = 1; this.squashV = 0; }
@@ -81,6 +127,7 @@ export class Character {
     else if (move === 'Backflip') this.tumble('x', -1, 0.75);
     else if (move === 'Side flip') this.tumble('z', 1, 0.62);
     else if (move === 'Swing jump') this.tumble('x', 1, 0.55);
+    else if (move === 'Rail jump') this.tumble('y', 1, 0.42);
     else if (move === 'Rollout') this.tumble('x', 1, 0.42);
     else if (move === 'Pound jump') this.tumble('y', 2, 0.9);
     else if (move === 'Spring') this.tumble('y', 1, 0.7);
@@ -180,6 +227,19 @@ export class Character {
       const along = clamp((p.vel.x * n + p.vel.z * c) * 0.035, -0.4, 0.4);
       H = [[-0.05, 0.86, 0.04], [0.07, 0.7, 0.05]];
       F = [[-0.13, -0.66, 0.1 - along], [0.13, -0.52, 0.22 - along * 0.8]];
+    } else if (s === 'glide') {
+      const w = Math.sin(this.idle * 5) * 0.04;
+      pitch = clamp(run * 0.28, 0, 0.4);
+      swingRoll = clamp(-turn * 1.4, -0.35, 0.35);
+      H = [[-0.9, 0.24 + w, 0.02], [0.9, 0.24 - w, 0.02]];
+      F = [[-0.13, -0.68, -0.16 + w], [0.13, -0.62, -0.06 - w]];
+    } else if (s === 'grind') {
+      // Low surfing stance, leaning into bends, with arms out for balance.
+      const w = Math.sin(this.idle * 7) * 0.05;
+      drop = -0.2; pitch = 0.22;
+      swingRoll = clamp(-turn * 3.2, -0.5, 0.5);
+      H = [[-0.62, 0.16 + w, -0.08], [0.6, 0.2 - w, 0.14]];
+      F = [[-0.03, -0.5, 0.3], [0.04, -0.48, -0.22]];
     } else if (s === 'mantle') {
       pitch = 0.5;
       H = [[-0.34, 0.05, 0.34], [0.34, 0.05, 0.34]]; F = [[-0.15, -0.6, -0.1], [0.15, -0.35, 0.25]];
@@ -204,6 +264,7 @@ export class Character {
         pitch = -0.05;
       }
     }
+    this.drape(dt, p);
     const leaning = s === 'run';
     this.lean = damp(this.lean, leaning ? clamp(run * 0.16 + accel * 0.006, -0.3, 0.42) : 0, 12, dt);
     roll = leaning || s === 'slide' ? clamp(-turn * 26 * 0.028 * Math.min(1, run), -0.4, 0.4) : 0;

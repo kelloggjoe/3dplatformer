@@ -168,6 +168,8 @@ function react(e: GameEvent) {
       if (e.type === 'spring') { fx.ring(e.pos, 2.2); input.rumble(0.3, 0.6, 120); }
       break;
     case 'lasso': lassoUses++; hero.kick(4); hero.onMove('Lasso'); input.rumble(0.2, 0.5, 70); break;
+    case 'glide': hero.kick(3.5); call('Glide'); break;
+    case 'grind': hero.onMove('Rail grind'); hero.kick(-9); fx.burst(e.pos, 7, 3, 0.09); call('Rail grind'); input.rumble(0.3, 0.6, 100); break;
     case 'dive': hero.onMove('Dive'); fx.burst(e.pos, 6, 2, 0.14); call('Dive'); break;
     case 'pound': hero.onMove('Ground pound'); break;
     case 'land':
@@ -237,7 +239,7 @@ addEventListener('resize', resize);
 resize();
 
 const drawn = new Vector3();
-let acc = 0, last = performance.now(), dust = 0, wasAir = false;
+let scrape = 0, acc = 0, last = performance.now(), dust = 0, wasAir = false;
 
 function tick() {
   const p = game.player;
@@ -285,6 +287,12 @@ function update(real: number) {
     const s = p.state, back = new Vector3(-p.vel.x * 0.12, 0.7, -p.vel.z * 0.12);
     if (s === 'skid' || ((s === 'slide' || s === 'belly') && p.speed > 4) || s === 'steep') fx.puff(drawn.clone().setY(drawn.y + 0.08), back, 0.17, 0.4);
     else if (s === 'wall' && p.vel.y < -1) fx.puff(drawn.clone().addScaledVector(p.wallN, -0.34).setY(drawn.y + 0.9), new Vector3(p.wallN.x, 0.8, p.wallN.z), 0.1, 0.35);
+  }
+  if (p.state === 'grind' && dt > 0) {
+    const r = () => Math.random() - 0.5;
+    fx.puff(drawn, new Vector3(-p.vel.x * 0.25 + r() * 4, 2 + Math.random() * 3, -p.vel.z * 0.25 + r() * 4), 0.055, 0.28, true);
+    scrape += dt;
+    if (scrape > 0.09) { scrape = 0; sound.play('scrape', '', p.vel.length() / tuning.railMax); }
   }
   const fast = Math.min(1, Math.max(0, (Math.hypot(p.vel.x + p.base.x, p.vel.z + p.base.z) - tuning.runSpeed * 1.08) / 4));
   fx.update(dt, new Vector3(drawn.x, drawn.y + 0.75, drawn.z), fast, camera.cam);

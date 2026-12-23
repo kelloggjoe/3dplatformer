@@ -60,14 +60,14 @@ export class OrbitCamera {
     } else if (speed > 1 && p.state !== 'wall' && p.state !== 'ledge' && p.state !== 'swing' && p.move !== 'Wall jump') {
       const d = wrap(Math.atan2(vx, vz) - this.yaw);
       // sin() is zero running toward the camera, so it never whips round on a retreat.
-      const pull = Math.sin(d) * Math.min(1.4, speed / p.T.runSpeed) * this.follow * 2.1;
+      const pull = Math.sin(d) * Math.min(1.4, speed / p.T.runSpeed) * this.follow * (p.state === 'grind' ? 3.6 : 2.1);
       this.yaw = wrap(this.yaw + pull * smooth(0.5, 1.8, this.idle) * dt);
     }
 
     // ── Focus: tight sideways, lazy vertically ──
     this.focus.x = damp(this.focus.x, pos.x, 22, dt);
     this.focus.z = damp(this.focus.z, pos.z, 22, dt);
-    const settled = p.grounded || p.state === 'wall' || p.state === 'ledge' || p.state === 'mantle' || p.state === 'steep';
+    const settled = p.grounded || p.state === 'wall' || p.state === 'ledge' || p.state === 'mantle' || p.state === 'steep' || p.state === 'glide' || p.state === 'grind';
     const rise = pos.y - this.focus.y;
     // How far a jump may rise before the view follows; less when the camera is close.
     const slack = Math.min(2.7, this.arm * 0.33);

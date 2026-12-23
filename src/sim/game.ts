@@ -30,6 +30,8 @@ export class Game {
     this.player = new Player(this.world, tuning);
     this.player.springs = level.springs;
     this.player.hooks = level.hooks;
+    this.player.vents = level.vents;
+    this.player.rails = level.rails;
     this.moveHooks();
     this.moveHooks();
     this.player.events = this.events;

@@ -26,6 +26,8 @@ npm run build    # one self-contained dist/index.html, works from file://
 | Near misses | Feet hang over edges, small ledges vault, bigger ones are grabbed, ceiling corners slip past |
 | Lost momentum | Speed above the run cap is kept while you hold into it; slopes and platforms add to jumps and never subtract |
 | Swinging that stops you dead | The lasso bends incoming speed into the arc, and the stick pumps it up to a set angle |
+| Gliding by accident | The poncho needs a second press held in the air, so a full jump keeps its weight and a late press still buffers |
+| Missing a rail | Rails catch feet up to 0.9 m off centre and ease them on; the drop shadow lands on rails too |
 | Free wall climbing | Repeated kicks off the same wall gain less each time |
 | Judging a landing | Drop shadow and ring straight below the player |
 | Camera sickness | Ordinary jumps don't move the view; drift behind the player pauses when you steer the camera |

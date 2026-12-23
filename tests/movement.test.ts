@@ -1,5 +1,6 @@
 import { BoxGeometry, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { Rail } from '../src/sim/rail';
 import { DEFAULTS as T } from '../src/sim/tuning';
 import { boxGeo, DT, FLOOR, Rig } from './helpers';
 
@@ -190,6 +191,88 @@ describe('steep slopes', () => {
     expect(r.p.move).toBe('Wall jump');
     r.until(() => r.p.grounded);
     expect(r.p.pos.y).toBeCloseTo(0, 2);
+  });
+});
+
+describe('poncho glide', () => {
+  const drop = () => { const r = new Rig([FLOOR], {}, new Vector3(0, 30, 0)); r.step({}, 60); return r; };
+  it('opens on a held second press and sinks at the tuned rate', () => {
+    const r = drop();
+    r.step({ ...FWD, ...JUMP }).step({ ...FWD, jumpHeld: true }, 90);
+    expect(r.p.state).toBe('glide');
+    expect(r.p.vel.y).toBeCloseTo(-T.glideFall, 2);
+    expect(r.p.speed).toBeCloseTo(T.glideSpeed, 1);
+    r.step(FWD, 30);
+    expect(r.p.state).toBe('air');
+    expect(r.p.vel.y).toBeLessThan(-8);
+  });
+  it('never opens from simply holding a jump', () => {
+    const r = settled();
+    r.step(JUMP); r.until(() => r.p.grounded, { jumpHeld: true });
+    expect(r.log).not.toContain('glide:Glide');
+  });
+  it('a press just above the ground still buffers a jump', () => {
+    const r = settled();
+    r.step(JUMP); r.until(() => r.p.vel.y < 0 && r.p.pos.y < 1.1, { jumpHeld: true });
+    r.step(JUMP); r.until(() => r.p.move === 'Double jump', { jumpHeld: true }, 20);
+  });
+  it('vents lift an open poncho and nothing else', () => {
+    const vent = { pos: new Vector3(0, 0, 0), radius: 3, height: 20, speed: 9 };
+    const a = new Rig([FLOOR], {}, new Vector3(0, 8, 0)); a.p.vents = [vent];
+    a.step({}, 20).step(JUMP).step({ jumpHeld: true }, 400);
+    expect(a.p.pos.y).toBeGreaterThan(16); expect(a.p.pos.y).toBeLessThan(20);
+    const b = new Rig([FLOOR], {}, new Vector3(0, 8, 0)); b.p.vents = [vent];
+    b.step({}, 200);
+    expect(b.p.pos.y).toBeCloseTo(0, 2);
+  });
+  it('cannot gain height by flapping', () => {
+    const r = drop(); let y = r.p.pos.y;
+    for (let i = 0; i < 40; i++) { r.step(JUMP).step({ jumpHeld: true }, 14).step({}, 3); expect(r.p.pos.y).toBeLessThan(y); y = r.p.pos.y; if (r.p.grounded) break; }
+  });
+});
+
+describe('rails', () => {
+  const line = (x: number, y0 = 3, y1 = 3) => new Rail([new Vector3(x, y0, 0), new Vector3(x, (y0 + y1) / 2, 30), new Vector3(x, y1, 60)]);
+  const on = (...rails: Rail[]) => {
+    const r = new Rig([FLOOR], {}, new Vector3(0.6, 4.5, 4)); r.p.rails = rails; r.p.vel.set(0, 0, 9);
+    r.until(() => r.p.state === 'grind', FWD);
+    return r;
+  };
+  it('catches an off-centre landing and settles on the rail', () => {
+    const r = on(line(0)); r.step({}, 60);
+    expect(r.p.pos.x).toBeCloseTo(0, 2); expect(r.p.pos.y).toBeCloseTo(3, 2);
+    expect(r.p.speed).toBeGreaterThan(T.runSpeed);
+  });
+  it('speeds up downhill and slows uphill without stalling', () => {
+    const down = on(line(0, 3, -20)), up = on(line(0, 3, 26));
+    down.step({}, 120); up.step({}, 120);
+    expect(down.p.vel.length()).toBeGreaterThan(T.railSpeed + 2);
+    expect(up.p.vel.length()).toBeLessThan(T.railSpeed); expect(up.p.vel.length()).toBeGreaterThan(5);
+  });
+  it('hops sideways to a parallel rail 3.5 m away', () => {
+    const b = line(3.5), r = on(line(0), b); r.step({}, 30);
+    r.step({ x: 1, ...JUMP }); r.until(() => r.p.state === 'grind', { x: 1, jumpHeld: true }, 150);
+    expect(r.p.rail).toBe(b);
+  });
+  it.each([2.5, 5, 6])('hops land whatever the spacing: %s m', (gap) => {
+    const b = line(-gap), r = on(line(0), b); r.step({}, 30);
+    r.step({ x: -1, ...JUMP }); r.until(() => r.p.state === 'grind', { x: -1, jumpHeld: true }, 150);
+    expect(r.p.rail).toBe(b);
+  });
+  it('hopping with no rail on that side leaves the rail', () => {
+    const r = on(line(0)); r.step({}, 30).step({ x: 1, ...JUMP }).step({ x: 1, jumpHeld: true }, 60);
+    expect(r.p.pos.x).toBeGreaterThan(2.5);
+  });
+  it('a straight jump lands back on the same rail', () => {
+    const a = line(0), r = on(a); r.step(FWD, 20).step({ ...FWD, ...JUMP });
+    expect(r.p.move).toBe('Rail jump');
+    r.until(() => r.p.state === 'grind', { ...FWD, jumpHeld: true }, 150);
+  });
+  it('launches off the end with speed, with coyote time to jump', () => {
+    const r = on(line(0)); r.until(() => r.p.state !== 'grind');
+    expect(r.p.speed).toBeGreaterThan(10);
+    r.step({ ...FWD, ...JUMP });
+    expect(r.p.move).toBe('Jump');
   });
 });
 

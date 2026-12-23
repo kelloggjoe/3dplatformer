@@ -89,6 +89,19 @@ export class SceneView {
   private rope: THREE.Mesh;
   private loop: THREE.Mesh;
   private throwT = 0;
+  private airMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    uniforms: { t: { value: 0 } },
+    vertexShader: 'varying vec2 u; varying float h; void main(){ u = uv; h = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `varying vec2 u; varying float h; uniform float t;
+      void main(){
+        // Streaks racing upward, each column at its own pace, fading out at the top.
+        float c = floor(u.x * 26.), r = fract(sin(c * 91.7) * 437.5), f = fract(u.x * 26.) - .5;
+        float s = fract(h * .16 - t * (.7 + r * .5) + r * 7.);
+        float a = smoothstep(.5, .1, abs(f) * 2.) * smoothstep(.55, .95, s) * step(.35, r);
+        gl_FragColor = vec4(1., 1., .97, (a * .75 + .07) * smoothstep(1., .72, u.y));
+      }`,
+  });
   private lastHook = new THREE.Vector3();
   private beam: THREE.Mesh;
   private blob: THREE.Mesh;
@@ -158,6 +171,27 @@ export class SceneView {
       g.position.copy(h.pos);
       s.add(g);
       this.hooks.push(g);
+    }
+    const steel = new THREE.MeshStandardMaterial({ color: 0xe8f1f2, roughness: 0.25, metalness: 0.1, emissive: 0x7fd4c0, emissiveIntensity: 0.25 });
+    for (const r of level.rails) {
+      // The rider's feet are on the curve, so the tube sits just beneath it.
+      const m = new THREE.Mesh(new THREE.TubeGeometry(r.curve, Math.ceil(r.length * 1.5), 0.1, 10).translate(0, -0.1, 0), steel);
+      m.castShadow = true;
+      s.add(m);
+      for (const [p, q] of [[r.pts[0], r.pts[1]], [r.pts[r.pts.length - 1], r.pts[r.pts.length - 2]]]) {
+        const end = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.07, 10, 24), gold);
+        end.position.copy(p).y -= 0.1;
+        end.lookAt(q.x, q.y - 0.1, q.z);
+        s.add(end);
+      }
+    }
+    for (const v of level.vents) {
+      const grate = new THREE.Mesh(new THREE.CylinderGeometry(v.radius, v.radius + 0.15, 0.06, 40), base);
+      grate.position.copy(v.pos).y += 0.03;
+      grate.receiveShadow = true;
+      const air = new THREE.Mesh(new THREE.CylinderGeometry(v.radius, v.radius * 0.9, v.height, 40, 1, true), this.airMat);
+      air.position.copy(v.pos).y += v.height / 2;
+      s.add(grate, air);
     }
     this.reticle = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.74, 40), new THREE.MeshBasicMaterial({ color: C.gate, transparent: true, depthTest: false }));
     this.reticle.renderOrder = 5;
@@ -246,6 +280,7 @@ export class SceneView {
       this.movers[i].position.lerpVectors(m.body.prevPos, m.body.pos, alpha);
       this.movers[i].quaternion.slerpQuaternions(m.body.prevQuat, m.body.quat, alpha);
     });
+    this.airMat.uniforms.t.value = game.time;
     this.level.springs.forEach((s, i) => {
       s.squash = Math.max(0, s.squash - dt * 2.4);
       this.springs[i].children[1].position.y = 0.2 + Math.sin(s.squash * 16) * s.squash * 0.35;
@@ -262,7 +297,15 @@ export class SceneView {
     this.beam.visible = game.running;
 
     const o = pos.clone(); o.y += 0.5;
-    const h = game.world.raycast(o, this.down, 60);
+    let h = game.world.raycast(o, this.down, 60);
+    // A rail under you counts as a landing spot too.
+    for (const r of this.level.rails) {
+      const at = r.nearest(o, game.player.T.railReach, 30, 0);
+      if (at < 0) continue;
+      const p = new THREE.Vector3(), t = new THREE.Vector3();
+      r.at(at, p, t);
+      if (!h || p.y > h.point.y) h = { t: o.y - p.y, point: p, normal: new THREE.Vector3(0, 1, 0), body: this.level.ground };
+    }
     const airborne = !game.player.grounded;
     this.blob.visible = !!h;
     this.ring.visible = !!h && airborne && h.t > 1.2;
@@ -284,10 +327,12 @@ export class SceneView {
   }
 }
 
+const WHITE = new THREE.Color(1, 1, 1), SPARK = new THREE.Color(1, 0.45, 0.02);
+
 /** Soft puffs, landing rings and a speed ribbon, all pooled. */
 export class Effects {
   private puffs: THREE.InstancedMesh;
-  private data: { p: THREE.Vector3; v: THREE.Vector3; life: number; max: number; size: number }[] = [];
+  private data: { p: THREE.Vector3; v: THREE.Vector3; life: number; max: number; size: number; spark: boolean }[] = [];
   private cursor = 0;
   private rings: { m: THREE.Mesh; t: number; size: number }[] = [];
   private trail: THREE.Mesh;
@@ -303,7 +348,7 @@ export class Effects {
   constructor(private scene: THREE.Scene) {
     this.puffs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0xfffaf0, roughness: 1, emissive: 0xfff2de, emissiveIntensity: 0.25 }), Effects.N);
     this.puffs.frustumCulled = false;
-    for (let i = 0; i < Effects.N; i++) this.data.push({ p: new THREE.Vector3(), v: new THREE.Vector3(), life: 0, max: 1, size: 0 });
+    for (let i = 0; i < Effects.N; i++) this.data.push({ p: new THREE.Vector3(), v: new THREE.Vector3(), life: 0, max: 1, size: 0, spark: false });
     scene.add(this.puffs);
     for (let i = 0; i < 6; i++) {
       const m = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
@@ -329,9 +374,11 @@ export class Effects {
     this.scene.add(this.arc);
   }
 
-  puff(p: THREE.Vector3, v: THREE.Vector3, size: number, life: number) {
+  puff(p: THREE.Vector3, v: THREE.Vector3, size: number, life: number, spark = false) {
     const d = this.data[(this.cursor = (this.cursor + 1) % Effects.N)];
-    d.p.copy(p); d.v.copy(v); d.size = size; d.life = d.max = life;
+    d.p.copy(p); d.v.copy(v); d.size = size; d.life = d.max = life; d.spark = spark;
+    this.puffs.setColorAt(this.cursor, spark ? SPARK : WHITE);
+    this.puffs.instanceColor!.needsUpdate = true;
   }
   burst(p: THREE.Vector3, n: number, speed: number, size: number) {
     for (let i = 0; i < n; i++) {
@@ -359,6 +406,7 @@ export class Effects {
     this.data.forEach((d, i) => {
       d.life = Math.max(0, d.life - dt);
       d.v.multiplyScalar(Math.exp(-5 * dt));
+      if (d.spark) d.v.y -= 16 * dt;
       d.p.addScaledVector(d.v, dt);
       const t = d.life / d.max;
       D.position.copy(d.p);

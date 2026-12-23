@@ -62,6 +62,19 @@ export const DEFAULTS = {
   poundSpeed: 34,
   poundJumpHeight: 5.6,
 
+  // Poncho glide
+  glideFall: 2.6,
+  glideSpeed: 9,
+  glideAccel: 22,
+
+  // Rails
+  railSpeed: 15,
+  railMax: 25,
+  railGravity: 20,
+  railJumpHeight: 2.3,
+  railHop: 8,
+  railReach: 0.9,
+
   // Lasso
   lassoRange: 10.5,
   ropeLength: 5.2,
@@ -141,6 +154,19 @@ export const GROUPS: { name: string; items: Meta[] }[] = [
     ['poundDelay', 'Pound wind-up', 0, 0.6, 0.01, 'Seconds'],
     ['poundSpeed', 'Pound speed', 10, 60, 1, 'm/s'],
     ['poundJumpHeight', 'Pound jump height', 1, 12, 0.1, 'Metres'],
+  ] },
+  { name: 'Poncho glide', items: [
+    ['glideFall', 'Sink rate', 0.5, 10, 0.1, 'Metres lost per second'],
+    ['glideSpeed', 'Glide speed', 3, 20, 0.1, 'm/s'],
+    ['glideAccel', 'Steering', 0, 80, 1, 'How hard the stick turns a glide'],
+  ] },
+  { name: 'Rails', items: [
+    ['railSpeed', 'Cruising speed', 6, 30, 0.5, 'Speed on a level rail, m/s'],
+    ['railMax', 'Top speed', 10, 45, 0.5, 'm/s'],
+    ['railGravity', 'Slope pull', 0, 60, 1, 'How much hills speed you up and slow you down'],
+    ['railJumpHeight', 'Jump height', 0.5, 6, 0.1, 'Metres'],
+    ['railHop', 'Side hop', 2, 16, 0.5, 'Sideways speed when jumping to another rail'],
+    ['railReach', 'Catch distance', 0.2, 2.5, 0.1, 'How far off a rail you can land, metres'],
   ] },
   { name: 'Lasso', items: [
     ['lassoRange', 'Range', 3, 20, 0.5, 'Farthest hook you can catch, metres'],

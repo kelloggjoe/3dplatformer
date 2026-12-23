@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
 import { Body, CollisionWorld } from './collision';
+import type { Rail } from './rail';
 import type { Tuning } from './tuning';
 
 /** One tick of intent. `x`/`z` is the desired direction in world space with length 0..1. */
@@ -15,14 +16,14 @@ export const IDLE: Intent = { x: 0, z: 0, jump: false, jumpHeld: false, crouch: 
 export type State =
   | 'run' | 'skid' | 'crouch' | 'slide' | 'belly' | 'poundLand'
   | 'air' | 'dive' | 'poundStart' | 'pound' | 'wall' | 'steep'
-  | 'ledge' | 'mantle' | 'swing';
+  | 'ledge' | 'mantle' | 'swing' | 'glide' | 'grind';
 
 export type Move =
   | 'Fall' | 'Jump' | 'Double jump' | 'Triple jump' | 'Long jump' | 'Backflip' | 'Side flip'
-  | 'Wall jump' | 'Dive' | 'Rollout' | 'Ground pound' | 'Pound jump' | 'Ledge jump' | 'Spring' | 'Swing jump';
+  | 'Wall jump' | 'Dive' | 'Rollout' | 'Ground pound' | 'Pound jump' | 'Ledge jump' | 'Spring' | 'Swing jump' | 'Glide' | 'Rail jump' | 'Rail grind';
 
 export interface GameEvent {
-  type: 'jump' | 'land' | 'dive' | 'pound' | 'poundLand' | 'wallTouch' | 'ledge' | 'mantle' | 'skid' | 'slide' | 'step' | 'respawn' | 'spring' | 'gate' | 'finish' | 'start' | 'lasso';
+  type: 'jump' | 'land' | 'dive' | 'pound' | 'poundLand' | 'wallTouch' | 'ledge' | 'mantle' | 'skid' | 'slide' | 'step' | 'respawn' | 'spring' | 'gate' | 'finish' | 'start' | 'lasso' | 'glide' | 'grind';
   move?: Move;
   pos: Vector3;
   power: number;
@@ -32,6 +33,9 @@ export interface Spring { pos: Vector3; radius: number; height: number; squash: 
 
 /** Something to lasso. Hooks fixed to a moving body are carried by it. */
 export interface Hook { pos: Vector3; prev: Vector3; body?: Body; local?: Vector3 }
+
+/** A column of rising air. It only lifts an open poncho. */
+export interface Vent { pos: Vector3; radius: number; height: number; speed: number }
 
 export const RADIUS = 0.38;
 export const HEIGHT = 1.6;
@@ -79,6 +83,12 @@ export class Player {
   safe = new Vector3();
   springs: Spring[] = [];
   hooks: Hook[] = [];
+  vents: Vent[] = [];
+  rails: Rail[] = [];
+  /** Rail being ridden, distance along it, and which way. */
+  rail: Rail | null = null;
+  railS = 0;
+  railDir = 1;
   /** The hook we're swinging from, and the one a lasso press would catch right now. */
   hook: Hook | null = null;
   target: Hook | null = null;
@@ -90,6 +100,12 @@ export class Player {
   private diveBuf = 0;
   private crouchBuf = 0;
   private lassoBuf = 0;
+  private glideArm = 0;
+  private lastRail: Rail | null = null;
+  private railCool = 0;
+  /** Rail a hop is being guided onto. */
+  private hopRail: Rail | null = null;
+  private railOff = new Vector3();
   private lastHook: Hook | null = null;
   private hookCool = 0;
   private ropeTo = 0;
@@ -139,7 +155,7 @@ export class Player {
     this.vel.set(0, 0, 0); this.base.set(0, 0, 0);
     this.facing = facing;
     this.ground = this.attached = null;
-    this.chain = this.jumpBuf = this.diveBuf = this.coyote = this.wallT = this.flipT = this.lock = this.lassoBuf = 0;
+    this.chain = this.jumpBuf = this.diveBuf = this.coyote = this.wallT = this.flipT = this.lock = this.lassoBuf = this.glideArm = 0;
     this.dived = this.ducked = false;
     this.fall();
   }
@@ -175,6 +191,8 @@ export class Player {
     this.crouchBuf = tick(this.crouchBuf);
     this.lassoBuf = tick(this.lassoBuf);
     this.hookCool = tick(this.hookCool);
+    this.railCool = tick(this.railCool);
+    this.glideArm = inp.jumpHeld && this.glideArm > 0 ? this.glideArm + dt : 0;
     this.chainT = tick(this.chainT);
     this.coyote = tick(this.coyote);
     this.wallT = tick(this.wallT);
@@ -208,12 +226,15 @@ export class Player {
       case 'ledge': this.ledge(dt, inp, dir, m); break;
       case 'mantle': this.mantle(m, dir); break;
       case 'swing': this.swing(dt, inp, dir, m); break;
+      case 'glide': this.glide(dt, inp, dir, m); break;
+      case 'grind': this.grind(dt, inp, dir, m); break;
     }
     if (this.ground) this.trackSafe(dt); else this.apexY = Math.max(this.apexY, this.pos.y);
   }
 
   private set(s: State) {
     if (s !== 'swing') this.hook = null;
+    if (s !== 'grind') this.rail = null;
     if (this.state === s) return;
     this.state = s;
     this.stateTime = 0;
@@ -507,7 +528,8 @@ export class Player {
     this.cuttable = cuttable;
     this.cut = false;
     this.dived = false;
-    this.jumpBuf = this.coyote = this.wallT = this.flipT = this.chainT = this.crouchBuf = 0;
+    this.jumpBuf = this.coyote = this.wallT = this.flipT = this.chainT = this.crouchBuf = this.glideArm = 0;
+    this.hopRail = null;
     this.airTime = 0;
     if (move === 'Spring') { this.control = 1; this.chain = 0; }
     this.vel.y = this.launchSpeed(height, gScale, cuttable);
@@ -564,20 +586,18 @@ export class Player {
         if (n) return this.wallJump(dt, inp, dir, m, n);
       }
     }
+    // A second press in the air arms the poncho. Merely holding the first jump never does, so full jumps keep their weight.
+    if (inp.jump && this.airTime > 0.05 && this.state === 'air') this.glideArm = dt;
     if (this.diveBuf > 0 && !this.dived) return this.dive(dt, inp, dir, m);
     if (this.crouchBuf > 0 && this.airTime <= 0.06 && this.speed > SLIDE_MIN && (this.move === 'Jump' || this.move === 'Double jump' || this.move === 'Triple jump')) {
       // Jump landed a hair before crouch: the player meant a long jump, not a ground pound.
       return this.jump(dt, inp, dir, m, 'Long jump');
     }
     if (this.crouchBuf > 0 && this.airTime > 0.06) {
-      this.crouchBuf = 0;
-      this.set('poundStart');
-      this.move = 'Ground pound';
-      this.emit('pound', 1, 'Ground pound');
-      return this.pound(dt, dir, m);
+      return this.startPound(dt, dir, m);
     }
 
-    this.airSteer(dt, dir, m);
+    if (!this.guideHop(dt, dir, m)) this.airSteer(dt, dir, m);
 
     // Asymmetric gravity: normal rise, light apex, heavy fall, heavier still if jump is released early.
     let g = T.gravity * this.gScale;
@@ -587,15 +607,196 @@ export class Player {
     else g *= hang ? T.apexGravity : T.fallGravity;
     this.fly(dt, g, T.maxFall);
     if (this.grounded || this.state === 'steep') return;
+    if (this.vel.y < 1.5 && this.tryRail()) return;
+    // Over a vent simply holding jump is enough, at any height.
+    if (inp.jumpHeld && this.state === 'air' && this.vel.y < (this.glideArm > 0.05 ? 6 : 0) && this.lift() > 0) return this.openPoncho();
+    if (this.glideArm > 0.09 && this.vel.y < 0 && this.state === 'air') {
+      // Too low to bother: leave the press buffered as a jump instead.
+      v2.copy(this.pos).y += 0.2;
+      if (!this.world.raycast(v2, DOWN, 1.4)) return this.openPoncho();
+    }
 
     if (this.vel.y < 4 && this.airTime > 0.05 && this.ledgeCool === 0 && T.ledgeGrab > 0 && this.tryLedge(dir, m)) return;
     if (this.vel.y < 0.5 && this.airTime > 0.1) this.tryWall(dir, m);
   }
 
+  private startPound(dt: number, dir: Vector3, m: number) {
+    this.crouchBuf = 0;
+    this.set('poundStart');
+    this.move = 'Ground pound';
+    this.emit('pound', 1, 'Ground pound');
+    this.pound(dt, dir, m);
+  }
+
+  // ───────────────────────────── Poncho glide ─────────────────────────────
+
+  /** Speed of the rising air here, or 0. It fades over the last few metres, so you settle at the top instead of bouncing. */
+  private lift() {
+    let best = 0;
+    for (const u of this.vents) {
+      const h = this.pos.y - u.pos.y;
+      if (h < -0.5 || h > u.height || Math.hypot(this.pos.x - u.pos.x, this.pos.z - u.pos.z) > u.radius + 0.3) continue;
+      best = Math.max(best, u.speed * Math.min(1, (u.height - h) / 3));
+    }
+    return best;
+  }
+
+  private openPoncho() {
+    // The press stays buffered, so opening right above the floor still jumps on landing.
+    this.glideArm = 0;
+    this.move = 'Glide';
+    this.gScale = 1; this.cuttable = false; this.control = 1;
+    this.chain = 0;
+    this.set('glide');
+    this.emit('glide', 1, 'Glide');
+  }
+
+  private glide(dt: number, inp: Intent, dir: Vector3, m: number): void {
+    const T = this.T, v = this.vel;
+    if (!inp.jumpHeld) { this.set('air'); return this.air(dt, inp, dir, m); }
+    this.airTime += dt;
+    if (this.diveBuf > 0 && !this.dived) return this.dive(dt, inp, dir, m);
+    if (this.crouchBuf > 0) return this.startPound(dt, dir, m);
+
+    if (m > 0) {
+      // Speed from a rail or slide carries into the glide and fades slowly, so entries at speed fly further.
+      const along = v.x * dir.x + v.z * dir.z, t = Math.max(T.glideSpeed * m, Math.min(along, this.speed) - 2.5 * dt);
+      this.steer(dir.x * t, dir.z * t, T.glideAccel * dt);
+      this.facing = this.turnTo(Math.atan2(dir.x, dir.z), 320 * DEG * dt);
+    } else this.steer(0, 0, 5 * dt);
+
+    const want = this.lift() || -T.glideFall;
+    v.y = approach(v.y, want, (v.y < (want > 0 ? 0 : -T.glideFall) ? 75 : 26) * dt);
+    this.fly(dt, 0, T.maxFall);
+    if (this.grounded || this.state !== 'glide') return;
+    if (v.y < 1.5 && this.tryRail()) return;
+    if (this.ledgeCool === 0 && T.ledgeGrab > 0 && this.tryLedge(dir, m)) return;
+    if (v.y < 0.5) this.tryWall(dir, m);
+  }
+
+  // ───────────────────────────── Rails ─────────────────────────────
+
+  private tryRail(): boolean {
+    for (const r of this.rails) {
+      if (r === this.lastRail && this.railCool > 0) continue;
+      const s = r.nearest(this.pos, this.T.railReach, 0.3, 0.6);
+      if (s < 0) continue;
+      const p = new Vector3(), t = new Vector3();
+      r.at(s, p, t);
+      this.vel.add(this.base);
+      this.base.set(0, 0, 0);
+      let along = this.vel.x * t.x + this.vel.z * t.z;
+      if (Math.abs(along) < 1) along = Math.sin(this.facing) * t.x + Math.cos(this.facing) * t.z;
+      const dir = along < 0 ? -1 : 1;
+      // Catching the last step of a rail would only throw you off again.
+      if (dir > 0 ? r.length - s < 0.6 : s < 0.6) continue;
+      const sp = clamp(Math.max(this.speed, this.T.railSpeed * 0.75), 0, this.T.railMax);
+      this.railOff.subVectors(this.pos, p);
+      this.railS = s;
+      this.railDir = dir;
+      this.vel.copy(t).multiplyScalar(dir * sp);
+      this.chain = 0;
+      this.dived = false;
+      this.glideArm = 0;
+      this.lastWall.set(0, 0, 0);
+      this.move = 'Rail grind';
+      this.set('grind');
+      this.rail = r;
+      this.emit('grind', clamp(-this.vel.y / 20, 0, 1), 'Rail grind');
+      return true;
+    }
+    return false;
+  }
+
+  private grind(dt: number, inp: Intent, dir: Vector3, m: number) {
+    const T = this.T, r = this.rail!, p = new Vector3(), t = new Vector3();
+    r.at(this.railS, p, t);
+    t.multiplyScalar(this.railDir);
+    let sp = this.vel.length();
+    if (this.jumpBuf > 0) return this.railJump(dt, inp, dir, m, t, sp);
+    if (this.diveBuf > 0) { this.leaveRail(); return this.dive(dt, inp, dir, m); }
+
+    // Hills do the work; the stick leans you a little faster or slower, and you never stall.
+    const lean = m > 0 ? (dir.x * t.x + dir.z * t.z) * m : 0;
+    sp += -t.y * T.railGravity * dt;
+    sp += (T.railSpeed * (1 + lean * 0.25) - sp) * (1 - Math.exp(-0.7 * dt));
+    sp = clamp(sp, T.railSpeed * 0.5, T.railMax);
+    this.railS += sp * this.railDir * dt;
+    const done = this.railS <= 0 || this.railS >= r.length;
+    r.at(this.railS, p, t);
+    t.multiplyScalar(this.railDir);
+    this.railOff.multiplyScalar(Math.exp(-16 * dt));
+    this.pos.copy(p).add(this.railOff);
+    this.vel.copy(t).multiplyScalar(sp);
+    this.facing = Math.atan2(t.x, t.z);
+    if (!done) return;
+    this.leaveRail();
+    this.fall();
+    this.coyote = T.coyoteTime;
+  }
+
+  /** Closest other rail on the given side, within hopping distance. */
+  private railBeside(sx: number, sz: number): Rail | null {
+    let best: Rail | null = null, bestD = 6.5;
+    const p = new Vector3(), t = new Vector3();
+    for (const r of this.rails) {
+      if (r === this.lastRail) continue;
+      const s = r.nearest(this.pos, 6.5, 4, 2.5);
+      if (s < 0) continue;
+      r.at(s, p, t);
+      const d = (p.x - this.pos.x) * sx + (p.z - this.pos.z) * sz;
+      if (d > 1 && d < bestD) { bestD = d; best = r; }
+    }
+    return best;
+  }
+
+  /** Bends a rail hop sideways so it meets the rail as it comes down. Forward speed is untouched. */
+  private guideHop(dt: number, dir: Vector3, m: number): boolean {
+    const r = this.hopRail;
+    if (!r || this.state !== 'air') return false;
+    const s = r.nearest(this.pos, 7, 6, 1);
+    const p = new Vector3(), t = new Vector3();
+    if (s <= 0 || s >= r.length - 0.01) { this.hopRail = null; return false; }
+    r.at(s, p, t);
+    const flat = Math.hypot(t.x, t.z), sx = t.z / flat, sz = -t.x / flat;
+    const off = (p.x - this.pos.x) * sx + (p.z - this.pos.z) * sz;
+    // Steering firmly away from the rail always wins over the assist.
+    if (m > 0.3 && Math.abs(off) < 2 && Math.abs(dir.x * sx + dir.z * sz) > 0.8 && (dir.x * sx + dir.z * sz) * off < -0.1) { this.hopRail = null; return false; }
+    const g = this.T.gravity, up = Math.max(0, this.vel.y), peak = this.pos.y + (up * up) / (2 * g);
+    const time = up / g + Math.sqrt((2 * Math.max(0.05, peak - p.y)) / (g * this.T.fallGravity));
+    const now = this.vel.x * sx + this.vel.z * sz, want = clamp(off / Math.max(time, 0.05), -14, 14);
+    const add = clamp(want - now, -160 * dt, 160 * dt);
+    this.vel.x += sx * add; this.vel.z += sz * add;
+    return true;
+  }
+
+  private leaveRail() { this.lastRail = this.rail; this.railCool = 0.3; }
+
+  private railJump(dt: number, inp: Intent, dir: Vector3, m: number, t: Vector3, sp: number) {
+    const T = this.T, flat = Math.hypot(t.x, t.z) || 1, fx = t.x / flat, fz = t.z / flat;
+    this.leaveRail();
+    // Forward speed is kept whole; pushing sideways adds a hop toward a neighbouring rail.
+    const side = m > 0.3 ? dir.x * fz - dir.z * fx : 0;
+    const hop = Math.abs(side) > 0.35 ? Math.sign(side) * T.railHop : 0;
+    const rise = Math.max(0, this.vel.y);
+    this.vel.set(fx * sp * flat + fz * hop, 0, fz * sp * flat - fx * hop);
+    this.jumpFrom.copy(this.pos);
+    this.apexY = this.pos.y;
+    this.begin('Rail jump', T.railJumpHeight, 1, true);
+    this.vel.y += rise * 0.6;
+    // Straight jumps come back to this rail, even on a bend; sideways ones go to a neighbour if there is one.
+    const lean = m > 0.3 ? dir.x * fx + dir.z * fz : 1;
+    if (hop) this.hopRail = this.railBeside(fz * Math.sign(side), -fx * Math.sign(side));
+    else if (lean > 0.3) this.hopRail = this.lastRail;
+    this.lock = 0.2;
+    this.emit('jump', 1, 'Rail jump');
+    this.air(dt, inp, dir, m);
+  }
+
   private airSteer(dt: number, dir: Vector3, m: number) {
     const T = this.T, v = this.vel, sp = this.speed;
     // Steering fades back in after a wall jump instead of snapping on.
-    const lock = this.lock > 0 ? 1 - this.lock / Math.max(T.wallJumpLock, 1e-3) : 1;
+    const lock = this.lock > 0 ? Math.max(0, 1 - this.lock / Math.max(T.wallJumpLock, 1e-3)) : 1;
     const c = this.control * lock * lock;
     if (m > 0) {
       const along = v.x * dir.x + v.z * dir.z;
