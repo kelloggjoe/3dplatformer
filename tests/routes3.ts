@@ -1,7 +1,7 @@
 import { DIE, FELT, drift, LOW, NEON, reel, REELS, ROLLER, SEVEN } from '../src/sim/hubs/hub3b';
 import type { Rider } from './rider';
 import { at } from './rider';
-import { blowing, FANS, holed, FIELD, rock, SPIRE, SPOT } from '../src/sim/hubs/hub3';
+import { blowing, FANS, holed, FIELD, rock, SPIRE, SPOT, EYE } from '../src/sim/hubs/hub3';
 import { frame, vent, zigzag } from './routes2';
 import { type Course, race } from './racer';
 
@@ -41,6 +41,7 @@ export const hub3: Record<string, (b: Rider) => void> = {
     b.jumpTo(at(-49, 72.2)); b.take('felt');
   },
   roller(b) { b.path([-9, 24], [-19, 16]); b.pad(-22.6, 12); b.settle(-70, -48); b.pad(-74, -50); const r = race(b, roller); b.log.push(`clock ${JSON.stringify(r)}`); b.take('roller'); if (!b.has('roller')) b.fail('lost: ' + JSON.stringify(r)); },
+  eye(b) { b.path([4, 28]); b.settle(EYE.x, EYE.z); b.pound(); b.wait(0.2); b.take('eye'); },
   die(b) {
     const p = b.p, D = DIE, die = b.hub.props.find((q) => q.kind === 'die')!;
     b.path([-16, 20], [-22.6, 13]); b.go(-31, 4, () => p.pos.y < -20 && p.grounded); b.path([-28, 22], [-34, 24], [-34, 60], [-57, 60], [-57, 69]); b.go(-58, D.z, () => p.move === 'Spring'); b.go(D.x, D.z, () => p.grounded, { jumpHeld: true });

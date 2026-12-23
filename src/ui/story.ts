@@ -3,11 +3,11 @@ import { HEARTS, rules } from '../sim/adventure';
 import { PACE, PEARSON, type Talk } from '../sim/antlers';
 
 import { HUB_COUNT } from '../sim/hubs';
+import { TEAMS } from '../view/patches';
 
 const $ = (id: string) => document.getElementById(id)!;
 const el = (tag: string, cls = '', text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
 export const HUB_NAMES = ['The Golden Frontier', 'Sunport', 'The Lonesome Strip'];
-export const PATCH_NAMES = ['Horseshoe patch', 'Wagon wheel patch', 'Feather patch'];
 const GEAR = { boots: 'spur boots', poncho: 'poncho' };
 export const clockText = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -74,14 +74,14 @@ export class StoryUI {
       return li;
     });
     const i = a.hub.index, li = el('li', a.progress.patches[i] ? 'got patch' : 'patch'), t = el('div');
-    t.append(el('b', '', a.progress.patches[i] ? PATCH_NAMES[i] : 'Patch'), el('span', '', a.progress.patches[i] ? 'Sewn onto your hat.' : 'Every hub hides one patch for your hat, somewhere hard to reach.'));
+    t.append(el('b', '', a.progress.patches[i] ? TEAMS[i] : 'Patch'), el('span', '', a.progress.patches[i] ? 'Sewn onto your hat.' : 'Every hub hides one patch for your hat, somewhere hard to reach.'));
     li.append(el('i'), t);
     $('hatTitle').textContent = `${a.hub.name}: ${a.found} of ${a.hub.hats.length} hats`;
     // How the boss and the gear work, for anyone who looks.
     const { boss, arena, gear, exit } = a.hub, more = el('li', a.beaten ? 'got' : ''), m = el('div');
     m.append(el('b', '', a.beaten ? gear.name : boss.name), el('span', '', a.beaten ? `${gear.how}. ${exit.how}.` : a.open || a.mode === 'fight' ? `${boss.tip}.` : `Any five hats open the ${arena.name}.`));
     more.append(el('i'), m);
-    const met = !!a.progress.met[i], deer = el('li', met ? 'got patch' : 'patch'), d = el('div'); d.append(el('b', '', met ? PEARSON : 'Poncho patch'), el('span', '', met ? 'Sewn onto your poncho. Don\'t worry about it.' : a.hub.stranger.clue)); deer.append(el('i'), d);
+    const met = !!a.progress.met[i], deer = el('li', met ? 'got patch' : 'patch'), d = el('div'); d.append(el('b', '', met ? PEARSON : 'Poncho patch'), el('span', '', met ? `The ${TEAMS[3 + i]}, sewn onto your poncho. Don't worry about it.` : a.hub.stranger.clue)); deer.append(el('i'), d);
     $('hatList').replaceChildren(...found, li, deer, more);
   }
 
@@ -110,9 +110,9 @@ export class StoryUI {
 
 /** Which hats belong to which hub, so the menu can count without building one. */
 export const IDS = [
-  ['tower', 'closing', 'wheel', 'fly', 'pound', 'well', 'spurs', 'herd', 'boulder', 'hare', 'dive', 'bones', 'quick', 'swing', 'window', 'derby'],
-  ['lanes', 'shutters', 'rustler', 'water', 'spark', 'tank', 'updraft', 'skiffs', 'express', 'care', 'bells', 'crane', 'drain'],
-  ['flight', 'faithful', 'drop', 'stars', 'tour', 'under', 'point', 'sevens', 'felt', 'roller', 'die', 'neon'],
+  ['tower', 'closing', 'wheel', 'fly', 'pound', 'well', 'spurs', 'herd', 'boulder', 'hare', 'dive', 'bones', 'quick', 'swing', 'window', 'derby', 'stash'],
+  ['lanes', 'shutters', 'rustler', 'water', 'spark', 'tank', 'updraft', 'skiffs', 'express', 'care', 'bells', 'crane', 'drain', 'pane'],
+  ['flight', 'faithful', 'drop', 'stars', 'tour', 'under', 'point', 'sevens', 'felt', 'roller', 'die', 'neon', 'eye'],
 ];
 const TOTAL = IDS.flat().length;
 export const count = (p: Progress, i: number) => p.hats.filter((h) => IDS[i].includes(h)).length;

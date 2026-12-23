@@ -21,7 +21,7 @@ export class Input {
   /** Raw stick in camera space: x right, y forward. */
   stick = { x: 0, y: 0 };
   held: Record<Button, boolean> = { jump: false, crouch: false, dive: false, lasso: false };
-  /** One-shot commands for the app: 'pause', 'tune', 'restart', 'trial', 'recenter'. */
+  /** One-shot commands for the app: 'pause', 'tune', 'restart', 'trial', 'recenter', and in a menu 'up', 'down', 'confirm', 'back'. */
   onCommand: (c: string) => void = () => {};
 
   private keys = new Set<string>();
@@ -31,6 +31,8 @@ export class Input {
   private pressed: Record<Button, boolean> = { jump: false, crouch: false, dive: false, lasso: false };
   private padWas: boolean[] = [];
   private padHeld = new Set<Button>();
+  private leant = 0;
+  private repeat = 0;
   private lookX = 0;
   private lookY = 0;
   private drag: number | null = null;
@@ -169,10 +171,15 @@ export class Input {
           if (i === 9) this.onCommand('pause');
           if (i === 8) this.onCommand('trial');
           if (i === 11) this.onCommand('recenter');
-          if (i === 0 && !this.enabled) this.onCommand('start');
+          if (i === 0 && !this.enabled) this.onCommand('confirm');
+          if (i === 1 && !this.enabled) this.onCommand('back');
         }
         this.padWas[i] = now;
       });
+      // In a menu the stick steps through the list, and keeps stepping if you hold it.
+      const lean = s.y > 0.5 ? -1 : s.y < -0.5 ? 1 : 0; this.repeat -= dt;
+      if (!this.enabled && lean && (lean !== this.leant || this.repeat <= 0)) { this.repeat = lean !== this.leant ? 0.38 : 0.13; this.onCommand(lean < 0 ? 'up' : 'down'); }
+      this.leant = lean;
       if (used) this.device = 'gamepad';
     } else this.padHeld.clear();
 

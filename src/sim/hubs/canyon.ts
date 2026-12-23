@@ -6,12 +6,14 @@ export const FLOOR = -18;
 /** The bottom of the gorge. Nobody comes back from that. */
 export const DEEP = -62;
 /** What the floor covers. */
+/** The rock out past the yard that only a rope will get you to. */
+export const STACK = { x: -38.5, z: 71.4 };
 export const LAND = { x0: -212, x1: 172, z0: -204, z1: 160, step: 4 };
 /** The gorge runs in from the west under the swings, then north under the drones. */
 const GORGE: [number, number, number][] = [[-184, -8, 11], [-100, -8, 13], [-76, -10, 13], [-62, -36, 7], [-50, -66, 10], [-30, -76, 15], [-30, -106, 15], [-34, -124, 9]];
 /** Where the sand has to lie flat: x, z, radius. */
-export const RING = V2(-4, 84), PEN = V2(-72, 44), POND = V2(71, -74);
-const LEVEL: [number, number, number][] = [[-4, 84, 44], [-72, 44, 20], [71, -74, 16], [76, -120, 50], [30, -134, 16], [-106, 70, 58], [-66, 14, 8], [36, -60, 10], [0, 62, 10]];
+export const RING = V2(4, 88), PEN = V2(-72, 44), POND = V2(71, -74);
+const LEVEL: [number, number, number][] = [[4, 88, 44], [-72, 44, 20], [71, -74, 16], [76, -120, 50], [30, -134, 16], [-106, 70, 58], [-66, 14, 8], [36, -60, 10], [0, 62, 10]];
 function V2(x: number, z: number) { return { x, z }; }
 
 const smooth = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -49,8 +51,11 @@ export function rocks(arena: { x: number; y: number; z: number }) {
   const put = (line: Pt[], top: number, o: Parameters<typeof crag>[3] = {}, foot = FLOOR - 0.6, touch = true) => { const g = crag(line, top, foot, { seed: solid.length + drawn.length + 3, ...o }); (touch ? solid : drawn).push(g); };
   // Town, with a hollow in the west side for the balcony.
   put([[-40, -34], [40, -34], [40, 40], [-40, 40], [-40, 18.6], [-35.8, 18.6], [-35.8, 1.4], [-40, 1.4]], -3.9, { flare: 5, jag: 0.7 });
-  for (const [x, z, r] of [[-34, 34, 15], [33, 33, 17], [34, -26, 13], [-32, -26, 14]]) put(circle(x, z, r - 0.1, 12), -3.9, { flare: 5 });
+  for (const [x, z, r] of [[-34, 34, 15], [33, 33, 17], [34, -26, 13], [-32, -26, 14], [-14, 53, 8], [6, 54, 9], [39, 49, 9.5]]) put(circle(x, z, r - 0.1, 12), -3.9, { flare: 5 });
   put(box(-49.8, 4.2, -36, 15.8), -15.4, { flare: 2, jag: 0.3 });
+  // The yard, the shelf under it, and the stack the lasso lesson ends on.
+  put(box(-19, 36, 47, 57), -3.9, { flare: 5, jag: 0.6 }); put(box(36.8, 55, 46.2, 63.8), -9.4, { flare: 3, jag: 0.4 });
+  put(circle(STACK.x, STACK.z, 3.7, 10), -3.9, { flare: 5, jag: 0.5 });
   // West: stepping stones across the gorge.
   put(box(-58, -12.8, -39, -3.2), -9.5, { flare: 4 }, DEEP); put(box(-66.8, -11.8, -56.8, -4.2), -9.5, { flare: 4 }, DEEP); put(box(-105.8, -12.3, -95.8, -3.7), -3.9, { flare: 7 }, DEEP); put(box(-120.8, -17.8, -115.2, -12.6), -5.9, { flare: 9, cliff: 0.4 }, DEEP); put(box(-137.8, -12.3, -128.2, -3.7), 6.1, { flare: 9 }, DEEP);
   put(circle(-53, 24, 4.3, 9), -3.9, { flare: 4 });
@@ -69,7 +74,7 @@ export function rocks(arena: { x: number; y: number; z: number }) {
   put(box(55.2, 56.8, 74.8, 89.8), -3.9, { flare: 6 });
   // Standing about on the floor.
   const lone = (x: number, z: number, r: number, top: number, squash = 1, turn = 0) => put(circle(x, z, r, 11, squash, turn), top, { cap: true, flare: r * 0.6, jag: r * 0.11, step: r * 0.6, ledge: r * 0.05, cliff: 0.6 });
-  lone(106, 44, 11, 6, 0.8); lone(112, -58, 9, 8); lone(-90, -84, 10, 2); lone(-128, 26, 7, 16); lone(-100, 24, 4, -8); lone(-46, 74, 6, -4); lone(48, 104, 6, 4); lone(44, -92, 5, 0); lone(-70, -112, 11, 14, 0.7, 0.5); lone(108, 2, 6, 24); lone(118, 16, 4.5, 14);
+  lone(106, 44, 11, 6, 0.8); lone(112, -58, 9, 8); lone(-90, -84, 10, 2); lone(-128, 26, 7, 16); lone(-100, 24, 4, -8); lone(-60, 84, 6, -4); lone(48, 104, 6, 4); lone(44, -92, 5, 0); lone(-70, -112, 11, 14, 0.7, 0.5); lone(108, 2, 6, 24); lone(118, 16, 4.5, 14);
   // The walls. Mesas shoulder to shoulder, all the way round.
   const n = 27;
   for (let i = 0; i < n; i++) {

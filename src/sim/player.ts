@@ -962,7 +962,7 @@ export class Player {
     this.fly(dt, this.weight(inp), T.maxFall);
     if (this.grounded || this.state === 'steep' || this.state === 'fling') return;
     if (this.tryWallRun(dir, m)) return;
-    if (this.vel.y < 1.5 && this.tryRail()) return;
+    if (this.tryRail()) return;
     // Over a vent simply holding jump is enough, at any height.
     if (inp.jumpHeld && this.state === 'air' && this.vel.y < (this.glideArm > 0.05 ? 6 : 0) && this.lift() > 0) return this.openPoncho();
     if (this.glideArm > 0.09 && this.vel.y < 0 && this.state === 'air') {
@@ -1035,7 +1035,7 @@ export class Player {
     v.y = approach(v.y, want, (v.y < (want > 0 ? 0 : -T.glideFall) ? 75 : 26) * dt);
     this.fly(dt, 0, T.maxFall);
     if (this.grounded || this.state !== 'glide') return;
-    if (v.y < 1.5 && this.tryRail()) return;
+    if (this.tryRail()) return;
     if (this.ledgeCool === 0 && T.ledgeGrab > 0 && this.tryLedge(dir, m)) return;
     if (v.y < 0.5) this.tryWall(dir, m);
   }
@@ -1050,14 +1050,15 @@ export class Player {
       if (s < 0) continue;
       const p = new Vector3(), t = new Vector3();
       r.at(s, p, t);
-      this.vel.add(this.base);
-      this.base.set(0, 0, 0);
-      let along = this.vel.x * t.x + this.vel.z * t.z;
+      let along = (this.vel.x + this.base.x) * t.x + (this.vel.z + this.base.z) * t.z;
       if (Math.abs(along) < 1) along = Math.sin(this.facing) * t.x + Math.cos(this.facing) * t.z;
       const dir = along < 0 && !r.oneWay ? -1 : 1;
       // Catching the last step of a rail would only throw you off again.
       if (!r.closed && (dir > 0 ? r.length - s < 0.6 : s < 0.6)) continue;
-      const sp = clamp(Math.max(this.speed, this.T.railSpeed * 0.75 * r.pace), 0, this.T.railMax * r.pace);
+      const sp = clamp(Math.max(Math.hypot(this.vel.x + this.base.x, this.vel.z + this.base.z), this.T.railSpeed * 0.75 * r.pace), 0, this.T.railMax * r.pace);
+      // Coming down onto it, which on a climb can still mean going up.
+      if (this.vel.y > 1.5 && this.vel.y > t.y * dir * sp - 0.5) continue;
+      this.base.set(0, 0, 0);
       this.railOff.subVectors(this.pos, p);
       this.railS = s;
       this.railDir = dir;
@@ -1083,7 +1084,18 @@ export class Player {
     t.multiplyScalar(this.railDir);
     let sp = this.vel.length();
     if (this.jumpBuf > 0) return this.railJump(dt, inp, dir, m, t, sp);
-    if (this.diveBuf > 0) { this.leaveRail(); return this.dive(dt, inp, dir, m); }
+    if (this.diveBuf > 0) {
+      // Up off the rail first, whatever the slope, and ready to catch it again on the way down.
+      this.leaveRail();
+      this.railCool = 0.12;
+      this.vel.y = Math.max(0, this.vel.y);
+      this.hopRail = m < 0.3 || (dir.x * t.x + dir.z * t.z) / (Math.hypot(t.x, t.z) || 1) > 0.5 ? r : null;
+      if (this.hopRail) this.facing = Math.atan2(t.x, t.z);
+      const rise = this.vel.y;
+      this.dive(dt, inp, this.hopRail ? new Vector3(t.x, 0, t.z).normalize() : dir, m);
+      if (this.state === 'dive') this.vel.y = Math.max(this.vel.y, rise + T.diveLift);
+      return;
+    }
 
     // Hills do the work; the stick leans you a little faster or slower, and you never stall.
     const lean = m > 0 ? (dir.x * t.x + dir.z * t.z) * m : 0;
@@ -1122,7 +1134,7 @@ export class Player {
   /** Bends a rail hop sideways so it meets the rail as it comes down. Forward speed is untouched. */
   private guideHop(dt: number, dir: Vector3, m: number): boolean {
     const r = this.hopRail;
-    if (!r || this.state !== 'air') return false;
+    if (!r || (this.state !== 'air' && this.state !== 'dive')) return false;
     const s = r.nearest(this.pos, 7, 6, 1);
     const p = new Vector3(), t = new Vector3();
     if (s < 0 || (!r.closed && (s === 0 || s >= r.length - 0.01))) { this.hopRail = r.next; return false; }
@@ -1392,15 +1404,17 @@ export class Player {
       if (h.off || (h === this.lastHook && this.hookCool > 0)) continue;
       const dx = h.pos.x - this.pos.x, dy = h.pos.y - this.pos.y - GRIP, dz = h.pos.z - this.pos.z;
       const d = Math.hypot(dx, dy, dz), flat = Math.hypot(dx, dz);
-      if (d > this.T.lassoRange || dy < 0.4) continue;
+      // Right up close anything goes: level with it, a little past it, even a touch above.
+      const near = d < 5;
+      if (d > this.T.lassoRange || dy < (near ? -1.4 : 0.4)) continue;
       const ahead = flat > 1.5 ? (dx * fx + dz * fz) / flat : 0.5;
-      if (ahead < -0.1) continue;
+      if (ahead < (near ? -0.8 : -0.1)) continue;
       const score = d - ahead * 5;
       if (score >= bestScore) continue;
       v2.set(this.pos.x, this.pos.y + GRIP - 0.3, this.pos.z);
       v1.subVectors(h.pos, v2);
       const l = v1.length();
-      if (this.world.raycast(v2, v1.divideScalar(l), l - 0.1)) continue;
+      if (l > 2 && this.world.raycast(v2, v1.divideScalar(l), l - 0.1)) continue;
       best = h; bestScore = score;
     }
     return best;
@@ -1429,7 +1443,8 @@ export class Player {
     const r = new Vector3(this.pos.x, this.pos.y + GRIP, this.pos.z).sub(h.pos);
     this.rope = r.length();
     r.divideScalar(this.rope);
-    this.ropeTo = Math.min(T.ropeLength, this.rope);
+    // Caught at arm's length, it pays out until there's enough of it to swing on.
+    this.ropeTo = Math.min(T.ropeLength, Math.max(this.rope, 3.4));
     // Shorten over ground, so the bottom of the swing clears it.
     const floor = this.world.raycast(h.pos, DOWN, 20);
     if (floor) this.ropeTo = Math.min(this.ropeTo, floor.t - GRIP - 0.7);
@@ -1483,8 +1498,8 @@ export class Player {
 
     r.set(this.pos.x, this.pos.y + GRIP, this.pos.z).sub(h.pos);
     const d = r.length();
-    if (d > this.rope) {
-      const k = this.rope / d - 1;
+    if (Math.abs(d - this.rope) > 1e-4) {
+      const k = Math.min(this.rope - d, 0.12) / d;
       this.sweep(r.x * k, r.y * k, r.z * k);
     }
     r.divideScalar(d);

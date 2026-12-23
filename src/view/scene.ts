@@ -9,7 +9,7 @@ import { parting, who } from './paint';
 import { scuffs } from './scuffs';
 import type { Stage } from './stage';
 import { Sunport } from './sunport';
-import { PropsView } from './props';
+import { PropsView, starShape } from './props';
 
 const C = {
   top: 0xf3ead9, wall: 0x2f6f86, steep: 0xf2a93b, mover: 0x8fdcc6, spring: 0xffc93c, gate: 0xf0503c,
@@ -123,6 +123,9 @@ export class SceneView {
   private dummy = new THREE.Object3D();
   private lastHook = new THREE.Vector3();
   private beam: THREE.Mesh;
+  private starts: THREE.Group[] = [];
+  private dot = new THREE.SphereGeometry(0.2, 10, 8);
+  private dots = [0.95, 0.78, 0.56, 0.34, 0.16].map((opacity) => new THREE.MeshBasicMaterial({ color: 0xfff6e0, transparent: true, opacity, depthWrite: false }));
   private blob: THREE.Mesh;
   private ring: THREE.Mesh;
   private sky: THREE.Object3D;
@@ -263,6 +266,11 @@ export class SceneView {
       g.position.copy(l.pos);
       s.add(g);
       this.pads.push(g);
+      // The first few metres of where it sends you: five dots, each fainter than the last.
+      const c = l.pos.clone().add(l.to).multiplyScalar(0.5); c.y = Math.max(l.pos.y, l.to.y) + l.height * 2 + 4;
+      const way = new THREE.QuadraticBezierCurve3(l.pos, c, l.to), long = way.getLength(), row = new THREE.Group();
+      this.dots.forEach((m, i) => { const o = new THREE.Mesh(this.dot, m); way.getPointAt(Math.min(0.9, (3 + i * 1.35) / long), o.position); o.scale.setScalar(1 - i * 0.09); row.add(o); });
+      s.add(row); this.starts.push(row);
     }
     this.reticle = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.74, 40), new THREE.MeshBasicMaterial({ color: C.gate, transparent: true, depthTest: false }));
     this.reticle.renderOrder = 5;
@@ -403,7 +411,7 @@ export class SceneView {
       g.scale.setScalar(d.down > 0 ? 1 - d.down / 0.35 : 1);
       g.rotation.y = Math.sin(game.time * 0.8 + i) * 0.4;
     });
-    this.pads.forEach((g, i) => { g.visible = !this.level.launchers[i].off; });
+    this.pads.forEach((g, i) => { this.starts[i].visible = g.visible = !this.level.launchers[i].off; });
     this.level.rails.forEach((r, i) => { for (const o of this.rails[i]) o.visible = !r.hidden; });
     this.level.vents.forEach((v, i) => { this.winds[i][1].visible = v.on !== false; if (v.bare) this.winds[i][1].position.copy(v.pos).y += v.height / 2; this.winds[i][0].visible = !v.bare; });
     this.props?.update(dt, alpha, game.time + alpha / 120, cam);
@@ -536,6 +544,18 @@ export class Effects {
       this.puff(new THREE.Vector3(p.x + Math.sin(a) * 0.2, p.y + 0.1, p.z + Math.cos(a) * 0.2), new THREE.Vector3(Math.sin(a) * s, 0.5 + Math.random() * speed * 0.25, Math.cos(a) * s), size * (0.7 + Math.random() * 0.6), 0.3 + Math.random() * 0.25);
     }
   }
+  private stars: { m: THREE.InstancedMesh; d: { p: THREE.Vector3; v: THREE.Vector3; r: THREE.Vector3; t: number; life: number; size: number }[] } | null = null;
+  /** Gold stars thrown up and out, tumbling as they come down. */
+  fountain(p: THREE.Vector3, n: number) {
+    if (!this.stars) { const m = new THREE.InstancedMesh(starShape(1, 0.48), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, emissive: 0xff9a00, emissiveIntensity: 0.55 }), 64); m.frustumCulled = false; this.scene.add(m); this.stars = { m, d: [] }; }
+    const s = this.stars, c = new THREE.Color(); n = Math.min(n, 64); s.d = []; s.m.count = n;
+    for (let i = 0; i < n; i++) {
+      const a = i * 2.4, out = 1.2 + Math.random() * 3.4;
+      s.d.push({ p: new THREE.Vector3(p.x + Math.sin(a) * 0.4, p.y, p.z + Math.cos(a) * 0.4), v: new THREE.Vector3(Math.sin(a) * out, 3.2 + Math.random() * 5.2, Math.cos(a) * out), r: new THREE.Vector3(Math.random() * 9 - 4.5, Math.random() * 14 - 7, a), t: 0, life: 0.9 + Math.random() * 0.55, size: 0.07 + Math.random() * 0.1 });
+      s.m.setColorAt(i, c.set([0xffc21f, 0xffd95a, 0xfff0b8, 0xff8a3c][i % 4]));
+    }
+    s.m.instanceColor!.needsUpdate = true;
+  }
   ring(p: THREE.Vector3, size: number) {
     const r = this.rings.reduce((a, b) => (a.t > b.t ? a : b));
     r.t = 0; r.size = size; r.m.position.copy(p).y += 0.05;
@@ -565,6 +585,11 @@ export class Effects {
       this.puffs.setMatrixAt(i, D.matrix);
     });
     this.puffs.instanceMatrix.needsUpdate = true;
+    if (this.stars?.m.count) {
+      const s = this.stars; let any = false;
+      s.d.forEach((d, i) => { d.t += dt; d.v.y -= 11 * dt; d.v.multiplyScalar(Math.exp(-0.9 * dt)); d.p.addScaledVector(d.v, dt); const k = d.t / d.life; any ||= k < 1; D.position.copy(d.p); D.rotation.set(d.r.x * d.t, d.r.y * d.t, d.r.z); D.scale.setScalar(k < 1 ? d.size * Math.min(1, d.t * 14) * Math.min(1, (1 - k) * 3) : 0); D.updateMatrix(); s.m.setMatrixAt(i, D.matrix); });
+      D.rotation.set(0, 0, 0); s.m.instanceMatrix.needsUpdate = true; if (!any) s.m.count = 0;
+    }
     for (const r of this.rings) {
       r.t = Math.min(1, r.t + dt * 3.2);
       r.m.visible = r.t < 1;

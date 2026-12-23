@@ -153,7 +153,7 @@ export class Adventure extends Game {
   constructor(public hub: HubLevel, tuning: Tuning, public progress: Progress) {
     super(hub, tuning);
     this.player.gear = { boots: progress.bosses[0] || (rules.free && hub.index > 0), poncho: progress.bosses[1] || (rules.free && hub.index > 1) };
-    this.open = this.beaten || rules.free || this.found >= NEEDED;
+    this.open = this.beaten || (rules.free && hub.index < 2) || this.found >= NEEDED;
     this.door = this.open ? 1 : 0;
     hub.fence.off = true;
     hub.gear.prop.on = false;

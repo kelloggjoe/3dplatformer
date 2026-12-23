@@ -8,6 +8,7 @@ import { fightVulture } from './boss3';
 import { hub2, patch2, vent } from './routes2';
 import { hub3, patch3 } from './routes3';
 import type { Bull } from '../src/sim/hubs/bull';
+import { STACK } from '../src/sim/hubs/canyon';
 import { rules } from '../src/sim/adventure';
 import { at, Rider } from './rider';
 import { climbWater } from './water';
@@ -16,11 +17,11 @@ import { climbWater } from './water';
 beforeEach(() => { rules.free = false; });
 afterAll(() => { rules.free = true; });
 
-it('free play opens every gate and hands over the gear', () => {
+it('free play opens the first two gates and hands over the gear, but the Vulture wants five hats', () => {
   rules.free = true;
   for (const i of [0, 1, 2]) {
     const b = new Rider(i); b.wait(0.1);
-    expect([b.p.gear.boots, b.p.gear.poncho, b.a.open]).toEqual([i > 0, i > 1, true]);
+    expect([b.p.gear.boots, b.p.gear.poncho, b.a.open]).toEqual([i > 0, i > 1, i < 2]);
   }
 });
 
@@ -292,11 +293,20 @@ describe('boss fights stay honest', () => {
 
 describe('each lesson needs its own move', () => {
   const shed = (how: 'run' | 'long' | 'roll') => {
-    const b = new Rider(0), p = b.p; p.spawn(new Vector3(8.5, 3.5, 35), Math.PI / 2); b.wait(0.3);
-    for (let n = 0; n < 700 && !b.has('quick'); n++) b.tick({ ...b.toward(46, 35), ...(how === 'long' ? { crouch: p.grounded && n % 2 === 0, crouchHeld: true, jump: p.grounded && n % 2 === 1, jumpHeld: true } : how === 'roll' ? { crouchHeld: true, crouch: n === 1, dive: n === 5 } : {}) });
+    const b = new Rider(0), p = b.p; p.spawn(new Vector3(7.5, 3.5, 46.5), Math.PI / 2); b.wait(0.3);
+    for (let n = 0; n < 700 && !b.has('quick'); n++) b.tick({ ...b.toward(45, 46.5), ...(how === 'long' ? { crouch: p.grounded && n % 2 === 0, crouchHeld: true, jump: p.grounded && n % 2 === 1, jumpHeld: true } : how === 'roll' ? { crouchHeld: true, crouch: n === 1, dive: n === 5 } : {}) });
     return b.has('quick');
   };
   it('only a roll gets under the wire', () => { expect(shed('run')).toBe(false); expect(shed('long')).toBe(false); expect(shed('roll')).toBe(true); });
+  it('nothing but the lasso crosses to the lone rock', () => {
+    const { x, z } = STACK;
+    for (const how of ['jump', 'dive', 'long'] as const) {
+      const b = new Rider(0), p = b.p; p.spawn(new Vector3(-14, 0.1, 54), 0); b.wait(0.2); b.runTo({ x: -21.4, z: 58.5 });
+      if (how === 'long') { b.tick({ ...b.toward(x, z), crouch: true, crouchHeld: true }); b.tick({ ...b.toward(x, z), crouchHeld: true, jump: true, jumpHeld: true }); } else b.jump(x, z);
+      for (let n = 0; n < 200 && p.pos.y > -2; n++) b.tick({ ...b.toward(x, z), jumpHeld: true, dive: how === 'dive' && n === 45 });
+      expect([how, Math.hypot(p.pos.x - x, p.pos.z - z) > 4.5]).toEqual([how, true]);
+    }
+  });
   it('the jackalope is not caught by running after it', () => {
     const b = new Rider(0), p = b.p, q = b.hub.props.find((m) => m.kind === 'hare')!, h = b.hub.hats.find((m) => m.id === 'hare')!;
     p.spawn(new Vector3(-58, -17.5, 44), 0); for (let n = 0; n < 120 * 30; n++) b.tick(b.toward(q.pos.x, q.pos.z)); expect(h.shown).toBe(false);

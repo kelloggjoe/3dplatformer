@@ -116,7 +116,6 @@ export function backstreets(k: HubKit) {
       way: ROLLER.map((q) => V(...q)), half: 3.4, time: 14.6, runs: [[0, 84, 0.9], [95, 166, 0], [178, 999, 0.9]], posts: [[52, -1.4], [70, 1.4], [194, 1.4], [208, -1.4]], wires: [34, 124, 226], road: 'carpet', deck: 'steel', legs: 'deco', foot: () => LOW - 30,
       home: [V(-14, 0.2, 26), 60, 6.4], again: [70, 7, V(-64, 0.2, -46)] });
     launcher(V(-74, 0, -50), V(-72, 30.2, -78), 9, 3, WEST);
-    k.prop('trail', V(0, 0, 0)).path = Array.from({ length: 7 }, (_, i) => { const t = i / 6; return V(-74 + 2 * t, 1 + 30 * t + 4 * 9 * t * (1 - t), -50 - 28 * t); });
   }
 
   // ───────────── Loaded Dice ─────────────
@@ -142,9 +141,9 @@ export function backstreets(k: HubKit) {
     k.paint('steel'); for (const s of [-1.6, 1.6]) box(-94.5, LOW - 1.6, D.z + s - 0.25, -59, LOW - 1, D.z + s + 0.25);
     k.spring(-58, LOW, D.z, 6.5);
     k.paint('deco'); box(-99.9, LOW - 1, 71, -94, LOW + 6, 81);
-    const hat = k.hat({ id: 'die', name: 'Loaded Dice', hint: 'A die the size of a house, on rails over a hole in the road, by the west wall. It rolls when somebody sits on it.', solve: 'Take the spring up onto the die. It shakes, then tips forward: jump just as it goes over, and land on top again. Five rolls takes you to the ledge.' },
+    const hat = k.hat({ id: 'die', name: 'Loaded Dice', hint: 'A die the size of a house, on rails over a hole in the road, by the west wall. It rolls when somebody sits on it.', solve: 'Take the spring up onto the die. It shakes, then tips forward: jump just as it goes over, and land on top again. The glass on the ledge only lifts for somebody who stayed on for all five rolls.' },
       V(-97, LOW + 7.2, D.z), V(-57, LOW, D.z + 6));
-    k.jar(hat, 4); const rode = new Set<number>();
+    k.jar(hat, DIE.turns); const rode = new Set<number>();
     k.scripts.push((a) => {
       const p = a.p, on = p.grounded && p.ground === m;
       if (on && clock > 0) rode.add(base0 + dir * Math.floor(clock / T)); else if (p.grounded && !on && p.pos.y < LOW + 1) rode.clear();

@@ -51,6 +51,11 @@ function lesson(x: X, n: number, d: keyof typeof KEYS) {
     him(x, 110, 262); arrow(x, 196, 200); key(x, 110, 326, K.jump);
     line(x, 6, '#c89050', 420, 50, 316, 134); x.lineWidth = 11; x.strokeStyle = '#e8a020'; x.beginPath(); x.arc(424, 42, 22, 0, 7); x.stroke(); him(x, 282, 218, 0.3, 1, true); key(x, 300, 326, K.lasso);
     x.setLineDash([12, 12]); x.lineWidth = 7; x.strokeStyle = '#2a1c30'; x.beginPath(); x.arc(424, 42, 184, 2.1, 0.72, true); x.stroke(); x.setLineDash([]); him(x, 640, 200, -0.2); key(x, 600, 326, K.jump); arrow(x, 700, 130);
+  } else if (n === 3) {
+    // Run it down, then dive on it.
+    const hare = (a: number, b: number, k = 1) => { x.save(); x.translate(a, b); x.scale(k, k); x.fillStyle = '#d9a873'; x.beginPath(); x.ellipse(0, -26, 40, 24, -0.1, 0, 7); x.fill(); dot(x, 38, -50, 19, '#d9a873'); dot(x, -40, -34, 11, '#fff0d4'); dot(x, 44, -54, 4, '#2a1c30'); line(x, 7, '#a07040', 32, -66, 24, -104, 8, -120); line(x, 7, '#a07040', 25, -96, 44, -116); line(x, 7, '#a07040', 42, -68, 52, -100, 70, -112); line(x, 9, '#d9a873', -20, -8, -30, 0); line(x, 9, '#d9a873', 20, -8, 28, 0); x.restore(); };
+    him(x, 120, 262, 0.18); for (let i = 0; i < 3; i++) line(x, 5, '#2a1c30aa', 40 - i * 4, 180 + i * 26, 74, 180 + i * 26); arrow(x, 214, 196); him(x, 330, 214, 1.35); key(x, 330, 326, K.dive);
+    x.setLineDash([12, 12]); x.lineWidth = 7; x.strokeStyle = '#2a1c30'; x.beginPath(); x.moveTo(470, 168); x.quadraticCurveTo(530, 168, 560, 206); x.stroke(); x.setLineDash([]); hare(630, 262, 1.25);
   } else {
     him(x, 90, 262); arrow(x, 178, 200); him(x, 276, 196); key(x, 276, 326, K.jump); arrow(x, 366, 140); him(x, 442, 190, 1.35); key(x, 470, 326, K.dive); arrow(x, 590, 170);
     for (const y of [70, 116, 162, 208]) { x.save(); x.translate(680, y + 18); x.rotate((y % 3 - 1) * 0.08); x.fillStyle = '#8a5a38'; x.fillRect(-56, -17, 112, 34); x.strokeStyle = '#2a1c30'; x.lineWidth = 5; x.strokeRect(-56, -17, 112, 34); x.restore(); } line(x, 8, '#2a1c30', 676, 78, 692, 118, 670, 152, 690, 206, 674, 238);
@@ -139,11 +144,38 @@ export const TUMBLE: Record<string, (q: Prop) => Drawn> = {
     const bits = Array.from({ length: 12 }, (_, i) => put(root, B(1.1, 0.4, 0.1), i % 2 ? w : pale)); for (const b of bits) b.visible = false;
     return { root, sync: (q) => { const a = q.a; g.visible = !a; bits.forEach((b, i) => { b.visible = a > 0 && a < 1; b.position.set((i % 4 - 1.5) * (0.9 + a * 2), (i % 3 - 1) * 0.8 + a * 4 - a * a * 12, -a * (3 + i % 5)); b.rotation.set(a * 11 + i, 0, a * 8 + i); }); } };
   },
+  /** Planks nailed right across the mouth of a cave, `size` wide. */
+  barricade(q) {
+    const root = new THREE.Group(), g = new THREE.Group(), w = cel(0x8a5a38), pale = cel(0xb07a48), n = Math.round(q.size / 0.75), bits: THREE.Mesh[] = []; root.add(g);
+    for (let i = 0; i < n; i++) put(g, B(0.7, 4.4 - ((i * 7) % 4) * 0.12, 0.16), i % 3 ? w : pale, [(i - (n - 1) / 2) * 0.75, 2.2, 0], [0, 0, ((i * 5) % 3 - 1) * 0.02]);
+    for (const [y, r] of [[1, 0.03], [3.3, -0.04]]) put(g, B(q.size, 0.4, 0.2), pale, [0, y, 0.14], [0, 0, r]); fuse(g);
+    for (let i = 0; i < 16; i++) { const b = put(root, B(0.6, 1.5, 0.14), i % 3 ? w : pale); b.visible = false; bits.push(b); }
+    return { root, sync: (p) => { const a = p.a; g.visible = !a; bits.forEach((b, i) => { b.visible = a > 0 && a < 1; b.position.set((i % 8 - 3.5) * 1.1, 1.2 + Math.floor(i / 8) * 1.8 + a * 4 - a * a * 14, a * (3 + (i * 3) % 5)); b.rotation.set(a * 9 + i, a * 3, a * 6 + i); }); } };
+  },
+  /** A shop window with a light on behind it. It won't be there long. */
+  pane(q) {
+    const root = new THREE.Group(), frame = cel(0xe8d8b8), red = cel(0xc8372a), s = q.size, glass = new THREE.MeshBasicMaterial({ map: canvas(256, 180, (x) => {
+      const g = x.createRadialGradient(128, 100, 10, 128, 100, 150); g.addColorStop(0, '#ffe39a'); g.addColorStop(1, '#e8892e'); x.fillStyle = g; x.fillRect(0, 0, 256, 180);
+      // A hat on a stand, in silhouette. Nothing else on the shelf.
+      x.fillStyle = '#5a2a20'; x.beginPath(); x.ellipse(128, 118, 52, 10, 0, 0, 7); x.fill(); x.beginPath(); x.roundRect(100, 78, 56, 40, 14); x.fill(); x.fillRect(124, 120, 8, 60); x.fillRect(96, 170, 64, 10);
+      line(x, 5, '#fff4d8aa', 20, 80, 90, 10); line(x, 12, '#fff4d855', 26, 110, 122, 14);
+      line(x, 3, '#fffaf0', 196, 40, 176, 66, 188, 92, 168, 104); line(x, 3, '#fffaf0', 196, 40, 224, 58, 238, 50); line(x, 3, '#fffaf0', 196, 40, 206, 18, 200, 0); }), transparent: true, opacity: 0.94 }), pane = put(root, new THREE.PlaneGeometry(3.2 * s, 2.3 * s), glass); pane.castShadow = false;
+    for (const y of [-1.2, 1.2]) put(root, B(3.6 * s, 0.2, 0.24), frame, [0, y * s, 0.06]); for (const x of [-1.7, 1.7]) put(root, B(0.2, 2.5 * s, 0.24), frame, [x * s, 0, 0.06]);
+    put(root, B(4.1 * s, 0.14, 0.5), frame, [0, -1.34 * s, 0.24]); for (let i = 0; i < 6; i++) put(root, B(0.66 * s, 0.1, 1), i % 2 ? frame : red, [(i - 2.5) * 0.66 * s, 1.62 * s, 0.5], [0.45, 0, 0]);
+    const bits = Array.from({ length: 22 }, (_, i) => { const t = new THREE.Shape(); t.moveTo(0, 0.34); t.lineTo(0.2 + (i % 3) * 0.08, -0.2); t.lineTo(-0.24, -0.12); const b = put(root, new THREE.ShapeGeometry(t), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffe8b0 : 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })); b.castShadow = b.visible = false; return b; });
+    return { root, sync: (p) => { const a = p.a; pane.visible = !a; bits.forEach((b, i) => { b.visible = a > 0 && a < 1; b.position.set(((i * 0.37) % 1 - 0.5) * 3 * (1 + a), ((i * 0.61) % 1 - 0.5) * 2 + a * 3 - a * a * 9, -a * (4 + i % 6)); b.rotation.set(a * 13 + i, a * 7, a * 9 + i); }); } };
+  },
+  /** A pinprick of light, looking at you. */
+  glint(q) {
+    const root = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: 0xff3a24, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), halo = new THREE.MeshBasicMaterial({ color: 0xff5a30, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+    const a = put(root, new THREE.CircleGeometry(0.13, 16).rotateX(-Math.PI / 2), m, [0, 0.035, 0]), b = put(root, new THREE.CircleGeometry(0.34, 20).rotateX(-Math.PI / 2), halo, [0, 0.03, 0]); a.castShadow = b.castShadow = false; void q;
+    return { root, sync: (p, t) => { const k = (t * 0.32) % 1, blink = k > 0.94 ? Math.abs(k - 0.97) / 0.03 : 1; root.visible = p.a < 0.9; m.opacity = 0.95; a.scale.set(1, 1, blink); halo.opacity = (0.2 + Math.sin(t * 2.4) * 0.1) * blink; } };
+  },
   /** A board with a picture on it. It says which buttons, for whatever you're holding. */
   teach(q) {
     const root = new THREE.Group(), still = new THREE.Group(), wood = cel(WOOD), dark = cel(0x7c5230), n = q.a; root.add(still);
     // The ones over a stand are high enough to walk under. The other is up on a roof.
-    const up = n === 2 ? 1.6 : 4.4; for (const s of [-1, 1]) put(still, B(0.24, up + 1.2, 0.24), dark, [s * 1.66, (up + 1.2) / 2, -0.1]); put(still, B(4.9, 2.6, 0.16), wood, [0, up, 0]); put(still, B(5.2, 0.24, 0.34), dark, [0, up + 1.36, 0]); fuse(still);
+    root.scale.setScalar(q.size); const up = n > 1 ? 1.6 : 4.4; for (const s of [-1, 1]) put(still, B(0.24, up + 1.2, 0.24), dark, [s * 1.66, (up + 1.2) / 2, -0.1]); put(still, B(4.9, 2.6, 0.16), wood, [0, up, 0]); put(still, B(5.2, 0.24, 0.34), dark, [0, up + 1.36, 0]); fuse(still);
     const c = canvas(768, 384, (x) => lesson(x, n, prompts.device)), face = put(root, new THREE.PlaneGeometry(4.6, 2.3), new THREE.MeshBasicMaterial({ map: c }), [0, up, 0.1]); face.castShadow = false;
     let shown = prompts.device;
     return { root, sync: () => { if (shown === prompts.device) return; shown = prompts.device; const x = (c.image as HTMLCanvasElement).getContext('2d')!; x.clearRect(0, 0, 768, 384); lesson(x, n, shown); c.needsUpdate = true; } };

@@ -2,6 +2,7 @@ import { CapsuleGeometry, Group, type PerspectiveCamera, Mesh, MeshBasicMaterial
 import './ui/style.css';
 import { Sound } from './audio';
 import { Input } from './input';
+import { Music } from './music';
 import { Adventure, fresh, rules, type Progress } from './sim/adventure';
 import { Game, GHOST_EVERY, TICK } from './sim/game';
 import { buildHub, HUB_COUNT } from './sim/hubs';
@@ -10,13 +11,15 @@ import { buildLevel } from './sim/level';
 import { IDLE, type GameEvent } from './sim/player';
 import { DEFAULTS, type Tuning } from './sim/tuning';
 import { StoryUI } from './ui/story';
-import { buildPanel, load, save, SETTINGS, type Settings } from './ui/panel';
+import { Menu } from './ui/menu';
+import { buildOptions, buildPanel, load, save, SETTINGS, type Settings } from './ui/panel';
 import { OrbitCamera } from './view/camera';
 import { prompts } from './view/tumble';
 import { Character } from './view/character';
 import type { Film } from './view/film';
 import { makeFilm } from './view/films';
 import { Effects, SceneView } from './view/scene';
+import { Title } from './view/title';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('view');
@@ -47,10 +50,10 @@ const hero = new Character();
 let view: SceneView, fx: Effects, fonts = false;
 const camera = new OrbitCamera();
 const input = new Input(canvas);
-const sound = new Sound();
-document.fonts?.load('700 40px "Barlow Condensed"').catch(() => {}).finally(() => { fonts = true; view?.addSigns(); });
+const sound = new Sound(), music = new Music();
+document.fonts?.load('700 40px "Barlow Condensed"').catch(() => {}).finally(() => { fonts = true; view?.addSigns(); dress(); });
 
-const ui = new StoryUI();
+const ui = new StoryUI(), list = new Menu(), title = new Title();
 /** The film that's on, and the last one's leftovers. */
 let film: Film | null = null, struck: Film | null = null, reel = '';
 /** Coming back to the player after a film or a chat: where the lens was, and how far it has got. */
@@ -112,22 +115,18 @@ function setPlaying(on: boolean, begin = true) {
     if (first && begin && story() && (progress.time === 0 || !progress.seen[progress.hub])) goHub(progress.time ? progress.hub : 0, true);
   } else {
     unlock();
-    $('menuTitle').textContent = everPlayed ? 'Paused' : 'Masked Drifter';
-    $('menuText').hidden = everPlayed;
     $('play').textContent = everPlayed ? 'Resume' : progress.time ? 'Continue' : 'Play';
-    keep();
-    $('play').focus({ preventScroll: true });
+    keep(); dress(title.hero);
+    list.reset();
   }
   showBest();
 }
 function showBest() {
   const a = story();
   $('homeBtn').hidden = $('filmBtn').hidden = !a || !everPlayed || !!film;
-  $('hatPane').hidden = !a || !everPlayed;
+  $('hatsBtn').hidden = !a || !everPlayed;
   if (a) ui.list(a);
-  // Paused in a hub the hat list comes first; anywhere else, the controls and courses.
-  ($('controls') as HTMLDetailsElement).open = !a || !everPlayed;
-  if (!a) ($('practice') as HTMLDetailsElement).open = true;
+  $('menuInfo').textContent = everPlayed && a ? `${a.hub.name}: ${a.found} of ${a.hub.hats.length} hats` : '';
   ui.hubs(progress, a ? a.hub.index : -1, (i) => { setPlaying(true, false); if (story()?.hub.index !== i || !progress.seen[i]) goHub(i); });
   $('wipe').hidden = !progress.time;
   $('courses').replaceChildren(...courses.map((c, i) => {
@@ -173,8 +172,12 @@ input.onCommand = (c) => {
     // Browsers may both release the lock and send Escape; only act once.
     if (performance.now() - lastPause < 250) return;
     lastPause = performance.now();
+    if (!playing && !menu.hidden && list.back()) return;
+    if (!playing && !$('end').hidden) return;
     setPlaying(!playing);
-  } else if (c === 'start') setPlaying(true);
+  } else if (c === 'confirm') { if (!$('end').hidden) $('endBtn').click(); else if (!menu.hidden) list.confirm(); }
+  else if (c === 'back') { if (!menu.hidden) list.back(); }
+  else if (c === 'up' || c === 'down') { if (!menu.hidden) list.move(c === 'up' ? -1 : 1); }
   else if (c === 'tune') toggleTune();
   else if (c === 'restart' && film) return;
   else if (c === 'restart' && story()) { if (playing) (story()!.mode === 'fight' ? story()!.retry() : story()!.home()); }
@@ -183,6 +186,8 @@ input.onCommand = (c) => {
   else if (c === 'recenter') camera.recenter();
 };
 $('play').onclick = () => setPlaying(true);
+// Browsers keep a page quiet until it's touched, so the title gets its music with the first press.
+for (const e of ['pointerdown', 'keydown'] as const) addEventListener(e, () => sound.unlock(), { once: true });
 $('filmBtn').onclick = () => { setPlaying(true); story()?.home(); game.events.length = 0; roll(); };
 $('skip').onclick = () => cut();
 $('talk').onclick = () => story()?.next();
@@ -204,7 +209,9 @@ $('wipe').onclick = () => {
 };
 $('endBtn').onclick = () => { $('end').hidden = true; setPlaying(true); };
 $('pauseBtn').onclick = () => setPlaying(false);
-$('tuneBtn').onclick = () => toggleTune();
+buildOptions($('options'), settings, () => { applySettings(); }, () => toggleTune(true));
+list.onOpen = (id) => { if (id === 'optionsPane') buildOptions($('options'), settings, () => applySettings(), () => toggleTune(true)); };
+list.onMove = () => sound.play('menu');
 addEventListener('blur', () => { if (playing && panel.hidden && input.device !== 'gamepad') setPlaying(false); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && playing) setPlaying(false); });
 input.bindTouchButton($('tJump'), 'jump');
@@ -223,7 +230,7 @@ function applySettings() {
   camera.follow = settings.follow;
   camera.distance = settings.distance;
   camera.shakeScale = settings.shake ? 1 : 0;
-  sound.volume = settings.volume;
+  sound.volume = settings.volume; music.volume = settings.music;
   if (fx) fx.showArcs = settings.arcs;
   $('telemetry').hidden = !settings.telemetry;
 }
@@ -306,7 +313,7 @@ function strike() { film?.dispose(); struck?.dispose(); film = struck = null; }
 
 // ── Got one ──
 /** Everything stops while he shows you. The jingle is this long. */
-const CHEER = 2.35;
+const CHEER = 2.6;
 let cheer: { t: number; what: number } | null = null, near = 0; const cheerCam = { way: new Vector3(0, 0, 1), arm: 3 };
 function celebrate(at: Vector3, what: number) {
   $('banner').classList.remove('on');
@@ -317,10 +324,14 @@ function celebrate(at: Vector3, what: number) {
   const from = new Vector3(p.x, p.y + 1.2, p.z), base = Math.atan2(way.x, way.z), t = new Vector3(); let best = -1;
   for (const turn of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, 3.1]) {
     t.set(Math.sin(base + turn), 0.1, Math.cos(base + turn)).normalize();
-    const hit = game.world.raycast(from, t, 4.4), room = hit ? Math.max(1.4, hit.t - 0.3) : 4;
-    if (room > best + 0.4) { best = room; way.copy(t); } if (best > 3.4) break;
+    const hit = game.world.raycast(from, t, 4), room = hit ? Math.max(1.4, hit.t - 0.3) : 3.6;
+    if (room > best + 0.4) { best = room; way.copy(t); } if (best > 3.2) break;
   }
   cheerCam.arm = best;
+}
+/** On it goes, over the old one: gold off the brim in every direction. */
+function hatsOn() {
+  const at = new Vector3(drawn.x, drawn.y + 1.7, drawn.z); fx.fountain(at, 54); fx.ring(at.setY(drawn.y + 1.45), 2.4); fx.ring(at.setY(drawn.y + 0.05), 3.2); camera.shake(0.35); input.rumble(0.9, 0.9, 200); sound.play('thunk');
 }
 /** After the ordinary camera has had its say. */
 function closeUp(real: number, cam: PerspectiveCamera) {
@@ -397,7 +408,7 @@ function storyBeat(e: GameEvent, a: Adventure) {
     case 'boost': hero.kick(6); fx.burst(e.pos, 10, 5, 0.12); input.rumble(0.2, 0.7, 140); break;
     case 'bossHit': if (!e.power && a.hub.boss.outro) shoot(...a.hub.boss.outro().map((q) => ({ ...q, live: true }))); break;
     case 'splash': fx.burst(e.pos, Math.round(26 * e.power), 9 * e.power, 0.24); fx.ring(e.pos, 3.4 * e.power); camera.shake(0.2 * e.power); break;
-    case 'note': fx.ring(e.pos.clone().setY(e.pos.y + 0.6), 2.6); break;
+    case 'note': hush = 2.5; fx.ring(e.pos.clone().setY(e.pos.y + 0.6), 2.6); break;
     case 'strain': fx.burst(e.pos, 7, 8, 0.09); camera.shake(0.18); break;
     case 'smash': fx.burst(e.pos.clone().setY(e.pos.y + 1), 26, 9, 0.26); camera.shake(0.5); break;
     case 'boom': fx.burst(e.pos.clone().setY(e.pos.y + 1), 40, 12, 0.4); fx.ring(e.pos, 7); camera.shake(1); hitStop = 0.12; input.rumble(1, 1, 300); break;
@@ -548,10 +559,20 @@ function frame(now: number) {
   requestAnimationFrame(frame);
   const real = Math.min(0.1, Math.max(0, (now - last) / 1000));
   last = now;
-  update(real);
+  step = real; update(real);
+  band(real);
   draw();
 }
-function draw() { view.renderer.render(film && !film.outside ? film.set : view.scene, camera.cam); }
+/** The soundtrack steps back for the films, which have a band of their own, for a fanfare, and for anything you have to listen to. */
+let hush = 0, step = 0;
+function band(real: number) {
+  const a = story(); hush = Math.max(0, hush - real);
+  music.update(real, sound.ctx, { hub: a ? a.hub.index : 0, boss: !!a && a.mode === 'fight', far: !playing, level: film ? 0 : !playing ? 0.55 : cheer || hush > 0 ? 0.12 : a?.talk ? 0.6 : 1 });
+}
+function draw() {
+  if (!playing && $('end').hidden) { title.render(view.renderer, step); list.hints(input.device); return; }
+  view.renderer.render(film && !film.outside ? film.set : view.scene, camera.cam);
+}
 
 function update(real: number) {
   const look = input.poll(real); prompts.device = input.device;
@@ -573,7 +594,7 @@ function update(real: number) {
     if (shot.t > shot.hold || (shot.t > 0.25 && input.skip())) { shots.shift(); if (!shots.length) { camera.snap(p.pos, camera.yaw); hero.reset(p); } }
   }
   hitStop = Math.max(0, hitStop - real);
-  if (cheer && playing) { cheer.t += real; if (cheer.t > CHEER || (cheer.t > 1.7 && input.skip())) { cheer = null; input.drain(); hero.reset(p); hero.cheer(0, -1, drawn, 0); } }
+  if (cheer && playing) { const was = cheer.t; cheer.t += real; if (!cheer.what && was < Character.ON && cheer.t >= Character.ON) hatsOn(); if (cheer.t > CHEER || (cheer.t > 1.8 && input.skip())) { cheer = null; input.drain(); hero.reset(p); hero.cheer(0, -1, drawn, 0); } }
   const frozen = !!shot && !shot.live || !!cheer;
   const dt = playing && !frozen ? real * settings.timeScale * (hitStop > 0 ? 0.06 : 1) : 0;
   if (playing && frozen) a?.idle(real);
@@ -671,12 +692,12 @@ function hud() {
   const how = input.device === 'touch' ? '' : input.device === 'gamepad' ? 'A' : 'Space'; if (how !== reel) { reel = how; $('skipKey').textContent = how; $('skipKey').hidden = !how; }
   ui.talk(k);
 }
-if (rules.free) $('menuText').textContent = 'Three hubs, a dozen or more golden hats in each. Every hub and boss is open: start anywhere.';
-if (input.device === 'touch') $('menuText').textContent += ' Left thumb moves, right thumb looks.';
+$('menuText').textContent = rules.free ? 'Go anywhere you like. The first two bosses are waiting already; the Vulture wants to see five hats.' : 'Find any five hats in a hub to open the way to its boss.';
+dress(title.hero); list.reset();
 showBest();
 requestAnimationFrame(frame);
 
 // A handle for automated playtests and console tinkering.
-const handle = { camera, input, tuning, settings, hero, progress, setPlaying, startCourse, goHub, update, skipShots: () => { shots = []; cheer = null; near = 0; hero.cheer(0, -1, drawn, 0); cut(); back = 1; struck?.dispose(); struck = null; }, roll, cut, draw };
+const handle = { camera, title, list, input, music, sound, tuning, settings, hero, progress, setPlaying, startCourse, goHub, update, skipShots: () => { shots = []; cheer = null; near = 0; hero.cheer(0, -1, drawn, 0); cut(); back = 1; struck?.dispose(); struck = null; }, roll, cut, draw };
 Object.defineProperties(handle, { game: { get: () => game }, view: { get: () => view }, fx: { get: () => fx }, fading: { get: () => fadeAt }, shots: { get: () => shots.length }, cheering: { get: () => !!cheer }, film: { get: () => film } });
 Object.assign(window, { gym: handle });

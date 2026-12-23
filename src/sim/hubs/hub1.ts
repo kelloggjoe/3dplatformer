@@ -6,14 +6,18 @@ import { Bull } from './bull';
 import { canyon } from './hub1b';
 import { EAST, HubKit, NORTH, tube, V, WEST } from './kit';
 import { lessons } from './lessons';
+import { well } from './well';
 
 /** Corral, fuel stop, a truck on its side: x0, z0, x1, z1, height. All of it off the beaten track. */
 export const LITTER: [number, number, number, number, number][] = [
   [-47, 31, -31, 31.4, 1.5], [-31.4, 31.4, -31, 46, 1.5], [-41.4, 37, -38, 39, 1.9], [-37.4, 41, -35.4, 44, 1.9],
   [41.6, 40, 43.2, 41.2, 2.5], [38.6, 41.6, 40.2, 42.8, 2.5], [-13.6, -31.6, -8.6, -28.8, 2.1],
   // Poles, and a cactus or two.
-  ...[[-9.4, 17.4], [8.4, 13.4], [9.4, -5.6], [-14.4, -1.6], [27.5, -8], [27.5, 11], [26.5, 31], [-44.6, 27], [37.4, 45.6], [47.4, 30], [-42.6, -31], [43.6, -30]].map(([x, z]): [number, number, number, number, number] => [x - 0.16, z - 0.16, x + 0.16, z + 0.16, 4.6]),
+  ...[[-9.4, 17.4], [8.4, 13.4], [9.4, -5.6], [-14.4, -1.6], [27.5, -8], [27.5, 11], [26.5, 31], [-44.6, 27], [46.4, 53.4], [47.4, 30], [-42.6, -31], [43.6, -30]].map(([x, z]): [number, number, number, number, number] => [x - 0.16, z - 0.16, x + 0.16, z + 0.16, 4.6]),
 ];
+
+/** Where the yard bulges out over the canyon: x, z, radius. */
+export const YARD: [number, number, number][] = [[-14, 53, 8], [6, 54, 9], [39, 49, 9.5]];
 
 const UP = V(0, 1, 0), X = V(1, 0, 0), spin = new Quaternion();
 
@@ -29,6 +33,9 @@ export function buildHub1(): HubLevel {
   box(-11.5, -4, -34, 40, 0, 40);
   box(-14.6, -4, -34, -11.4, 0, 8.5);
   box(-14.6, -4, 11.5, -11.4, 0, 40);
+  // The yard on the south side, where you start.
+  box(-19, -4, 39.9, 47, 0, 57);
+  for (const [x, z, r] of YARD) pillar(x, 0, z, r, 4, 14);
   for (const [x, z, r] of [[-34, 34, 15], [33, 33, 17], [34, -26, 13], [-32, -26, 14]]) pillar(x, 0, z, r, 4, 12);
 
   // Saloon with a porch, bank, general store, stable. Every roof can be stood on.
@@ -41,7 +48,7 @@ export function buildHub1(): HubLevel {
   k.paint('clear');
   for (const [x0, z0, x1, z1, h] of LITTER) box(x0, 0, z0, x1, h, z1);
   spring(5, 0, -8, 8.5);
-  k.guide(V(-5.6, 0, 32.4), 0.9);
+  k.guide(V(-6, 0, 47.6), 0.75);
   // A ring between the big roofs, for the fun of it as much as the shortcut.
   k.hook(15.5, 12.4, 9.6);
 
@@ -82,8 +89,6 @@ export function buildHub1(): HubLevel {
   // ───────────── Closing Time ─────────────
   {
     launcher(V(33, 0, 9), V(70, 18, -45), 8, 1.8, 0);
-    // Dots in the air from the pad to the top of the hill, so the way up can be seen from town.
-    k.prop('trail', V(0, 0, 0)).path = Array.from({ length: 9 }, (_, i) => { const t = i / 8; return V(33 + 37 * t, 1 + 17.5 * t + 4 * 11 * t * (1 - t), 9 - 54 * t); });
     k.paint('rock'); box(61, 14, -54, 81, 18, -36); k.paint('road');
     k.road([V(71, 18, -37), V(71, 17.4, -30), V(74, 14.6, -16), V(82, 11.4, -2), V(82, 8.6, 14), V(72, 6.4, 28), V(65, 4.2, 42), V(65, 4.8, 50)], 5);
     // Posts to steer around.
@@ -185,24 +190,15 @@ export function buildHub1(): HubLevel {
     });
   }
 
-  // ───────────── The Dry Well (secret) ─────────────
+  well(k);
+
+  // ───────────── Fallen Off a Wagon ─────────────
+  // A shelf under the lip of the yard, right behind the shed. Nobody looks over the edge.
   {
-    k.paint('timber');
-    for (const [x0, z0, x1, z1] of [[-15, 8, -11, 8.5], [-15, 11.5, -11, 12], [-15, 8.5, -14.5, 11.5], [-11.5, 8.5, -11, 11.5]]) {
-      box(x0, -9.5, z0, x1, 1, z1);
-    }
-    k.paint('rock');
-    // A cellar, a crawl, and a balcony under the edge of town.
-    box(-26, -15.5, 3, -8, -14, 17);
-    box(-26, -14, 3, -8, -9.5, 4); box(-26, -14, 16, -8, -9.5, 17); box(-9, -14, 4, -8, -9.5, 16);
-    box(-26, -9.5, 3, -15, -8.5, 17); box(-11, -9.5, 3, -8, -8.5, 17); box(-15, -9.5, 3, -11, -8.5, 8); box(-15, -9.5, 12, -11, -8.5, 17);
-    box(-26, -14, 4, -25, -9.5, 9); box(-26, -14, 11, -25, -9.5, 16); box(-26, -12.85, 9, -25, -9.5, 11);
-    box(-36, -15.5, 8, -26, -14, 12); box(-36, -14, 8, -26, -11, 9); box(-36, -14, 11, -26, -11, 12); box(-36, -12.85, 9, -26, -11, 11);
-    box(-50, -15.5, 4, -36, -14, 16);
-    spring(-46, -14, 7, 17);
-    k.hat({ id: 'well', name: 'The Dry Well', secret: true, hint: 'There has been no water in that well for years. So what is down there?', solve: 'Jump into the well by the store, crouch through the crawl space and walk out onto the balcony under the town. One crate there is falling apart: jump on top and ground pound it. The spring takes you home.' },
-      V(-47, -12.7, 13), V(-47, -14, 9.4));
-    k.crate(V(-47, -14, 13), 2.4, k.hats[k.hats.length - 1]); k.crate(V(-43.6, -14, 13.9), 2, undefined, 0.3); k.crate(V(-48.6, -14, 5.6), 2, undefined, -0.2);
+    k.paint('rock'); box(36.6, -9.5, 56.4, 46.4, -8, 64);
+    const hat = k.hat({ id: 'stash', name: 'Fallen Off a Wagon', secret: true, hint: 'Somebody backed a wagon up to the edge of the yard, and lost part of the load. It didn\'t fall far.', solve: 'Walk round behind the shed at the east end of the yard and look over the edge. Drop to the shelf below and ground pound the cracked crate.' }, V(43.6, -6.7, 61), V(41, 0, 55));
+    k.crate(V(43.6, -8, 61), 2.4, hat, 0.12); k.crate(V(40.6, -8, 62.2), 1.8, undefined, 0.5); k.crate(V(44.4, -8, 58.4), 1.6, undefined, -0.2);
+    launcher(V(38.2, -8, 60.4), V(31, 0.2, 53), 4, 1.5, WEST);
   }
 
   // ───────────── Spurs Required (secret, boots) ─────────────
@@ -250,7 +246,7 @@ export function buildHub1(): HubLevel {
   way.hidden = true;
   const rematch = k.stake(V(-7, 8, -90), (a) => a.begin(), false, 'gong');
   return k.finish({
-    index: 0, name: 'The Golden Frontier', spawn: V(0, 0, 36), spawnFacing: NORTH, killY: -30, boss,
+    index: 0, name: 'The Golden Frontier', spawn: V(0, 0, 55), spawnFacing: NORTH, killY: -30, boss,
     arena: { pos: c, radius: R - 2.5, name: 'Bull Ring', zoom: 13.5 },
     fence: k.ring(c, R - 0.1), rematch,
     gate: { pos: V(0, 3, -39.5), look: V(5, 6, -14) },
@@ -259,7 +255,7 @@ export function buildHub1(): HubLevel {
     tour: [
       [V(-46, 34, 66), V(4, 4, -10)],
       [V(26, 26, -52), V(0, 9, -96)],
-      [V(-6, 5, 45), V(0, 2, 20)],
+      [V(-7, 6, 66), V(0, 2, 34)],
     ],
   });
 }

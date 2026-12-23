@@ -208,23 +208,41 @@ export class Character {
   private trophy(what: number) {
     if (!this.trophies.length) {
       const gold = new MeshStandardMaterial({ color: 0xffc21f, roughness: 0.25, metalness: 0.25, emissive: 0xff9d00, emissiveIntensity: 0.4 }), band = new MeshStandardMaterial({ color: 0xf0503c, roughness: 0.6 }), hat = new Group();
-      for (const g of hatGeometry()) hat.add(new Mesh(g, gold)); const b = new Mesh(new TorusGeometry(0.352, 0.03, 8, 28).rotateX(Math.PI / 2), band); b.position.y = 0.09; hat.add(b); hat.rotation.x = 0.3;
+      for (const g of hatGeometry()) hat.add(new Mesh(g, gold)); const b = new Mesh(new TorusGeometry(0.352, 0.03, 8, 28).rotateX(Math.PI / 2), band); b.position.y = 0.09; hat.add(b);
       this.trophies = [hat, badge(0), badge(1), badge(2)]; this.prize.add(...this.trophies);
       const p: number[] = []; for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU, r = i % 2 ? 2.1 : 2.7; p.push(0, 0, 0, Math.sin(a - 0.1) * r, Math.cos(a - 0.1) * r, 0, Math.sin(a + 0.1) * r, Math.cos(a + 0.1) * r, 0); }
       this.rays.geometry.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); this.rays.frustumCulled = false; this.root.add(this.prize, this.rays);
     }
     this.trophies.forEach((o, i) => { o.visible = i === what; });
   }
-  /** Everything stops, he turns to you and holds it up. `what` is 0 for a hat, 1 to 3 for a patch. `t` in seconds, or below 0 to put it away. */
+  /** Everything stops and he turns to you. A patch (`what` 1 to 3) he holds up; a hat (0) goes straight on over the one he's wearing. `t` in seconds, or below 0 to put it away. */
   cheer(dt: number, t: number, at: Vector3, yaw: number, what = 0) {
     if (t < 0) { this.prize.visible = this.rays.visible = false; return; }
-    this.trophy(what);
+    this.trophy(what); if (!what) return this.crown(dt, t, at, yaw);
     // Down, round, and up on his toes.
-    const dip = Math.sin(clamp(t / 0.3, 0, 1) * Math.PI), up = clamp((t - 0.24) / 0.24, 0, 1), e = 1 + 1.9 * (up - 1) ** 3 + 0.9 * (up - 1) ** 2, turn = (1 - clamp(t / 0.46, 0, 1)) ** 2 * TAU, hop = Math.sin(clamp((t - 0.24) / 0.4, 0, 1) * Math.PI) * 0.45, beat = t > 1.2 ? Math.max(0, Math.sin((t - 1.2) * 9)) * Math.exp(-(t - 1.2) * 2.6) : 0;
+    const dip = Math.sin(clamp(t / 0.3, 0, 1) * Math.PI), up = clamp((t - 0.24) / 0.24, 0, 1), e = 1 + 1.9 * (up - 1) ** 3 + 0.9 * (up - 1) ** 2, turn = (1 - clamp(t / 0.46, 0, 1)) ** 2 * TAU, hop = Math.sin(clamp((t - 0.24) / 0.4, 0, 1) * Math.PI) * 0.45, beat = t > 1.2 ? Math.max(0, Math.sin((t - 1.2) * 9)) * Math.exp(-(t - 1.2) * 3) : 0;
     this.act({ at: [at.x, at.y + hop, at.z], yaw: yaw + turn, tilt: [-0.1 * e, 0, 0.09 * e], head: [-0.12 * e, 0, -0.14 * e], drop: -0.26 * dip - beat * 0.05, squash: 1 + e * 0.05 - dip * 0.12 + beat * 0.05,
       H: [[-0.36 - 0.02 * e, -0.05 + 0.95 * e, 0.12], [0.42 + 0.03 * e, -0.02 + 0.03 * e, 0.06]], F: [[-0.16, -0.68, 0.02], [0.16 + 0.06 * e, -0.68 + 0.2 * e, 0.02 - 0.16 * e]], wind: 2 }, dt);
-    const s = Math.max(0.001, e); this.prize.visible = true; this.prize.position.set(-0.4, 1.72 + (e - 1) * 0.3 + beat * 0.12, 0.14); this.prize.scale.setScalar((what ? 0.6 : 0.72) * (0.35 + 0.65 * s)); this.prize.rotation.set(0, Math.sin(t * 2.2) * 0.35, 0.1);
+    const s = Math.max(0.001, e); this.prize.visible = true; this.prize.position.set(-0.4, 1.72 + (e - 1) * 0.3 + beat * 0.12, 0.14); this.prize.scale.setScalar(0.6 * (0.35 + 0.65 * s)); this.prize.rotation.set(0, Math.sin(t * 2.2) * 0.35, 0.1);
     this.rays.visible = up > 0; this.rays.position.set(-0.4, 1.85, -0.75); this.rays.rotation.z = t * 0.6; this.rays.scale.setScalar(s * 0.8);
+  }
+  /** When the new hat comes down on the old one, in step with the jingle's last note. */
+  static readonly ON = 1.2;
+  /** Tossed up spinning, caught by the brim in both hands, jammed down over the old one. Then a finger along the brim. */
+  private crown(dt: number, t: number, at: Vector3, yaw: number) {
+    const smooth = (a: number, b: number) => { const k = clamp((t - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); }, ON = Character.ON;
+    const crouch = Math.sin(clamp(t / 0.32, 0, 1) * Math.PI), turn = (1 - clamp(t / 0.46, 0, 1)) ** 2 * TAU, lift = smooth(0.2, 0.5), slam = clamp((t - ON + 0.13) / 0.13, 0, 1) ** 2, on = t >= ON, u = Math.max(0, t - ON), ring = on ? Math.exp(-u * 7) * Math.cos(u * 26) : 0, tip = smooth(ON + 0.38, ON + 0.62);
+    // Rising on his toes with it held high, then everything goes into the push.
+    const high = lift * (1 - slam), toes = smooth(0.62, ON - 0.13) * (1 - slam) * 0.14, brim = 0.9 + 0.44 * high, wide = 0.52 + 0.08 * high;
+    const R: P3 = [-wide + 0.02 * tip, brim * Math.max(lift, 0.02) - 0.06 * ring + 0.02 * tip, 0.1 + 0.16 * high + 0.15 * tip], L: P3 = [wide - 0.08 * tip, (brim - 0.06 * ring) * lift * (1 - tip) - 0.1 * tip, 0.1 + 0.16 * high];
+    this.act({ at: [at.x, at.y + toes, at.z], yaw: yaw + turn, tilt: [-0.05 * high, 0, 0.1 * tip], head: [-0.22 * high + 0.12 * ring + 0.06 * tip, 0, -0.16 * tip], drop: -0.24 * crouch - 0.16 * ring * (on ? 1 : 0), squash: 1 + 0.07 * toes / 0.14 - 0.12 * crouch - 0.26 * ring,
+      H: [R, L], F: [[-0.16, -0.68, 0.02], [0.16 + 0.06 * tip, -0.68 + 0.02 * tip, 0.02]], wind: on ? 6 * Math.exp(-u * 2.5) : 2 }, dt);
+    // Where it sits: over the crown, a touch cocked, brim on brim.
+    this.root.updateMatrixWorld(true); tmp.set(0, 0.42, 0); this.head.localToWorld(tmp); this.root.worldToLocal(tmp);
+    const p = this.prize, toss = smooth(0.12, 0.5); p.visible = true; p.scale.setScalar(0.9 * (0.3 + 0.7 * toss));
+    p.position.set(tmp.x * slam, tmp.y + (0.62 * toss + Math.sin(toss * Math.PI) * 0.5) * (1 - slam) + 0.1 * Math.max(0, ring), tmp.z * slam + 0.05 * (1 - slam));
+    p.rotation.set((-0.1 + 0.3 * high) + this.head.rotation.x * slam, (1 - smooth(0.12, 0.62)) * TAU * 1.5, (0.06 + 0.12 * ring) * slam + this.head.rotation.z * slam);
+    this.rays.visible = on; this.rays.position.set(0, 1.5, -0.8); this.rays.rotation.z = t * 0.6; this.rays.scale.setScalar(1.1 * (1 - Math.exp(-u * 11)) + 0.0001);
   }
 
   /** On film: put exactly where the script says. */
