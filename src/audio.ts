@@ -146,6 +146,11 @@ export class Sound {
       case 'boom': this.tone(120, 24, 0.8, 1, 'sine'); this.noise(900, 50, 0.7, 1.4, 0.4); break;
       // Recorded: the bosses, and what they do to you.
       case 'begin': case 'windup': case 'horn': case 'boost': case 'charge': case 'hurt': case 'lose': case 'screech': case 'wind': case 'bossHit': case 'bossStun': case 'crumble': this.sample(type === 'crumble' ? 'bossStun' : type); break;
+      // Forty dry peas in a tin, and a boiler letting go.
+      case 'rattle': for (let i = 0; i < 16; i++) this.noise(5200 + (i % 2) * 1500, 4200, 0.035, 0.1 + 0.32 * Math.sin((i / 15) * Math.PI), 3, i * 0.052); break;
+      case 'hiss': this.noise(6200, 2600, 0.55, 0.55, 0.9); this.noise(2400, 900, 0.4, 0.3, 0.7, 0.05); this.tone(70, 44, 0.5, 0.3, 'sawtooth'); break;
+      case 'ship': this.noise(120, 460, 4.8, 0.9, 0.5); this.noise(300, 90, 2, 0.8, 0.5, 4.6); this.tone(38, 74, 5.6, 0.5, 'sawtooth'); this.tone(57, 111, 5.6, 0.25, 'triangle'); break;
+      case 'board': this.tone(392, 392, 0.14, 0.16, 'triangle'); this.tone(523, 523, 0.14, 0.16, 'triangle', 0.13); this.tone(784, 784, 0.4, 0.18, 'triangle', 0.26); this.noise(500, 180, 0.9, 0.35, 0.8, 0.1); break;
       case 'poof': this.noise(1400, 200, 0.5, 0.7); break;
       case 'leave': this.tone(262, 784, 1.4, 0.25, 'triangle'); break;
       // ── People ──

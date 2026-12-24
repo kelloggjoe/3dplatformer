@@ -10,7 +10,7 @@ export function depart(now = true) {
   if (now) { e.remove(); shown = null; } else { e.classList.add('out'); timers.push(window.setTimeout(() => depart(), 520)); }
 }
 
-/** Every hub says its own name: a brand on the Frontier, the departures board at Sunport, neon on the Strip. */
+/** Every hub says its own name: a brand on the Frontier, the departures board at Sunport, neon on the Strip, and stencilled on the hull of the ship. */
 export function arrive(hub: number, hold: number, click: (n: number) => void = () => {}) {
   depart();
   const root = shown = el('div', `h${hub}`), name = HUB_NAMES[hub], calm = matchMedia('(prefers-reduced-motion: reduce)').matches; root.id = 'arrive'; root.setAttribute('role', 'status'); root.setAttribute('aria-label', name);
@@ -26,6 +26,10 @@ export function arrive(hub: number, hold: number, click: (n: number) => void = (
     });
     // Settled, but never quite still: now and then a flap slips and finds its place again.
     const cells = [...root.children] as HTMLElement[], last = 380 + (5 + (cells.length - 1) * 3) * 78; if (!calm) for (let j = 0; j < 8; j++) { const i = (j * 5 + 2) % cells.length, c = big.replace(/ /g, '')[i]; for (let k = 0; k < 3; k++) timers.push(window.setTimeout(() => { cells[i].textContent = k === 2 ? c : reel[(i + j * 3 + k * 5) % 12]; cells[i].classList.remove('flip'); void cells[i].offsetWidth; cells[i].classList.add('flip'); }, last + 520 + j * 640 + k * 90)); }
+  } else if (hub === 3) {
+    // Sprayed through a stencil between two hazard bars, one letter at a time.
+    const bar = (c: string) => root.append(el('i', c)), row = el('div'); bar('top'); root.append(row); bar('low');
+    letters(row, big, (e, i) => { e.style.setProperty('--i', String(i)); if (!calm) timers.push(window.setTimeout(() => click(i % 3 ? 0 : 1), 420 + i * 62)); });
   } else {
     const top = el('small'), main = el('div'); root.append(top, main);
     const set = (e: HTMLElement, i: number) => { e.style.setProperty('--i', String(i)); e.style.setProperty('--d', `${((i * 7) % 11) * 0.085}s`); };

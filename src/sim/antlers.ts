@@ -39,10 +39,17 @@ export const MEETINGS: Line[][] = [
     { mood: 'shifty', text: 'All right, they\'re sleigh bells! It\'s seasonal work! One big night a year, and there\'s nowhere to rehearse!' },
     { mood: 'give', text: 'Take it. Last patch. You\'ve got the set, and I\'ve got to go and find a fourth bin.' },
   ],
+  [
+    { mood: 'startle', text: 'We\'re in SPACE! How are you HERE?' },
+    { mood: 'huff', text: 'I counted to a hundred. I moved off the planet. I did everything right.' },
+    { mood: 'shifty', text: 'No, I haven\'t got another patch. I\'ve got one bell left, and it\'s load-bearing.' },
+    { mood: 'explain', text: 'Go on, then. Go and jump on something. It\'s what you people do.' },
+  ],
 ];
 /** Coming back for more. */
 export const AGAIN: Line[] = [
   { mood: 'huff', text: 'I said you never saw me. You\'re doing it wrong.' },
   { mood: 'huff', text: 'Still a coat rack.' },
   { mood: 'huff', text: 'New rule. You count to a hundred, and I move to another planet.' },
+  { mood: 'huff', text: 'There\'s nowhere further out than this. I\'ve looked.' },
 ];

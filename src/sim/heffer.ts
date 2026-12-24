@@ -8,6 +8,7 @@ export const HELLO: Line[][] = [
   [{ mood: 'look', text: 'Mm. A hat with legs. Alex Heffer. I\'m a cow.' }, { mood: 'muse', text: 'I know where every golden hat is. I\'ll tell you, too. Just not so you\'d understand it.' }],
   [{ mood: 'look', text: 'You made it to the sea. I walked. Don\'t ask me how.' }],
   [{ mood: 'look', text: 'Bright here at night. Nobody will let me graze. It\'s all carpet.' }],
+  [{ mood: 'look', text: 'You found everything, so they gave you a spaceship. I found a corridor. We\'re both here.' }],
 ];
 /** One riddle for each hat. */
 export const RIDDLES: Record<string, string> = {
@@ -55,6 +56,18 @@ export const RIDDLES: Record<string, string> = {
   die: 'By the west wall there\'s a die that hates being sat on. Go on, sit on it.',
   jalopy: 'Down on the street there\'s a car that\'s been running since before I was born. Somebody ought to put it out of its misery.',
   eye: 'He had his own portrait done on the pavement. It\'s got something in its eye. Be heavy about it.',
+  ring: 'High up, the walls have a road on them. It stops in the middle, like most of my sentences.',
+  walk: 'There\'s a rail that leaves the ship. I followed it once. It\'s quiet out there. You\'ll want to come back in.',
+  works: 'See the old freighter, up on its chains? All of it is on the way there. All of it.',
+  sling: 'The crane still works. Nobody has told it the crew went home. Two rings, two crates, one ring.',
+  stacks: 'Two stacks of boxes, face to face, not speaking. Run between them. Hold a ring at the end.',
+  redeye: 'The left lane in the cargo bay is an overnight service. It doesn\'t stop, so you mustn\'t either.',
+  pilot: 'Four burners take turns being polite. Be on each one while it\'s talking.',
+  spokes: 'The reactor has arms, and it\'s always turning round to look for you. Duck. I would, if I had the neck for it.',
+  meltdown: 'Behind the red switch there\'s a door with no patience at all. Everything in between is on fire. Good luck.',
+  chute: 'Something round got on at the last stop without a ticket. It\'s at the top of the rubbish chute, warming up.',
+  duct: 'Under the floor there\'s a passage that blinks. It blinks away from you. Keep up with the blink.',
+  press: 'There\'s a cupboard down there that closes on people. The way out is up. Be thin.',
   neon: 'A very tall man is waving at you. It would be rude not to take his hand.',
 };
 /** When there's nothing left to find. */

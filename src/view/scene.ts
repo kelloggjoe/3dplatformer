@@ -10,10 +10,12 @@ import { City, coat } from './city';
 import { LEVELS, type Quality } from '../quality';
 import { Detail } from './detail';
 import { Frontier } from './frontier';
-import { parting, who } from './paint';
+import { cel, parting, who } from './paint';
 import { scuffs } from './scuffs';
 import { slice } from './slice';
 import type { Stage } from './stage';
+import { Ship, T } from './ship';
+import { grille } from './shipyard';
 import { SEA, Sunport } from './sunport';
 import { PropsView, starShape } from './props';
 
@@ -158,7 +160,7 @@ export class SceneView {
     this.renderer.toneMapping = THREE.NoToneMapping;
     const s = this.scene;
     const hub = 'boss' in level ? (level as HubLevel) : null;
-    const stage: Stage | null = this.stage = hub?.index === 2 ? new City(hub) : hub?.index === 1 ? new Sunport(hub) : hub?.index === 0 ? new Frontier(hub) : null;
+    const stage: Stage | null = this.stage = hub?.index === 3 ? new Ship(hub) : hub?.index === 2 ? new City(hub) : hub?.index === 1 ? new Sunport(hub) : hub?.index === 0 ? new Frontier(hub) : null;
     if (this.stage && hub!.index < 2) parting(this.stage.root);
     s.fog = stage?.fog ?? new THREE.Fog(C.haze, 60, 210);
 
@@ -245,7 +247,7 @@ export class SceneView {
       }
     }
     for (const v of level.vents) {
-      const grate = new THREE.Mesh(new THREE.CylinderGeometry(v.radius, v.radius + 0.15, 0.06, 40), base);
+      const grate = new THREE.Mesh(new THREE.CylinderGeometry(v.radius, v.radius + 0.15, 0.06, 40), hub?.index === 3 ? [cel(T.mustard), cel(0xffffff, { map: grille() }), base] : base);
       grate.position.copy(v.pos).y += 0.03;
       grate.receiveShadow = true;
       const air = new THREE.Mesh(new THREE.CylinderGeometry(v.radius, v.radius * 0.9, v.height, 40, 1, true), this.airMat);

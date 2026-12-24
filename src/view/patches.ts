@@ -4,6 +4,8 @@ type X = CanvasRenderingContext2D;
  * Drawn from scratch in each club's colours and spirit: the drifter's own needlework, not anybody's trademark.
  */
 export const TEAMS = ['Bronx baseball patch', 'Queens baseball patch', 'Garden basketball patch', 'Broadway hockey patch', 'Big Blue football patch', 'Gang Green football patch'];
+/** What's on the hat, hub by hub: three clubs, and one from a lot further out. */
+export const HATS = [...TEAMS.slice(0, 3), 'Rattlesnake patch'];
 const TAU = Math.PI * 2, FONT = '"Barlow Condensed", "Arial Narrow", Impact, sans-serif';
 
 /** Slab letters with an outline all round, `w` wide however the font comes out. */
@@ -70,6 +72,15 @@ const DRAW: ((x: X) => void)[] = [
     oval(1, '#f6f4ee'); oval(0.93, '#125740'); poly(x, '#f6f4ee', 30, 44, 60, 40, 32, 18, 24, 18); poly(x, '#f6f4ee', 34, 52, 58, 50, 45, 63, 37, 63); poly(x, '#f6f4ee', 16, 48, 28, 46, 18, 32, 11, 34);
     football(x, 52, 45, 36, 11, -0.06, '#f6f4ee', '#125740'); word(x, 'NEW YORK', 52, 75, 16, 46, '#f6f4ee', '#125740', 4);
     x.strokeStyle = '#f6f4ee'; x.lineWidth = 2.4; x.lineCap = 'round'; for (const [a, b, y] of [[8, 14, 55], [12, 24, 61]]) { x.beginPath(); x.moveTo(a, y); x.lineTo(b, y); x.stroke(); }
+  },
+  // Mustard and teal: a snake coiled round a planet, for the bonus ship.
+  (x) => {
+    disc(x, 49, '#d79a2b'); disc(x, 44, '#123f47'); for (const [a, b, r] of [[22, 30, 1.6], [78, 24, 2], [84, 60, 1.4], [16, 62, 1.8], [62, 13, 1.4]]) disc(x, r, '#f6ead0', a, b);
+    disc(x, 19, '#b0412a', 50, 52); x.strokeStyle = '#7e2a20'; x.lineWidth = 4; x.beginPath(); x.moveTo(33, 47); x.lineTo(67, 47); x.moveTo(33, 58); x.lineTo(66, 58); x.stroke();
+    const snake = (c: string, w: number) => { x.strokeStyle = c; x.lineWidth = w; x.lineCap = 'round'; x.beginPath(); x.moveTo(21, 72); x.bezierCurveTo(40, 90, 86, 74, 78, 58); x.bezierCurveTo(72, 46, 26, 60, 22, 44); x.bezierCurveTo(20, 30, 44, 26, 58, 27); x.stroke(); };
+    snake('#0b272c', 14); snake('#e9b44a', 9.5); x.setLineDash([3, 8]); snake('#8a4a18', 5); x.setLineDash([]);
+    disc(x, 8.5, '#0b272c', 63, 27); disc(x, 6.5, '#e9b44a', 63, 27); disc(x, 1.8, '#0b272c', 65, 25); x.strokeStyle = '#d8402c'; x.lineWidth = 1.8; x.beginPath(); x.moveTo(69, 28); x.lineTo(76, 29); x.moveTo(76, 29); x.lineTo(79, 27); x.moveTo(76, 29); x.lineTo(79, 32); x.stroke();
+    x.fillStyle = '#f6ead0'; for (const [a, b] of [[18, 69], [13, 66], [9, 62]]) { x.beginPath(); x.roundRect(a, b, 6, 7, 2); x.fill(); }
   },
 ];
 export function teamArt(x: X, i: number) {

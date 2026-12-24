@@ -1,12 +1,14 @@
 import carrionCall from './music/carrion-call.mp3?inline';
+import diamondback from './music/diamondback.mp3?inline';
 import houseEdge from './music/house-edge.mp3?inline';
 import longhornLaw from './music/longhorn-law.mp3?inline';
 import platformSeven from './music/platform-seven.mp3?inline';
 import ringsAtNoon from './music/rings-at-noon.mp3?inline';
 import rushHourRiot from './music/rush-hour-riot.mp3?inline';
+import longHaul from './music/the-long-haul.mp3?inline';
 
 /** For each hub, its own theme and its boss's. */
-const SONGS = [[ringsAtNoon, longhornLaw], [platformSeven, rushHourRiot], [houseEdge, carrionCall]];
+const SONGS = [[ringsAtNoon, longhornLaw], [platformSeven, rushHourRiot], [houseEdge, carrionCall], [longHaul, diamondback]];
 /** Every file is one minute that loops, with a little of its own end before it and its own start after, so a decoder's padding never lands on the join. */
 const LEAD = 0.5, FROM = 0.6, MINUTE = 60;
 

@@ -7,6 +7,9 @@ import { fightTrain } from './boss2';
 import { fightVulture } from './boss3';
 import { hub2, patch2, vent } from './routes2';
 import { hub3, patch3 } from './routes3';
+import { hub4, patch4 } from './routes4';
+import { fightSnake } from './boss4';
+import { DOWN } from '../src/sim/hubs/dropship';
 import type { Bull } from '../src/sim/hubs/bull';
 import { STACK } from '../src/sim/hubs/canyon';
 import { fresh, rules } from '../src/sim/adventure';
@@ -19,13 +22,13 @@ afterAll(() => { rules.free = true; });
 
 it('free play opens every hub and hands over the gear, but a boss wants five hats', () => {
   rules.free = true;
-  for (const i of [0, 1, 2]) {
+  for (const i of [0, 1, 2, 3]) {
     const b = new Rider(i); b.wait(0.1);
     expect([b.p.gear.boots, b.p.gear.poncho, b.a.open]).toEqual([i > 0, i > 1, false]);
   }
 });
 
-const ROUTES = [hub1, hub2, hub3];
+const ROUTES = [hub1, hub2, hub3, hub4];
 describe.each(ROUTES.map((r, i) => [i, r] as const))('hub %i', (i, routes) => {
   it.each(Object.keys(routes))('%s can be reached from the front door', (id) => {
     const b = new Rider(i, { bosses: [i > 0 || id === 'spurs', i > 1 || id === 'updraft', false] });
@@ -37,11 +40,11 @@ describe.each(ROUTES.map((r, i) => [i, r] as const))('hub %i', (i, routes) => {
 });
 
 it('the menu knows about every hat', () => {
-  for (const i of [0, 1, 2]) expect([...IDS[i]].sort()).toEqual(new Rider(i).hub.hats.map((h) => h.id).sort());
+  for (const i of [0, 1, 2, 3]) expect([...IDS[i]].sort()).toEqual(new Rider(i).hub.hats.map((h) => h.id).sort());
 });
 
 /** Boot marks promise a wall you can run along: they have to be on one. */
-it.each([0, 1, 2])('hub %i: every scuff is on a wall', (i) => {
+it.each([0, 1, 2, 3])('hub %i: every scuff is on a wall', (i) => {
   const { scuffs, ground } = new Rider(i).hub;
   expect(scuffs.length).toBeGreaterThan(0);
   for (const s of scuffs) for (const u of [0.02, 0.5, 0.98]) {
@@ -52,7 +55,7 @@ it.each([0, 1, 2])('hub %i: every scuff is on a wall', (i) => {
 });
 
 /** A launch ignores what it flies through, so nothing solid may be in the way. */
-it.each([0, 1, 2])('hub %i: every launch pad has a clear flight', (i) => {
+it.each([0, 1, 2, 3])('hub %i: every launch pad has a clear flight', (i) => {
   const count = new Rider(i).hub.launchers.length;
   for (let k = 0; k < count; k++) {
     const b = new Rider(i, { bosses: [i > 0, i > 1, false] }), p = b.p, l = b.hub.launchers[k], from = p.pos.clone(), d = new Vector3(), where = `pad at ${l.pos.toArray().map((v) => v.toFixed(0))}`;
@@ -70,15 +73,15 @@ it.each([0, 1, 2])('hub %i: every launch pad has a clear flight', (i) => {
   }
 }, 20000);
 
-const PATCHES = [patch1, patch2, patch3];
+const PATCHES = [patch1, patch2, patch3, patch4];
 it.each(PATCHES.map((f, i) => [i, f] as const))('hub %i hides a patch that can be reached', (i, f) => {
   const b = new Rider(i, { bosses: [i > 0, i > 1, false] });
   f(b);
   expect(b.a.progress.patches[i]).toBe(true);
 });
 
-describe.each([0, 1, 2])('the boss gate in hub %i', (i) => {
-  const ids = () => new Rider(i).hub.hats.map((h) => h.id), before = [i > 0, i > 1, false];
+describe.each([0, 1, 2, 3])('the boss gate in hub %i', (i) => {
+  const ids = () => new Rider(i).hub.hats.map((h) => h.id), before = [i > 0, i > 1, i > 2, false];
   const push = (b: Rider) => { const g = b.hub.gate.pos; b.p.spawn(b.p.pos.clone().set(g.x, 0.2, g.z + 6)); for (let k = 0; k < 480; k++) b.tick({ z: -1, jump: k % 90 === 0, jumpHeld: k % 90 < 40 }); return b.p.pos.z - g.z; };
   it.each([0, 4])('stays shut with %i hats, even if the boss was beaten once', (n) => {
     for (const won of [false, true]) {
@@ -209,6 +212,58 @@ describe('the Vulture', () => {
   });
 });
 
+const five4 = ['ring', 'walk', 'works', 'sling', 'stacks'];
+const toSnake = () => {
+  const b = new Rider(3, { bosses: [true, true, true], hats: [...five4] });
+  b.path([-3, 0], [-12, -10], [-12, -36], [0, -60]); b.go(0, -86, () => b.p.state === 'fling');
+  b.waitFor(() => b.a.mode === 'fight');
+  return b;
+};
+describe('the Diamondback', () => {
+  it('can be beaten without a scratch, leaves the spurs, and the ending is not played again', () => {
+    const b = toSnake();
+    fightSnake(b);
+    console.log('snake', b.a.fightTime.toFixed(1), 's, hearts', b.a.hearts);
+    expect([b.a.mode, b.a.hearts, b.a.losses]).toEqual(['won', 3, 0]);
+    b.waitFor(() => b.p.grounded); const g = b.hub.gear.prop; b.wait(1); b.go(g.pos.x, g.pos.z, () => !g.on); b.wait(2);
+    expect(g.on).toBe(false); expect(b.a.mode).not.toBe('gone'); expect(b.a.progress).toMatchObject({ bosses: [true, true, true, true], done: false });
+  });
+  it('can beat you, and lets you go again at once', () => {
+    const b = toSnake();
+    for (let i = 0; i < 120 * 90 && !b.a.losses; i++) b.tick({});
+    expect(b.a.losses).toBe(1);
+    expect([b.a.mode, b.a.hearts]).toEqual(['fight', 3]);
+    fightSnake(b);
+    expect(b.a.mode).toBe('won');
+  });
+});
+
+/** Everything found: the ride comes down, and takes you when you walk up the ramp. */
+describe('the dropship', () => {
+  const golds = { hats: IDS.slice(0, 3).flat(), patches: [true, true, true], met: [1, 2, 3] };
+  const ride = (b: Rider) => {
+    const d = b.hub.dock!, S = Math.sin(d.yaw), C = Math.cos(d.yaw); b.p.spawn(d.pos.clone().add(new Vector3(-S * 12, 0.1, -C * 12)), d.yaw); b.wait(0.3);
+    for (let n = 0; n < 120 * 6 && !b.a.away; n++) b.tick({ x: S, z: C });
+    return b.a.away;
+  };
+  it.each([0, 1, 2])('stays away from hub %i while anything is missing', (i) => {
+    const b = new Rider(i); Object.assign(b.a.progress, structuredClone(golds)); b.a.progress.hats.pop(); b.wait(4);
+    expect(b.hub.dock!.state).toBe('away'); expect(ride(b)).toBe(false);
+  });
+  it.each([0, 1, 2])('lands in hub %i, waits for a quiet moment, and takes you aboard', (i) => {
+    const b = new Rider(i, { bosses: [true, true, true] }); Object.assign(b.a.progress, structuredClone(golds)); b.a.quiet = false; b.wait(3); expect(b.hub.dock!.state).toBe('away');
+    b.a.quiet = true; b.wait(1.5); expect(b.hub.dock!.state).toBe('landing'); b.wait(DOWN + 2.5); expect(b.hub.dock!.state).toBe('down');
+    expect(ride(b)).toBe(true); expect(b.a.progress.ship).toBe(true);
+    // And every time after that it is simply there.
+    const again = new Rider(i, { bosses: [true, true, true] }); again.a.progress.ship = true; again.wait(0.2); expect(again.hub.dock!.state).toBe('down'); expect(ride(again)).toBe(true);
+  });
+  it.each([0, 1, 2])('leaves nobody inside it in hub %i', (i) => {
+    const b = new Rider(i, { bosses: [true, true, true] }), d = b.hub.dock!; Object.assign(b.a.progress, structuredClone(golds)); b.p.spawn(d.pos.clone().setY(d.pos.y + 0.1), 0); b.wait(DOWN + 2.4);
+    const from = b.p.pos.clone(); for (let n = 0; n < 60; n++) b.tick({ x: -Math.sin(d.yaw), z: -Math.cos(d.yaw) }); expect(b.p.pos.distanceTo(from)).toBeGreaterThan(2);
+  });
+  it('is waiting in the ship to take you home', () => { const b = new Rider(3); b.wait(0.2); expect(ride(b)).toBe(true); });
+});
+
 /** Random play from every hat's doorstep: nothing breaks, and you can always walk away. */
 describe.each(ROUTES.map((_, i) => i))('hub %i under random play', (i) => {
   it.each([1, 2, 3])('never leaves the player stuck, seed %i', (seed) => {
@@ -254,7 +309,7 @@ it('the Dry Well has no way out through its walls', () => {
 /** Ways of cheating a fight, or being cheated by one, that have been closed off. */
 describe('boss fights stay honest', () => {
   const inFight = (i: number) => {
-    const b = i === 1 ? toTrain() : i === 2 ? toBird() : new Rider(0, { hats: [...five] });
+    const b = i === 1 ? toTrain() : i === 2 ? toBird() : i === 3 ? toSnake() : new Rider(0, { hats: [...five] });
     if (i === 0) { b.path([0, 20], [0, -30], [0, -70]); b.go(0, -90, () => b.a.mode === 'fight'); }
     return b;
   };
@@ -264,7 +319,7 @@ describe('boss fights stay honest', () => {
     for (let n = 0; n < 120 * secs && !b.a.losses; n++) { const x = p.pos.x - c.x, z = p.pos.z - c.z, d = Math.hypot(x, z) || 1, k = (r - d) * 0.5, X = z / d + (x / d) * k, Z = -x / d + (z / d) * k, l = Math.hypot(X, Z); b.tick({ x: X / l, z: Z / l }); }
     return b.a.losses ? 3 : 3 - b.a.hearts;
   };
-  it.each([[0, 12], [1, 10], [2, 5.5]])('boss %i hurts someone who just runs in circles', (i, r) => {
+  it.each([[0, 12], [1, 10], [2, 5.5], [3, 9]])('boss %i hurts someone who just runs in circles', (i, r) => {
     const n = circle(inFight(i), r);
     console.log('circling', i, 'cost', n);
     expect(n).toBeGreaterThan(0);
@@ -293,20 +348,20 @@ describe('boss fights stay honest', () => {
     for (let n = 0; n < 120 * 14 && !b.a.losses; n++) { b.tick({ x: 1, z: -0.4, jump: n % 60 === 0, jumpHeld: true }); if (b.p.grounded) top = Math.max(top, b.p.pos.y - c.y); }
     expect(top).toBeLessThan(2.5);
   });
-  it.each([0, 1, 2])('boss %i: starting over puts you at the start with everything reset', (i) => {
+  it.each([0, 1, 2, 3])('boss %i: starting over puts you at the start with everything reset', (i) => {
     const b = inFight(i);
     b.wait(5); for (let n = 0; n < 60; n++) b.tick({ x: 1 });
     b.a.retry();
     expect([b.a.quick, b.a.hearts, b.hub.boss.hp, b.a.mode]).toEqual([true, 3, 3, 'fight']);
     expect(b.p.pos.distanceTo(b.hub.boss.start)).toBeLessThan(0.1);
   });
-  it.each([0, 1, 2])('boss %i: the reward waits if you leave without it', (i) => {
+  it.each([0, 1, 2, 3])('boss %i: the reward waits if you leave without it', (i) => {
     const b = inFight(i), g = b.hub.gear.prop;
     b.a.win(); b.a.home(); b.wait(1);
     expect(g.on).toBe(true);
     b.p.spawn(g.pos.clone().setY(g.pos.y - 0.9), 0); b.wait(0.2);
     expect(g.on).toBe(false);
-    if (i < 2) expect(b.p.gear[i ? 'poncho' : 'boots']).toBe(true); else expect(b.a.progress.done).toBe(true);
+    if (i < 2) expect(b.p.gear[i ? 'poncho' : 'boots']).toBe(true); else expect(b.a.progress.done).toBe(i === 2);
   });
 });
 
@@ -332,12 +387,14 @@ describe('each lesson needs its own move', () => {
   });
 });
 
+const PROPER = IDS.slice(0, 3);
 describe('the golden prizes', () => {
-  const all = () => ({ ...fresh(), hats: IDS.flat(), patches: [true, true, true], met: [2, 1, 3] });
+  const all = () => ({ ...fresh(), hats: PROPER.flat(), patches: [true, true, true], met: [2, 1, 3] });
+  it('asks for nothing from the bonus hub', () => { const p = { ...all(), hats: PROPER.flat(), patches: [true, true, true, false] }; expect(golden(p).hat).toBe(true); });
   it('gives nothing to begin with', () => expect(golden(fresh())).toEqual({ hat: false, poncho: false }));
   it('gives both for finding everything', () => expect(golden(all())).toEqual({ hat: true, poncho: true }));
   it('gives the poncho for its three patches alone', () => expect(golden({ ...fresh(), met: [1, 2, 3] })).toEqual({ hat: false, poncho: true }));
   it.each([0, 1, 2])('holds both back while a poncho patch is missing in hub %i', (i) => { const p = all(); p.met[i] = 0; expect(golden(p)).toEqual({ hat: false, poncho: false }); });
   it.each([0, 1, 2])('holds the hat back while a hat patch is missing in hub %i', (i) => { const p = all(); p.patches[i] = false; expect(golden(p).hat).toBe(false); });
-  it('holds the hat back for any one missing hat', () => { for (const id of IDS.flat()) expect(golden({ ...all(), hats: IDS.flat().filter((h) => h !== id) }).hat).toBe(false); });
+  it('holds the hat back for any one missing hat', () => { for (const id of PROPER.flat()) expect(golden({ ...all(), hats: PROPER.flat().filter((h) => h !== id) }).hat).toBe(false); });
 });
