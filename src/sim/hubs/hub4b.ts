@@ -29,8 +29,8 @@ export const trial = (k: HubKit, hat: Hat, marks: Mark[], rest: Mark = () => fal
   });
 };
 type Fr = ReturnType<HubKit['frame']>;
-/** Running a wall between two points along a lane. */
-export const ran = (f: Fr, f0: number, f1: number, wide = 5): Mark => (a) => { const [q, s] = f.at(a.p.pos); return a.p.state === 'wallrun' && q > f0 && q < f1 && Math.abs(s) < wide; };
+/** Running a wall between two points along a lane, at the lane's own height: the underdeck is right below the hangar. */
+export const ran = (f: Fr, f0: number, f1: number, wide = 5): Mark => (a) => { const [q, s] = f.at(a.p.pos); return a.p.state === 'wallrun' && q > f0 && q < f1 && Math.abs(s) < wide && Math.abs(a.p.pos.y - f.P(0).y - 8) < 18; };
 /** On a ring, or any of several. */
 export const swung = (...h: Hook[]): Mark => (a) => !!a.p.hook && h.includes(a.p.hook);
 const met = (...d: { home: Vector3 }[]): Mark => (a) => d.some((q) => a.p.pos.distanceTo(q.home) < 3);

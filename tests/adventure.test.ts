@@ -415,6 +415,12 @@ describe('no way round aboard ship', () => {
     const t = b.g.time; b.waitFor(() => b.g.respawns > 0 || b.p.grounded);
     expect(b.g.respawns).toBe(1); expect(b.g.time - t).toBeLessThan(1.5); expect(b.p.pos.y).toBeGreaterThan(35);
   });
+  it('counts no wall run on the containers round Antlers towards the hat underneath', () => {
+    const b = ship(), go = { x: -1, z: 0.25 }; b.p.spawn(b.p.pos.clone().set(-30, 0.1, 18.2), -Math.PI / 2); b.wait(0.1);
+    for (let i = 0; i < 25; i++) b.tick(go);
+    b.tick({ ...go, jump: true, jumpHeld: true }); let ran = 0; for (let i = 0; i < 150; i++) { b.tick({ ...go, jumpHeld: true }); if (b.p.state === 'wallrun') ran++; expect(b.hub.hats.every((h) => !h.jar!.c)).toBe(true); }
+    expect(ran).toBeGreaterThan(60);
+  });
   it('gives you no hat for just turning up beside it, from anywhere', () => {
     for (const { id } of ship().hub.hats) {
       const b = ship(), h = b.hub.hats.find((q) => q.id === id)!; b.p.spawn(h.pos.clone().setY(h.pos.y - 1.2), 0); b.wait(0.6);
