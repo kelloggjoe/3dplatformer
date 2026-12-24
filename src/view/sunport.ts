@@ -3,7 +3,7 @@ import type { HubLevel } from '../sim/adventure';
 import { BLOCKS, STALLS } from '../sim/hubs/hub2';
 import { dress, type Skin } from '../sim/hubs/kit';
 import { facet, join } from '../sim/hubs/crag';
-import { BRUSHES, canvas, cel, dice, fuse, glsl, painted, flag } from './paint';
+import { BRUSHES, canvas, cel, dice, diceTex, fuse, glsl, painted, flag } from './paint';
 import { ALCOVES, BARRELS, BOLLARDS, DRAIN, POSTS, QUAY, SEA } from '../sim/hubs/hub2b';
 import type { Stage } from './stage';
 
@@ -209,8 +209,8 @@ export function surface() {
 
 function heavens() {
   const s = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 20), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, uniforms: { t: clock },
-    vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { t: clock, uDice: diceTex },
+    vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position.z = gl_Position.w; }',
     fragmentShader: `varying vec3 d; uniform float t; ${BRUSHES}
       float billow(vec2 p) { return soft(p) * .5 + soft(p * 2.1 + 3.) * .28 + soft(p * 4.3 + 7.) * .15 + soft(p * 8.7) * .07; }
       void main(){
@@ -224,7 +224,8 @@ function heavens() {
         #include <colorspace_fragment>
       }`,
   }));
-  s.renderOrder = -12; s.frustumCulled = false;
+  // Last of the solid things and as far off as can be, so only the sky you can see gets painted.
+  s.renderOrder = 50; s.frustumCulled = false;
   return s;
 }
 
@@ -261,7 +262,7 @@ export class Sunport implements Stage {
 
   private harbour() {
     const m = cel(0xffffff); flag(m); m.onBeforeCompile = (s) => {
-      s.uniforms.uT = clock; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = (modelMatrix * vec4(position, 1.)).xyz;');
+      s.uniforms.uT = clock; s.uniforms.uDice = diceTex; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = (modelMatrix * vec4(position, 1.)).xyz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vP; uniform float uT; ${BRUSHES}`).replace('#include <color_fragment>', `#include <color_fragment>
         vec2 d = vP.xz - cameraPosition.xz, p = vP.xz * .11; float dist = length(d), far = smoothstep(60., 330., dist), near = 1. - smoothstep(70., 170., dist);
         float a = soft(p + vec2(uT * .05, uT * .03)), b = soft(p * 2.7 - vec2(uT * .09, 0.)), w = a * .6 + b * .4, deep = soft(vP.xz * .021 + 7.);

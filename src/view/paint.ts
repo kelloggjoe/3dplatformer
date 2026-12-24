@@ -222,6 +222,32 @@ export function fuse(root: THREE.Object3D, whole = false, keep: THREE.Object3D[]
   }
 }
 
+/** Goes further than `fuse`: under each group, plain painted parts of different colours become one, with the colour kept on
+ *  its corners. Only for figures whose paint never changes and whose parts only move by the group. */
+export function weld(root: THREE.Object3D, keep: THREE.Object3D[] = []) {
+  fuse(root, false, keep);
+  const joints: THREE.Object3D[] = []; root.traverse((o) => { if (!(o as THREE.Mesh).isMesh) joints.push(o); });
+  for (const j of joints) {
+    const lots = new Map<string, THREE.Mesh[]>();
+    for (const c of j.children) {
+      const m = c as THREE.Mesh, k = m.material as THREE.MeshToonMaterial;
+      if (!m.isMesh || !c.visible || keep.includes(c) || c.children.length || (c as unknown as THREE.InstancedMesh).isInstancedMesh || !k.isMeshToonMaterial || k.map || k.transparent || k.vertexColors || k.side !== THREE.FrontSide || Object.hasOwn(k, 'onBeforeCompile')) continue;
+      const key = `${k.emissive.getHex() && k.emissiveIntensity ? `${k.emissive.getHex()},${k.emissiveIntensity}` : ''}${m.castShadow}${m.receiveShadow}`; lots.set(key, [...(lots.get(key) ?? []), m]);
+    }
+    for (const lot of lots.values()) {
+      if (lot.length < 2) continue;
+      const g = mergeGeometries(lot.map((m) => {
+        const q = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(), n = q.getAttribute('position').count, c = (m.material as THREE.MeshToonMaterial).color, a = new Float32Array(n * 3);
+        for (const x of Object.keys(q.attributes)) if (x !== 'position' && x !== 'normal') q.deleteAttribute(x);
+        for (let i = 0; i < n; i++) c.toArray(a, i * 3); q.setAttribute('color', new THREE.BufferAttribute(a, 3)); m.updateMatrix(); return q.applyMatrix4(m.matrix);
+      }));
+      if (!g) continue;
+      const k = (lot[0].material as THREE.MeshToonMaterial).clone(); k.color.set(0xffffff); k.vertexColors = true;
+      const one = new THREE.Mesh(g, k); one.castShadow = lot[0].castShadow; one.receiveShadow = lot[0].receiveShadow; lot.forEach((m) => { m.removeFromParent(); m.geometry.dispose(); }); j.add(one);
+    }
+  }
+}
+
 /** Someone in there, holding cards or a grudge. */
 export const shopWindow = (kind: number) => canvas(128, 96, (x) => {
   const g = x.createLinearGradient(0, 0, 0, 96); g.addColorStop(0, '#ffd98c'); g.addColorStop(1, '#e8762c'); x.fillStyle = g; x.fillRect(0, 0, 128, 96);
@@ -295,19 +321,28 @@ export function blot(w: number, d: number, y = 0.025) {
 export const flag = (m: THREE.Material) => { (m as THREE.ShaderMaterial).defines = { ...(m as THREE.ShaderMaterial).defines, PAINTED: '' }; };
 
 /** Noise and line helpers every painted surface shares. */
+/** The dice below, thrown once (in single precision, like the graphics card would) and kept. The graphics card blends between neighbours by itself, so what took four rolls and a
+ *  mix for every pixel is one look. The second channel is the same roll 37 along, which `crack` wants. */
+const DICE = (() => {
+  const N = 256, f = Math.fround, at = (x: number, y: number) => { const v = f(f(Math.sin(f(f(((x + 128) % N - 128) * f(127.1)) + f(((y + 128) % N - 128) * f(311.7))))) * f(43758.5453)); return v - Math.floor(v); }, a = new Uint16Array(N * N * 2);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { a[(y * N + x) * 2] = THREE.DataUtils.toHalfFloat(at(x, y)); a[(y * N + x) * 2 + 1] = THREE.DataUtils.toHalfFloat(at(x + 37, y + 37)); }
+  const t = new THREE.DataTexture(a, N, N, THREE.RGFormat, THREE.HalfFloatType, THREE.UVMapping, THREE.RepeatWrapping, THREE.RepeatWrapping, THREE.LinearFilter, THREE.LinearFilter); t.needsUpdate = true; return t;
+})();
+export const diceTex = { value: DICE };
 export const BRUSHES = `
+  uniform highp sampler2D uDice;
   float h1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
   float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   // Blocky brushwork that melts away before it can shimmer.
-  float grain(vec2 p, float n) { vec2 q = p * n; return mix(h2(floor(q)) - .5, 0., smoothstep(.35, 1.1, max(fwidth(q.x), fwidth(q.y)))); }
+  float grain(vec2 p, float n) { vec2 q = p * n; return mix(texelFetch(uDice, ivec2(floor(q)) & 255, 0).r - .5, 0., smoothstep(.35, 1.1, max(fwidth(q.x), fwidth(q.y)))); }
   float brush(vec2 p) { return grain(p, 1.3) * .5 + grain(p, 5.) * .5; }
-  float soft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + 1.), f.x), f.y); }
+  float soft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return textureLod(uDice, (i + f + .5) / 256., 0.).r; }
   float stripe(float x, float w) { float f = fwidth(x) + 1e-4, d = abs(fract(x - .5) - .5); return (1. - smoothstep(w, w + f, d)) * (1. - smoothstep(.3, .9, f)); }
   float ring(float r, float at, float w) { float f = fwidth(r) + 1e-4; return 1. - smoothstep(w, w + f, abs(r - at)); }
   // Mud when it dries: how close to the edge of a tile, 0 on the crack.
   float crack(vec2 p) {
     vec2 i = floor(p), f = fract(p); float a = 9., b = 9.;
-    for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) { vec2 g = vec2(float(x), float(y)), o = g + vec2(h2(i + g), h2(i + g + 37.)) * .8 + .1 - f; float d = dot(o, o); if (d < a) { b = a; a = d; } else if (d < b) b = d; }
+    for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) { vec2 g = vec2(float(x), float(y)), o = g + texelFetch(uDice, ivec2(i + g) & 255, 0).rg * .8 + .1 - f; float d = dot(o, o); if (d < a) { b = a; a = d; } else if (d < b) b = d; }
     return sqrt(b) - sqrt(a);
   }`;
 /** Which way is out from the middle of a block. It only depends on where a corner is, so faces that share one stay joined. */
@@ -332,7 +367,7 @@ export function parting(root: THREE.Object3D) {
 export function painted(key: string, uniforms: Record<string, THREE.IUniform>, common: string, body: string, lift = '0.') {
   const m = cel(0xffffff); flag(m);
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, uniforms, { uWho: who });
+    Object.assign(s.uniforms, uniforms, { uWho: who, uDice: diceTex });
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 box, ext; varying vec3 vP, vN, vW; varying vec4 vBox, vExt; varying mat3 vTurn;\n' + PROUD)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvP = position; vN = normal; vBox = box; vExt = ext; vW = (modelMatrix * vec4(position, 1.)).xyz; vTurn = mat3(modelMatrix);\n{ float up = ${lift}; if (up > 0.) transformed += proud(position, box, ext) * up; }`)

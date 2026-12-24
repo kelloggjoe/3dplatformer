@@ -1,12 +1,13 @@
 import { ACTIONS, label, rebind, stock, unbind, type Action, type Binds, type Kind } from '../binds';
 import type { Input } from '../input';
+import { CHOICES, type Choice } from '../quality';
 import { DEFAULTS, GROUPS, PRESETS, type Tuning } from '../sim/tuning';
 
 export interface Settings {
   timeScale: number; telemetry: boolean; arcs: boolean;
-  sensitivity: number; invertY: boolean; follow: number; distance: number; shake: boolean; volume: number; music: number;
+  sensitivity: number; invertY: boolean; follow: number; distance: number; shake: boolean; volume: number; music: number; quality: Choice;
 }
-export const SETTINGS: Settings = { timeScale: 1, telemetry: false, arcs: false, sensitivity: 1, invertY: false, follow: 0.6, distance: 8.2, shake: typeof matchMedia !== 'function' || !matchMedia('(prefers-reduced-motion: reduce)').matches, volume: 0.5, music: 0.5 };
+export const SETTINGS: Settings = { timeScale: 1, telemetry: false, arcs: false, sensitivity: 1, invertY: false, follow: 0.6, distance: 8.2, shake: typeof matchMedia !== 'function' || !matchMedia('(prefers-reduced-motion: reduce)').matches, volume: 0.5, music: 0.5, quality: 'auto' };
 
 const KEY = 'platformer-gym-v1';
 export function load<T>(name: string, fallback: T): T {
@@ -17,7 +18,7 @@ export function save(name: string, value: unknown) {
 }
 
 /** The handful of settings anybody might want, for the menu. */
-export function buildOptions(root: HTMLElement, settings: Settings, onChange: () => void, more: () => void, controls: () => void) {
+export function buildOptions(root: HTMLElement, settings: Settings, onChange: () => void, more: () => void, graphics: () => void, controls: () => void) {
   const row = (text: string, k: 'music' | 'volume' | 'sensitivity' | 'follow' | 'distance', min: number, max: number, step: number) => {
     const l = document.createElement('label'), o = document.createElement('output'), i = document.createElement('input'); i.type = 'range'; i.min = String(min); i.max = String(max); i.step = String(step);
     const show = () => { i.value = String(settings[k]); o.textContent = max === 1 ? `${Math.round(settings[k] * 100)}%` : String(+settings[k].toFixed(2)); }; i.oninput = () => { settings[k] = +i.value; save('settings', settings); onChange(); show(); }; show(); l.append(text, o, i); return l;
@@ -25,7 +26,9 @@ export function buildOptions(root: HTMLElement, settings: Settings, onChange: ()
   const tick = (text: string, k: 'invertY' | 'shake') => { const l = document.createElement('label'), i = document.createElement('input'); l.className = 'check'; i.type = 'checkbox'; i.checked = settings[k]; i.onchange = () => { settings[k] = i.checked; save('settings', settings); onChange(); }; l.append(i, text); return l; };
   const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Tune the movement'; b.onclick = more;
   const c = document.createElement('button'); c.type = 'button'; c.id = 'controlsBtn'; c.textContent = 'Change the controls'; c.onclick = controls;
-  root.replaceChildren(c, row('Music', 'music', 0, 1, 0.05), row('Sound effects', 'volume', 0, 1, 0.05), row('Look sensitivity', 'sensitivity', 0.2, 3, 0.05), row('Camera follow', 'follow', 0, 1, 0.05), row('Camera distance', 'distance', 4, 14, 0.1), tick('Invert vertical look', 'invertY'), tick('Camera shake', 'shake'), b);
+  const g = document.createElement('button'), named = () => { g.textContent = `Graphics: ${(CHOICES.find(([k]) => k === settings.quality) ?? CHOICES[0])[1]}`; }; g.type = 'button'; g.id = 'graphicsBtn'; named();
+  g.onclick = () => { settings.quality = CHOICES[(CHOICES.findIndex(([k]) => k === settings.quality) + 1) % CHOICES.length][0]; save('settings', settings); named(); graphics(); };
+  root.replaceChildren(c, g, row('Music', 'music', 0, 1, 0.05), row('Sound effects', 'volume', 0, 1, 0.05), row('Look sensitivity', 'sensitivity', 0.2, 3, 0.05), row('Camera follow', 'follow', 0, 1, 0.05), row('Camera distance', 'distance', 4, 14, 0.1), tick('Invert vertical look', 'invertY'), tick('Camera shake', 'shake'), b);
 }
 
 /** Every action and what works it. Press one to change it. */

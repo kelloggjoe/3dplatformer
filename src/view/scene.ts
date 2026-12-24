@@ -1,9 +1,12 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Game } from '../sim/game';
 import type { Level, Sign } from '../sim/level';
 import type { HubLevel } from '../sim/adventure';
 import { DRONE_R } from '../sim/player';
+import { chunk, quickShadows } from './chunk';
 import { City, coat } from './city';
+import { LEVELS, type Quality } from '../quality';
 import { Detail } from './detail';
 import { Frontier } from './frontier';
 import { parting, who } from './paint';
@@ -127,7 +130,7 @@ export class SceneView {
   private beam: THREE.Mesh;
   private starts: THREE.Group[] = [];
   private dot = new THREE.SphereGeometry(0.2, 10, 8);
-  private dots = [0.95, 0.78, 0.56, 0.34, 0.16].map((opacity) => new THREE.MeshBasicMaterial({ color: 0xfff6e0, transparent: true, opacity, depthWrite: false }));
+  private dots = new THREE.MeshBasicMaterial({ color: 0xfff6e0, transparent: true, vertexColors: true, depthWrite: false });
   private blob: THREE.Mesh;
   private ring: THREE.Mesh;
   private sky: THREE.Object3D;
@@ -144,7 +147,10 @@ export class SceneView {
   /** Levels come and go; the renderer is handed on from one to the next. */
   constructor(canvas: HTMLCanvasElement, private level: Level, renderer?: THREE.WebGLRenderer) {
     this.renderer = renderer ?? new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.shadowMap.enabled = true;
+    // Painted ground and walls cost the most to colour in, so they wait until whatever stands in front has been drawn, then go nearest first.
+    const paint = (o: THREE.Object3D) => ((o as THREE.Mesh).geometry?.getAttribute('box') ? 1 : 0);
+    this.renderer.setOpaqueSort((a, b) => { const p = paint(a.object), q = paint(b.object); return a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || p - q || (p ? 0 : a.material.id - b.material.id) || a.z - b.z || a.id - b.id; });
+    quickShadows(); this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.NoToneMapping;
     const s = this.scene;
@@ -273,7 +279,8 @@ export class SceneView {
       // The first few metres of where it sends you: five dots, each fainter than the last.
       const c = l.pos.clone().add(l.to).multiplyScalar(0.5); c.y = Math.max(l.pos.y, l.to.y) + l.height * 2 + 4;
       const way = new THREE.QuadraticBezierCurve3(l.pos, c, l.to), long = way.getLength(), row = new THREE.Group();
-      this.dots.forEach((m, i) => { const o = new THREE.Mesh(this.dot, m); way.getPointAt(Math.min(0.9, (3 + i * 1.35) / long), o.position); o.scale.setScalar(1 - i * 0.09); row.add(o); });
+const at = [0, 1, 2, 3, 4].map((i) => { const g = this.dot.clone(), n = g.getAttribute('position').count, c = new Float32Array(n * 4).fill(1); for (let k = 0; k < n; k++) c[k * 4 + 3] = FADE[i]; g.setAttribute('color', new THREE.BufferAttribute(c, 4)); const z = 1 - i * 0.09, p = way.getPointAt(Math.min(0.9, (3 + i * 1.35) / long)).sub(l.pos); return g.scale(z, z, z).translate(p.x, p.y, p.z); });
+      const o = new THREE.Mesh(mergeGeometries(at)!, this.dots); o.position.copy(l.pos); row.add(o);
       s.add(row); this.starts.push(row);
     }
     this.reticle = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.74, 40), new THREE.MeshBasicMaterial({ color: C.gate, transparent: true, depthTest: false }));
@@ -313,7 +320,7 @@ export class SceneView {
       }),
     );
     s.add(this.beam);
-    if (hub) slice(s, new THREE.Vector3(18, 44, 22));
+    if (hub) { chunk(s, level.groundGeometry); slice(s, new THREE.Vector3(18, 44, 22)); }
     if ('hats' in level) this.props = new PropsView(s, level as HubLevel);
 
     // The landing marker. A true drop shadow, because the sun's shadow can't show where you'll land.
@@ -336,6 +343,13 @@ export class SceneView {
       for (const q of [m.material].flat()) { (q as THREE.MeshBasicMaterial).map?.dispose(); q.dispose(); }
     });
     this.sun.shadow.map?.dispose();
+  }
+
+  private quality: Quality = LEVELS[0]; private beat = 0;
+  /** Called with whatever the player, or their machine, has settled on. */
+  setQuality(q: Quality) {
+    this.quality = q; const s = this.sun.shadow; s.autoUpdate = false; s.needsUpdate = true;
+    if (s.mapSize.x !== q.shadow) { s.mapSize.set(q.shadow, q.shadow); s.map?.dispose(); s.map = null; }
   }
 
   /** Signs draw text to canvases, so they wait for the font. */
@@ -482,14 +496,17 @@ export class SceneView {
     }
 
     // Snap the shadow frustum to whole texels so shadow edges don't crawl.
-    const texel = 52 / 2048, S = (v: number) => Math.round(v / texel) * texel;
+    const texel = 52 / this.quality.shadow, S = (v: number) => Math.round(v / texel) * texel;
     this.sun.target.position.set(S(pos.x), S(pos.y), S(pos.z));
     this.sun.position.copy(this.sun.target.position).add(new THREE.Vector3(18, 44, 22));
+    // The map and where it was drawn from change together, so skipping a turn leaves everything still in the right place.
+    if (++this.beat % this.quality.every === 0) this.sun.shadow.needsUpdate = true;
     who.value.set(pos.x, pos.y + 0.9, pos.z);
-    if (this.stage) { this.stage.update(game.time, cam.position); this.detail!.update(game.time, cam.position); } else this.sky.position.copy(cam.position);
+    if (this.stage) { this.stage.update(game.time, cam.position); this.detail!.update(game.time, cam.position, this.quality.far); } else this.sky.position.copy(cam.position);
   }
 }
 
+const FADE = [0.95, 0.78, 0.56, 0.34, 0.16];
 const WHITE = new THREE.Color(1, 1, 1), SPARK = new THREE.Color(1, 0.45, 0.02);
 
 /** Soft puffs, landing rings and a speed ribbon, all pooled. */

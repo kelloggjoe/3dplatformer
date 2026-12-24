@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Prop } from '../sim/adventure';
-import { canvas, cel, fuse, taper } from './paint';
+import { canvas, cel, weld, taper } from './paint';
 import { teamArt } from './patches';
 
 type V3 = [number, number, number];
@@ -50,7 +50,7 @@ export function pearson() {
     return { a, b, hoof, s };
   });
   const pocket = new THREE.Group(); pocket.position.set(-0.43, 0.98, 0.1); body.add(pocket); put(pocket, box(0.09, 0.34, 0.32), seam, [0, 0, 0], [1, 1, 1], [0, 0, -0.12]); put(pocket, box(0.11, 0.07, 0.34), dark, [0.01, 0.17, 0], [1, 1, 1], [0, 0, -0.12]);
-  for (const g of [body, skirt, neck, head, jaw, hat, specs, pocket, ...arms.map((q) => q.a), ...arms.map((q) => q.b)]) fuse(g, false, [...eyes.flatMap((q) => [q.pupil, q.lid]), ...arms.map((q) => q.hoof)]);
+  for (const g of [body, skirt, neck, head, jaw, hat, specs, pocket, ...arms.map((q) => q.a), ...arms.map((q) => q.b)]) weld(g, [...eyes.flatMap((q) => [q.pupil, q.lid]), ...arms.map((q) => q.hoof)]);
 
   const gifts = [0, 1, 2].map((i) => { const o = put(arms[1].b, new THREE.PlaneGeometry(0.42, 0.42), card(i), [0, -0.6, 0.16], [1, 1, 1], [1.25, 0, 0]); return o; });
   // A harness of bells, for the day it falls out.

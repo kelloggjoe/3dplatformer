@@ -277,9 +277,9 @@ export class Detail {
     }
   }
 
-  update(t: number, cam: THREE.Vector3) {
+  update(t: number, cam: THREE.Vector3, far = 1) {
     this.clock.value = t;
     // Too small to see from further off.
-    for (const c of this.cells) { const d = Math.hypot(c.x - cam.x, c.z - cam.z); c.mesh.visible = d < c.far; if (c.big) c.mesh.castShadow = d < 30; }
+    for (const c of this.cells) { const d = Math.hypot(c.x - cam.x, c.z - cam.z); c.mesh.visible = d < (c.far > 90 ? c.far : c.far * far + 14 * (1 - far)); if (c.big) c.mesh.castShadow = d < 30 * far; }
   }
 }

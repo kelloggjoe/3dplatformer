@@ -17,6 +17,7 @@ import { Menu } from './ui/menu';
 import { buildControls, buildOptions, buildPanel, load, save, SETTINGS, type Settings } from './ui/panel';
 import { OrbitCamera } from './view/camera';
 import { NAMES, prompts } from './view/tumble';
+import { FIXED, LEVELS, Pace, sharpness } from './quality';
 import { first, label, layout, mend, type Kind } from './binds';
 import { Character } from './view/character';
 import type { Film } from './view/film';
@@ -52,6 +53,7 @@ const medal = (i: number, t: number) => MEDALS[courses[i].medals!.findIndex((m) 
 const hero = new Character();
 let view: SceneView, fx: Effects, fonts = false;
 const camera = new OrbitCamera();
+const tempo = new Pace(load('pace', 1)); let grade = LEVELS[settings.quality === 'auto' ? tempo.level : FIXED[settings.quality]];
 const input = new Input(canvas); input.binds = mend(load('binds', null));
 // Only some browsers will say what's printed on the keys. The rest get the US names.
 (navigator as unknown as { keyboard?: { getLayoutMap?: () => Promise<Map<string, string>> } }).keyboard?.getLayoutMap?.().then((m) => { m.forEach((v, k) => { if (v.trim()) layout.set(k, v); }); applyBinds(); }).catch(() => {});
@@ -85,6 +87,7 @@ function enter(next: Game) {
   strike(); chat = 0; back = 1;
   game = next;
   view = new SceneView(canvas, next.level, old?.renderer);
+  view.setQuality(grade); tempo.hold();
   document.body.classList.toggle('night', next instanceof Adventure && next.hub.index === 2);
   if (fonts) view.addSigns();
   fx = new Effects(view.scene);
@@ -106,7 +109,7 @@ const panel = $('panel'), menu = $('menu');
 
 function setPlaying(on: boolean, begin = true) {
   const first = on && !everPlayed;
-  playing = on;
+  playing = on; if (on) tempo.hold(0.8);
   input.enabled = on;
   input.clear();
   menu.hidden = on;
@@ -126,12 +129,16 @@ function setPlaying(on: boolean, begin = true) {
   }
   showBest();
 }
+/** With graphics acceleration off, the browser draws everything on the processor, and no setting of ours can make up for that. */
+let soft: boolean | null = null;
+const slowBrowser = () => soft ??= (() => { try { const gl = canvas.getContext('webgl2')!, x = gl.getExtension('WEBGL_debug_renderer_info'); return /swiftshader|llvmpipe|software|basic render/i.test(String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER))); } catch { return false; } })();
 function showBest() {
   const a = story();
   $('homeBtn').hidden = $('filmBtn').hidden = !a || !everPlayed || !!film;
   $('hatsBtn').hidden = !a || !everPlayed;
   if (a) ui.list(a);
   $('menuInfo').textContent = everPlayed && a ? `${a.hub.name}: ${a.found} of ${a.hub.hats.length} hats` : '';
+  if (slowBrowser()) $('menuInfo').textContent = 'Slow? Turn on your browser\'s hardware acceleration.';
   ui.hubs(progress, a ? a.hub.index : -1, (i) => { setPlaying(true, false); if (story()?.hub.index !== i || !progress.seen[i]) goHub(i); });
   $('wipe').hidden = !progress.time;
   $('courses').replaceChildren(...courses.map((c, i) => {
@@ -218,7 +225,7 @@ $('wipe').onclick = () => {
 };
 $('endBtn').onclick = () => { $('end').hidden = true; setPlaying(true); };
 $('pauseBtn').onclick = () => setPlaying(false);
-const showOptions = () => buildOptions($('options'), settings, () => applySettings(), () => toggleTune(true), () => list.show('controlsPane', $('tuneBtn')));
+const showOptions = () => buildOptions($('options'), settings, () => applySettings(), () => toggleTune(true), () => applyQuality(), () => list.show('controlsPane', $('tuneBtn')));
 showOptions(); applyBinds();
 list.onOpen = (id) => { calm(); if (id === 'soundsPane') buildSounds($('sounds'), sound); if (id === 'optionsPane') showOptions(); if (id === 'controlsPane') buildControls($('controls'), input, applyBinds); };
 list.onShut = () => input.unlisten();
@@ -571,10 +578,9 @@ function telemetry() {
 
 // ───────────────────────────── Loop ─────────────────────────────
 
-const rate = { sharp: 2, from: 2, was: 0, sum: 0, n: 0, done: false };
 function resize() {
   const w = innerWidth, h = innerHeight;
-  view.renderer.setPixelRatio(Math.min(devicePixelRatio, rate.sharp));
+  view.renderer.setPixelRatio(sharpness(grade, w, h, devicePixelRatio));
   view.renderer.setSize(w, h, false);
   camera.cam.aspect = w / h;
   // Keep the player centred in what's left of the screen beside the tuning panel.
@@ -583,7 +589,7 @@ function resize() {
   camera.cam.updateProjectionMatrix();
 }
 addEventListener('resize', resize);
-resize();
+applyQuality();
 
 const drawn = new Vector3();
 
@@ -600,17 +606,18 @@ function tick() {
   for (const e of game.events.splice(0)) { react(e); if (game !== now) return; }
 }
 
-/** Keeps the pace up on slower machines: when frames run late for a second or so, it draws a little less sharply. If that doesn't help, sharpness wasn't the trouble, and it goes back. */
+/** Works out how much to draw, from the player's choice or from how the frames are running. */
+function applyQuality() {
+  const level = settings.quality === 'auto' ? tempo.level : FIXED[settings.quality]; grade = LEVELS[level];
+  document.body.classList.toggle('plain', !grade.grain); view.setQuality(grade); resize();
+}
 function steady(real: number) {
-  if (!playing || film || real >= 0.1 || rate.done) { rate.sum = rate.n = 0; return; }
-  rate.sum += real; if (++rate.n < 90) return; const mean = rate.sum / rate.n; rate.sum = rate.n = 0;
-  if (rate.was && mean > rate.was * 0.93) { rate.sharp = rate.from; rate.done = true; resize(); return; }
-  rate.was = 0; const now = Math.min(devicePixelRatio, rate.sharp);
-  if (mean > 1 / 52 && now > 1) { rate.from = rate.sharp; rate.was = mean; rate.sharp = Math.max(1, now - 0.35); resize(); }
+  if (!playing || document.hidden || settings.quality !== 'auto') { tempo.hold(0.3); return; }
+  if (tempo.feed(real)) { save('pace', tempo.level); applyQuality(); }
 }
 function frame(now: number) {
   requestAnimationFrame(frame);
-  const real = Math.min(0.1, Math.max(0, (now - last) / 1000)); steady(real);
+  const since = Math.max(0, (now - last) / 1000), real = Math.min(0.1, since); steady(since);
   last = now;
   step = real; update(real);
   band(real);

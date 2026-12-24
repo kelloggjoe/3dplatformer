@@ -4,7 +4,7 @@ import type { Prop } from '../sim/adventure';
 import { facet, join } from '../sim/hubs/crag';
 import { SEA } from '../sim/hubs/hub2b';
 import { PITCH } from '../sim/hubs/well';
-import { canvas, cel, fuse, taper, blot } from './paint';
+import { canvas, cel, fuse, weld, taper, blot } from './paint';
 
 type V3 = [number, number, number];
 interface Drawn { root: THREE.Object3D; sync?: (p: Prop, t: number, dt: number, cam: THREE.Camera) => void }
@@ -36,7 +36,7 @@ export const EXTRA: Record<string, (q: Prop) => Drawn> = {
     for (const s of [-1, 1]) { if (!small) put(head, taper([[s * 0.4, 0.2, 0], [s * 1.1, 0.25, 0.1], [s * 1.35, 0.9, 0.2]], [0.2, 0.15, 0.02], 6), horn); else { put(head, C(0.02, 0.09, 0.3, 5), horn, [s * 0.3, 0.6, 0]); put(head, new THREE.SphereGeometry(0.24, 6, 5).scale(1.3, 0.6, 0.4), wool, [s * 0.75, 0.2, -0.05], [0, 0, s * -0.3]); }
       put(head, new THREE.SphereGeometry(0.16, 8, 6), horn, [s * 0.36, 0.14, 0.52]); put(head, new THREE.SphereGeometry(0.085, 6, 5), dark, [s * 0.38, 0.14, 0.65]); }
     const legs = [[-0.7, 1.2], [0.7, 1.2], [-0.7, -1.5], [0.7, -1.5]].map(([x, z]) => { const l = new THREE.Group(); l.position.set(x, 1.05, z); put(l, C(0.24, 0.16, 1.1, 6), dark, [0, -0.5, 0]); body.add(l); return l; });
-    fuse(head); fuse(body, false, [head, ...legs]);
+    weld(head); weld(body, [head, ...legs]);
     let run = 0; const was = new THREE.Vector3().copy(q.pos);
     return { root, sync: (p, t, dt) => {
       run += Math.min(0.6, was.distanceTo(p.pos)) * (small ? 2.4 : 1.35); was.copy(p.pos);
@@ -55,7 +55,7 @@ export const EXTRA: Record<string, (q: Prop) => Drawn> = {
     for (const s of [-1, 1]) { put(g, new THREE.SphereGeometry(0.13, 8, 6), eye, [s * 0.2, 0.58, 0.52]); put(g, new THREE.SphereGeometry(0.06, 6, 5), dark, [s * 0.18, 0.58, 0.63]); put(g, B(0.26, 0.06, 0.1), dark, [s * 0.2, 0.72, 0.54], [0, 0, s * 0.45]); put(g, taper([[s * 0.3, 0.3, 0.45], [s * 0.42, 0.28, 0.8], [s * 0.16, 0.28, 0.95]], [0.1, 0.08, 0.03], 5), hot); }
     const tail = new THREE.Group(); tail.position.set(0, 0.6, -0.5); g.add(tail); put(tail, taper([[0, 0, 0], [0, 0.45, -0.45], [0, 0.95, -0.2], [0, 0.95, 0.2]], [0.16, 0.13, 0.09, 0.05], 6), shell); put(tail, new THREE.ConeGeometry(0.11, 0.36, 6), hot, [0, 0.86, 0.32], [2.1, 0, 0]);
     const legs = Array.from({ length: 6 }, (_, i) => { const l = new THREE.Group(), s = i % 2 ? 1 : -1; l.position.set(s * 0.35, 0.36, 0.34 - Math.floor(i / 2) * 0.34); put(l, B(0.42, 0.08, 0.08), dark, [s * 0.2, 0.04, 0], [0, 0, s * 0.2]); put(l, B(0.08, 0.38, 0.08), dark, [s * 0.4, -0.15, 0]); g.add(l); return l; });
-    return { root, sync: (p, t) => { const f = t * (p.b ? 22 : 9) + p.pos.x; legs.forEach((l, i) => { l.rotation.y = Math.sin(f + i * 2.1) * 0.35; l.position.y = 0.36 + Math.max(0, Math.cos(f + i * 2.1)) * 0.07; }); tail.rotation.x = Math.sin(t * 5) * 0.12 - (p.b ? 0.25 : 0); g.scale.set(1 + p.a * 0.5, 1 - p.a * 0.92, 1 + p.a * 0.5); } };
+    weld(root); return { root, sync: (p, t) => { const f = t * (p.b ? 22 : 9) + p.pos.x; legs.forEach((l, i) => { l.rotation.y = Math.sin(f + i * 2.1) * 0.35; l.position.y = 0.36 + Math.max(0, Math.cos(f + i * 2.1)) * 0.07; }); tail.rotation.x = Math.sin(t * 5) * 0.12 - (p.b ? 0.25 : 0); g.scale.set(1 + p.a * 0.5, 1 - p.a * 0.92, 1 + p.a * 0.5); } };
   },
   /** An arrow somebody scratched on the floor with chalk, and it glows. */
   arrow() {
@@ -171,7 +171,7 @@ export const EXTRA: Record<string, (q: Prop) => Drawn> = {
   /** Hung up to say: in here. */
   lantern() {
     const root = new THREE.Group(), lamp = put(root, new THREE.SphereGeometry(0.42, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd070 })), iron = cel(0x3c3440); put(root, C(0.5, 0.3, 0.3, 8), iron, [0, 0.45, 0]); put(root, C(0.3, 0.42, 0.16, 8), iron, [0, -0.42, 0]); put(root, C(0.05, 0.05, 1.6, 5), iron, [0, 1.2, 0]); put(root, B(5.6, 0.2, 0.2), iron, [0, 2, 0]);
-    const halo = put(root, new THREE.CircleGeometry(2.3, 28).rotateX(-Math.PI / 2), ringMat(0xffc860, 0.4), [0, -3.2, 0]), glow = put(root, new THREE.SphereGeometry(1.1, 12, 8), ringMat(0xffc860, 0.22)); lamp.castShadow = halo.castShadow = glow.castShadow = false;
+    const halo = put(root, new THREE.CircleGeometry(2.3, 28).rotateX(-Math.PI / 2), ringMat(0xffc860, 0.4), [0, -3.2, 0]), glow = put(root, new THREE.SphereGeometry(1.1, 12, 8), ringMat(0xffc860, 0.22)); lamp.castShadow = halo.castShadow = glow.castShadow = false; weld(root);
     return { root, sync: (_, t) => { const k = 1 + Math.sin(t * 7) * 0.06 + Math.sin(t * 17) * 0.04; glow.scale.setScalar(k); root.rotation.x = Math.sin(t * 1.3) * 0.05; } };
   },
   /** Glass over a hat you haven't earned, and a light round the foot for everything it wants. */
@@ -248,7 +248,7 @@ export const EXTRA: Record<string, (q: Prop) => Drawn> = {
     for (let i = 0; i < 5; i++) { const p = new THREE.PlaneGeometry(W, face), uv = p.getAttribute('uv'); for (let k = 0; k < uv.count; k++) uv.setX(k, (uv.getX(k) + i) / 5); const h = new THREE.Group(); h.rotation.x = -(i * Math.PI * 2) / 5; const o = new THREE.Mesh(p, skin); o.position.z = -d; o.rotation.y = Math.PI; h.add(o); drum.add(h); }
     for (const s of [-1, 1]) { put(g, B(0.7, 7.4, 3.6), gold, [s * 3.1, 0, -1.4]); } put(g, B(6.9, 1.1, 3.6), gold, [0, 3.6, -1.4]); put(g, B(6.9, 1.1, 3.6), gold, [0, -3.6, -1.4]); put(g, B(6, 6.6, 0.2), dark, [0, 0, 2]);
     const bulbs = [0, 1].map((k) => { const m = new THREE.MeshBasicMaterial({ color: 0xffe08a }), b = new THREE.Group(); for (let i = k; i < 18; i += 2) { const o = new THREE.Mesh(new THREE.SphereGeometry(0.2, 6, 5), m); const t = i / 18 * 4, e = t % 1, sd = Math.floor(t); o.position.set([-3.1 + e * 6.2, 3.1, 3.1 - e * 6.2, -3.1][sd], [3.6, 3.6 - e * 7.2, -3.6, -3.6 + e * 7.2][sd], -3.3); b.add(o); } g.add(b); return m; });
-    let turn = 0;
+    fuse(root); fuse(drum, true); let turn = 0;
     return { root, sync: (p, t, dt) => { const to = p.a * Math.PI * 2 / 5; let e = to - turn; e = Math.atan2(Math.sin(e), Math.cos(e)); turn += e * Math.min(1, dt * 22); drum.rotation.x = turn; gold.emissiveIntensity = p.b ? 1 + Math.sin(t * 8) * 0.3 : 0.25; bulbs.forEach((m, i) => m.color.setHex((Math.floor(t * (p.b ? 8 : 3)) + i) % 2 ? 0xffe08a : 0x8a3a1a)); } };
   },
   button() {

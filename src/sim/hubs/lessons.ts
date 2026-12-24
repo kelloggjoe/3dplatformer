@@ -1,7 +1,7 @@
 import { BoxGeometry, type Vector3 } from 'three';
 import type { Hat } from '../adventure';
 import { STACK } from './canyon';
-import { EAST, type HubKit, V, WEST } from './kit';
+import { EAST, type HubKit, V } from './kit';
 
 const TICK = 1 / 120;
 /** Seconds before the shed is shut. A roll makes it with time to spare; nothing else does. */
@@ -32,7 +32,7 @@ export function lessons(k: HubKit) {
     k.paint('shack');
     f.block(33, 39, -3, -2.2, 0, 4); f.block(33, 39, 2.2, 3, 0, 4); f.block(38.2, 39, -2.2, 2.2, 0, 4); f.block(33, 39, -2.2, 2.2, 3.4, 4.2);
     const hat = k.hat({ id: 'quick', name: 'Under the Wire', hint: 'East of where you start, a shed door starts to drop as soon as you leave the top of the ramp.', solve: 'Hold crouch and press dive to roll down the ramp like a tumbleweed, and keep hold of crouch. Press dive again to go faster. Running won\'t get you there.' }, f.P(36.4, 0, 1.1), f.P(2, 0, top));
-    k.prop('teach', f.P(5.4, 5.2), 1, WEST + 0.35).a = 0;
+    { const at = f.P(9.4, 5.2), b = f.P(4.4); k.prop('teach', at, 1, Math.atan2(b.x - at.x, b.z - at.z)).a = 0; }
     const plate = k.prop('plate', f.P(4.4, 0, top - 0.02), 2.3, EAST);
     let shut = 0, run = false;
     f.slab(33.1, 33.7, -2.2, 2.2, 0, 3.4, (_, o) => { o[2] = 3.3 * (1 - shut); }, 'gate');
