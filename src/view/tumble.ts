@@ -18,7 +18,7 @@ export const NAMES = {
   touch: { jump: 'Jump', crouch: '', dive: 'Dive', lasso: 'Lasso', roll: 'Roll' },
 };
 
-const chequer = (nx: number, ny: number) => canvas(nx * 16, ny * 16, (x) => { for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { x.fillStyle = (i + j) % 2 ? '#2a1c30' : '#fff0d2'; x.fillRect(i * 16, j * 16, 16, 16); } }, true);
+const chequer = (nx: number, ny: number, dark = '#2a1c30') => canvas(nx * 16, ny * 16, (x) => { for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { x.fillStyle = (i + j) % 2 ? dark : '#fff0d2'; x.fillRect(i * 16, j * 16, 16, 16); } }, true);
 
 // ── Pictures for the boards: him, small, doing the thing ──
 type X = CanvasRenderingContext2D;
@@ -80,7 +80,7 @@ export const TUMBLE: Record<string, (q: Prop) => Drawn> = {
   startgate(q) {
     const root = new THREE.Group(), w = q.size + 0.9, post = cel(WOOD), dark = cel(INK), still = new THREE.Group(); root.add(still);
     for (const s of [-1, 1]) { put(still, B(0.5, 6.4, 0.5), post, [s * w, 3.2, 0]); put(still, B(0.8, 0.5, 0.8), dark, [s * w, 0.25, 0]); }
-    put(still, B(w * 2 + 1.4, 1.3, 0.3), new THREE.MeshToonMaterial({ map: chequer(18, 2) }), [0, 5.9, 0]); put(still, B(w * 2 + 1.6, 0.2, 0.44), post, [0, 6.62, 0]); put(still, B(3.9, 1.3, 0.5), dark, [0, 4.6, -0.1]); fuse(still);
+    put(still, B(w * 2 + 1.4, 1.3, 0.3), new THREE.MeshToonMaterial({ map: chequer(18, 2, q.pos.y < -10 ? "#10252b" : undefined) }), [0, 5.9, 0]); put(still, B(w * 2 + 1.6, 0.2, 0.44), post, [0, 6.62, 0]); put(still, B(3.9, 1.3, 0.5), dark, [0, 4.6, -0.1]); fuse(still);
     const lamps = [-1.2, 0, 1.2].map((x) => put(root, new THREE.SphereGeometry(0.46, 14, 10), new THREE.MeshBasicMaterial({ color: 0x4a2a30 }), [-x, 4.6, -0.36]));
     const arms = [-1, 1].map((s) => { const g = new THREE.Group(); g.position.set(s * w, 1.25, 0); root.add(g); for (let i = 0; i < 5; i++) put(g, B(w / 5, 0.36, 0.2), cel(i % 2 ? CREAM : RED), [-s * (i + 0.5) * (w / 5), 0, 0]); fuse(g); return { g, s }; });
     return { root, sync: (p) => { lamps.forEach((m, i) => (m.material as THREE.MeshBasicMaterial).color.setHex(p.b >= 4 ? 0x5aff8a : i < p.b ? 0xff3a20 : 0x4a2a30)); arms.forEach(({ g, s }) => { g.rotation.z = -s * p.a * 1.45; }); } };
@@ -97,7 +97,7 @@ export const TUMBLE: Record<string, (q: Prop) => Drawn> = {
     return { root, sync: () => {} };
   },
   finish(q) {
-    const root = new THREE.Group(), w = q.size + 0.9, post = cel(WOOD), still = new THREE.Group(), tex = chequer(18, 2); root.add(still);
+    const root = new THREE.Group(), w = q.size + 0.9, post = cel(WOOD), still = new THREE.Group(), tex = chequer(18, 2, q.pos.y < -10 ? "#10252b" : undefined); root.add(still);
     for (const s of [-1, 1]) { put(still, B(0.5, 6.8, 0.5), post, [s * w, 3.4, 0]); put(still, new THREE.SphereGeometry(0.4, 10, 8), cel(GOLD), [s * w, 7.1, 0]); }
     put(still, B(w * 2 + 1, 1.7, 0.3), new THREE.MeshToonMaterial({ map: tex }), [0, 6, 0]); const strip = put(still, B(q.size * 2, 0.06, 1.8), new THREE.MeshToonMaterial({ map: tex }), [0, 0.03, 0]); strip.castShadow = false; fuse(still);
     const flags = new THREE.Group(); root.add(flags); for (let i = 0; i < 11; i++) put(flags, new THREE.ConeGeometry(0.26, 0.7, 3).rotateX(Math.PI), cel([RED, GOLD, 0x3f9a9c][i % 3]), [(i - 5) * (w / 5.4), 4.75 + ((i - 5) / 5) ** 2 * 0.35, 0]); fuse(flags);
@@ -113,7 +113,7 @@ export const TUMBLE: Record<string, (q: Prop) => Drawn> = {
   },
   /** Yellow and black across the road: jump now. */
   hazard(q) {
-    const root = new THREE.Group(), w = q.size - 0.1, N = 10, pts = q.path!, pos: number[] = [], col: number[] = [], c = [[1, 0.78, 0.12], [0.1, 0.06, 0.12]];
+    const root = new THREE.Group(), w = q.size - 0.1, N = 10, pts = q.path!, pos: number[] = [], col: number[] = [], c = pts[0].y < -15 ? [[0.62, 0.36, 0.06], [0.01, 0.03, 0.04]] : [[1, 0.78, 0.12], [0.1, 0.06, 0.12]];
     const side = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z); return [-(b.z - a.z) / l, (b.x - a.x) / l]; });
     const at = (i: number, f: number) => { const p = pts[i], s = side[i]; return [p.x + s[0] * f * w, p.y + 0.07, p.z + s[1] * f * w]; };
     for (let i = 0; i + 1 < pts.length; i++) for (let j = 0; j < N; j++) { const f = (j / N) * 2 - 1, g = ((j + 1) / N) * 2 - 1, A = at(i, f), B1 = at(i, g), C = at(i + 1, f), D = at(i + 1, g); pos.push(...A, ...B1, ...C, ...B1, ...D, ...C); for (let k = 0; k < 6; k++) col.push(...c[(i + j) % 2]); }

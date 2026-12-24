@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import type { HubLevel } from '../sim/adventure';
 import { facet, join } from '../sim/hubs/crag';
 import { dress, type Skin } from '../sim/hubs/kit';
-import { HANGAR, HOLE, HULK, LAIR, SHELL, WING } from '../sim/hubs/hub4';
-import { CORE, ISLE } from '../sim/hubs/hub4b';
+import { HANGAR, HOLE, HULK, LAIR, PERCH, SHELL, WING } from '../sim/hubs/hub4';
+import { CORE, HANG, ISLE } from '../sim/hubs/hub4b';
 import { BRUSHES, canvas, cel, dice, diceTex, fuse, glsl, painted } from './paint';
 import type { Stage } from './stage';
 
@@ -34,7 +34,7 @@ export function surface() {
     const vec3 DEEP = ${glsl(T.deep)}, TEAL = ${glsl(T.teal)}, PALE = ${glsl(T.pale)}, DECK = ${glsl(T.deck)}, MUST = ${glsl(T.mustard)}, OLIVE = ${glsl(T.olive)}, RUST = ${glsl(T.rust)}, BRICK = ${glsl(T.brick)}, CREAM = ${glsl(T.cream)}, INK = ${glsl(T.ink)}, LAMP = ${glsl(T.lamp)}, BLUE = ${glsl(T.blue)}, EMBER = ${glsl(T.ember)};
     float hazard(vec2 p) { float x = (p.x + p.y) * .9, f = fwidth(x) + 1e-4; return mix(smoothstep(.5 - f, .5 + f, abs(fract(x) - .5) * 2.), .5, smoothstep(.25, .7, f)); }
     // Paint over steel: blotchy, brushed, chipped at random, with rust where it's chipped.
-    vec3 coat(vec3 c, vec2 p, float n) { float s = soft(p * .23 + n) * .6 + soft(p * 1.1 + n) * .4; c *= mix(.84, 1.08, s) * (1. + brush(p) * .1); float e = soft(p * .5 + n * 3.) * .6 + soft(p * 2.6) * .4; return mix(c, RUST * .8, smoothstep(.74, .78, e) * .55); }
+    vec3 coat(vec3 c, vec2 p, float n) { float s = soft(p * .23 + n) * .6 + soft(p * 1.1 + n) * .4; c *= mix(.84, 1.08, s) * (1. + brush(p) * .1); float e = soft(p * .5 + vec2(n * 3.17, n * 1.43)) * .6 + soft(p * 2.6) * .4; return mix(c, RUST * .8, smoothstep(.74, .78, e) * .55); }
     // The same, for something the size of a street: broad soft shading and hardly a mark on it.
     vec3 wash(vec3 c, vec2 p, float n) { return c * mix(.8, 1.12, soft(p * .06 + n) * .65 + soft(p * .19 + n) * .35) * (1. + brush(p) * .045); }
     // Big plates cut at the corners, some with louvres: the shape everything on board is stamped out of.
@@ -77,6 +77,7 @@ export function surface() {
           float low = hall == 3. ? -64. : hall == 4. ? -40. : hall > .5 && hall < 2.5 ? -20. : 0., up = p.y - low;
           // Rust-red shadow lies along the foot of everything, and the light thins out toward the roof.
           base = mix(base, BRICK * (hall == 2. ? .8 : 1.), smoothstep(hall == 0. ? 11. : 26., 0., up + soft(p * vec2(.12, .05)) * 7.) * .8); base *= mix(1.08, .5, smoothstep(14., 64., up));
+          if (hall == 1.) base = mix(base, coat(TEAL * 1.05, p, 9.), smoothstep(9.2, 8.9, p.y) * .85); if (hall == 2.) base = mix(base, coat(DEEP * 1.7, p, 9.), smoothstep(24.2, 23.9, p.y) * step(9., p.y) * .72); if (hall == 1.) base = mix(base, INK, step(abs(p.y - 9.1), .2)); if (hall == 2.) base = mix(base, INK, step(abs(p.y - 24.1), .2) + step(abs(p.y - 9.), .2));
           if (hall < 2.5) {
             // A belt of mustard above the doors: the one line that goes all the way round.
             float belt = step(abs(p.y - 29.6), .9); base = mix(base, coat(MUST, p, 2.), belt); base = mix(base, INK, step(abs(abs(p.y - 29.6) - 1.12), .16) * .7);
@@ -115,8 +116,10 @@ export function surface() {
           float pad = length(vP.xz - vec2(0., 38.4)); base = mix(base, base * .8, step(pad, 9.)); base = mix(base, MUST, ring(pad, 8.6, .22) * worn); base = mix(base, MUST, step(abs(vP.x), .16) * step(pad, 8.) * step(.5, fract(z * .5)) * worn);
           // Hazard round the hole and the shaft.
           vec2 h = abs(vP.xz - vec2(${((HOLE[0] + HOLE[1]) / 2).toFixed(1)}, ${((HOLE[2] + HOLE[3]) / 2).toFixed(1)})) - vec2(${((HOLE[1] - HOLE[0]) / 2).toFixed(1)}, ${((HOLE[3] - HOLE[2]) / 2).toFixed(1)}); float e = max(h.x, h.y); base = mix(base, mix(INK, MUST * 1.1, hazard(vP.xz)), step(0., e) * step(e, 1.1));
-          h = abs(vP.xz - vec2(32.5, -62.)) - vec2(5.5, 5.); e = max(h.x, h.y); base = mix(base, mix(INK, MUST * 1.1, hazard(vP.xz)), step(0., e) * step(e, .8));
+          h = abs(vP.xz - vec2(32.4, -62.)) - vec2(5.5, 4.); e = max(h.x, h.y); base = mix(base, mix(INK, MUST * 1.1, hazard(vP.xz)), step(0., e) * step(e, .8));
         } else { base = mix(base, mix(INK, MUST * 1.1, hazard(vP.xz)), step(rim, .7) * step(.0, rim) * step(3., min(vBox.w, vExt.x))); }
+        // Pools of light under the lamps, and the rest of the floor left to get on with it.
+        if (hall == 0. && vP.y > -.5) { float pool = 0.; pool = max(pool, 1. - length(vP.xz - vec2(-22., -22.)) / 15.); pool = max(pool, 1. - length(vP.xz - vec2(22., -22.)) / 15.); pool = max(pool, 1. - length(vP.xz - vec2(22., 28.)) / 15.); pool = max(pool, 1. - length(vP.xz - vec2(-22., 40.)) / 15.); pool = max(pool, 1. - length(vP.xz - vec2(-22., -66.)) / 15.); pool = max(pool, 1. - length(vP.xz - vec2(0., 4.)) / 17.); pool = smoothstep(0., .55, pool); base *= mix(vec3(.66, .7, .76), vec3(1.14, 1.07, .92), pool); }
         // A thin pale lip on every edge you can stand on.
         base = mix(base, CREAM, step(rim, .1) * .8);
       } else { base = panels(coat(mix(DEEP, TEAL, .6), p, 3.), p, vec2(4., 1.5), 2.); base = mix(base, MUST, step(abs(rel.y + .32), .16)); if (gn.y < -.7) base *= .6; }
@@ -137,9 +140,9 @@ export function surface() {
       }
     } else if (skin == 63.) {
       // Hot ducting: brick-red lagging in hoops.
-      float a = p.x / 1.6; base = coat(hall == 3. ? mix(BLUE, TEAL, .5) * 1.25 : RUST * 1.05, p, 6.); float f = fract(a); base *= mix(.8, 1.08, smoothstep(0., .5, f) * smoothstep(1., .6, f)); base = mix(base, CREAM * .7, step(f, .09)); base = mix(base, INK, step(abs(f - .11), .02) * .6);
+      float a = p.x / 1.6; base = coat(hall == 3. ? mix(BLUE, PALE, .62) * 1.2 : RUST * 1.05, p, 6.); float f = fract(a); base *= mix(.8, 1.08, smoothstep(0., .5, f) * smoothstep(1., .6, f)); base = mix(base, CREAM * .7, step(f, .09)); base = mix(base, INK, step(abs(f - .11), .02) * .6);
       if (top) { base = coat(CREAM * .96, vP.xz, 6.); base *= 1. - .3 * max(stripe(vP.x / 1.5, .02), stripe(vP.z / 1.5, .02)); base = mix(base, MUST * 1.1, step(rim, .3)); base = mix(base, INK, step(abs(rim - .36), .05) * .6); }
-      else { float e = min(q.y, vExt.y - q.y); base = mix(base, MUST, step(e, .34)); base = mix(base, INK, step(abs(e - .4), .06) * .6); if (gn.y < -.7) base *= .55; }
+      else { float e = min(q.y, vExt.y - q.y); base = mix(base, hall == 3. ? CREAM : MUST, step(e, .34)); base = mix(base, INK, step(abs(e - .4), .06) * .6); if (gn.y < -.7) base *= .55; }
     } else if (skin == 64.) {
       // The reactor. You can see it breathing.
       float y = vP.y, seg = ang * 16. / 6.28318, f = fract(seg), band = fract(y / 9.); base = panels(coat(mix(DEEP, TEAL, .5), vec2(ang * r, y), 1.), vec2(ang * r, y), vec2(3.14, 4.5), 1.);
@@ -164,8 +167,12 @@ export function surface() {
     } else if (skin == 71.) {
       float k = h1(id + 3.); vec3 c = k < .42 ? mix(TEAL, BLUE, .5) * 1.1 : k < .62 ? RUST * .92 : k < .82 ? OLIVE : PALE * .8; if (hall == 2.) c = mix(c, RUST, .4); vec2 w = abs(gn.y) > .7 ? vP.xz : p; base = coat(c, w, id); base *= mix(.72, 1.06, smoothstep(-.9, .7, gn.y));
     } else if (skin == 72.) {
-      base = coat(top ? CREAM : mix(RUST, MUST, .45), p, 8.); float a = p.x / 1.5 + floor(p.y / 1.5) * .5, b = fract(p.y / 1.5), f = fract(a); float sc = length(vec2(f - .5, b * .9)) ; base *= mix(.72, 1.08, smoothstep(.62, .5, sc)); if (!top) { float e = min(q.y, vExt.y - q.y); base = mix(base, MUST * 1.1, step(e, .3)); }
+      base = coat(top ? CREAM : mix(RUST, MUST, .45), p, 8.); float a = p.x / 1.5 + floor(p.y / 1.5) * .5, b = fract(p.y / 1.5), f = fract(a); float sc = length(vec2(f - .5, b * .9)) ; base *= mix(.72, 1.08, smoothstep(.62, .5, sc)); if (!top) { float e = min(q.y, vExt.y - q.y); base = mix(base, MUST * 1.1, step(e, .3)); float k = .5 + .5 * sin(uT * 6.); glow += MUST * k * (.22 + .5 * step(e, .4)); }
     }
+    // Scratches and scuffs, for anyone with their nose to it.
+    { vec2 u = abs(gn.y) > .7 ? vP.xz : p; float w = fwidth(u.x) + fwidth(u.y), near = 1. - smoothstep(.012, .045, w); if (near > 0.) { vec2 a = mat2(.8, .6, -.6, .8) * u; float s = soft(vec2(a.x * 9., a.y * .7)) * .5 + soft(vec2(a.y * 11., a.x * .9) + 5.) * .5; base *= 1. + near * (.12 * smoothstep(.62, .7, s) - .1 * smoothstep(.36, .3, s)); } }
+    // Down where the sun never gets to, things you use carry a little light of their own.
+    if (hall == 3.) glow += base * (skin == 63. || skin == 69. ? .34 : skin == 70. ? .06 : .18); else if (skin == 69. && vP.z < -56. && vP.x > 26.) glow += base * .26;
     if (hall == 2.) glow += EMBER * .16 * smoothstep(12., -20., vP.y) * (gn.y < -.2 ? 1.6 : 1.); if (hall == 3.) glow += ${glsl(0x2fb0a8)} * .12 * smoothstep(-30., -62., vP.y); if (hall == 4.) glow += EMBER * .15 * smoothstep(-2., -34., vP.y);`);
 }
 
@@ -217,7 +224,7 @@ const tubeGeo = (pts: THREE.Vector3[], r: number, n = 12) => { const c = new THR
 export class Ship implements Stage {
   root = new THREE.Group();
   sky = space();
-  fog = new THREE.Fog(0x1d3d48, 60, 330);
+  fog = new THREE.Fog(0x1d3d48, 105, 380);
   hemi = { sky: 0xa6c6d2, ground: 0xb05a40, power: 1.35 };
   sun = { color: 0xffdca4, power: 2.35 };
   ring = { color: 0x10252b, opacity: 0.85 };
@@ -227,7 +234,7 @@ export class Ship implements Stage {
   private motes: THREE.Points;
 
   constructor(_level: HubLevel) {
-    this.shell(); this.plumbing(); this.lights(); this.life(); this.freighter(); this.den(); this.outside();
+    this.shell(); this.hanging(); this.plumbing(); this.lights(); this.life(); this.freighter(); this.den(); this.outside();
     const g = new THREE.BufferGeometry(); const made = this.parts.map((p) => ({ g: facet(p.g), skin: p.skin })); const all = join(made.map((p) => p.g)); dress(all, made); g.copy(all);
     const m = new THREE.Mesh(all, this.paint); m.receiveShadow = true; this.root.add(m);
     // Dust in the light.
@@ -251,7 +258,9 @@ export class Ship implements Stage {
     // Ribs over the roof.
     for (const z of [41, 25, 9, -27, -43, -59, -73]) this.box('girder', -X, top - 2.6, z - 0.9, X, top, z + 0.9);
     for (const x of [-22, 22]) this.box('girder', x - 0.7, top - 2.2, N, x + 0.7, top - 0.4, S);
-    for (const e of [-1, 1]) { const hi = e < 0 ? 46 : 56; for (let i = 0; i < 8; i++) { const x = e * (56 + i * 16); this.box('girder', x - 0.9, hi - 2.2, WING.z - WING.half, x + 0.9, hi, WING.z + WING.half); for (const s of [-1, 1]) this.box('girder', x - 0.9, -22, WING.z + s * WING.half - (s > 0 ? 1.4 : 0), x + 0.9, hi, WING.z + s * WING.half + (s > 0 ? 0 : 1.4)); } }
+    for (const e of [-1, 1]) { const hi = e < 0 ? 46 : 56; for (let i = 0; i < 8; i++) { const x = e * (56 + i * 16); this.box('girder', x - 0.9, hi - 2.2, WING.z - WING.half, x + 0.9, hi, WING.z + WING.half); for (const s of [-1, 1]) this.box('girder', x - 0.9, e < 0 ? -33 : -22, WING.z + s * WING.half - (s > 0 ? 1.4 : 0), x + 0.9, hi, WING.z + s * WING.half + (s > 0 ? 0 : 1.4)); } }
+    // Below the cargo bay its doors stand open on the stars: skirts down to a frame.
+    { const a = -X - 3, b = a - WING.len, y0 = -34, y1 = -18; for (const s of [-1, 1]) { const z = WING.z + s * WING.half; this.box('bulk', b, y0, Math.min(z, z + s * 3), a, y1, Math.max(z, z + s * 3)); this.box('press', b, y0 - 1.6, Math.min(z - s * 2, z + s * 3), a, y0, Math.max(z - s * 2, z + s * 3)); } this.box('bulk', b - 3, y0, WING.z - WING.half, b, y1, WING.z + WING.half); this.box('press', b - 3, y0 - 1.6, WING.z - WING.half, b + 2, y0, WING.z + WING.half); }
     // The dropship's own door, in the south wall: shut air, and stars through it.
     const frame = (x0: number, x1: number, y0: number, y1: number) => { this.box('press', x0 - 1, y0, S - 0.5, x0, y1 + 1, S + 0.1); this.box('press', x1, y0, S - 0.5, x1 + 1, y1 + 1, S + 0.1); this.box('press', x0, y1, S - 0.5, x1, y1 + 1, S + 0.1); }; frame(-10, 10, 0, 13);
     const veil = new THREE.Mesh(new THREE.PlaneGeometry(20, 13).rotateY(Math.PI).translate(0, 6.5, S - 0.12), new THREE.ShaderMaterial({ fog: false, uniforms: { t: clock, uDice: diceTex }, vertexShader: 'varying vec2 u; varying vec3 w; void main(){ u = uv; w = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
@@ -264,6 +273,23 @@ export class Ship implements Stage {
     floor(depths(0x8a2a14, 0xf07a28, 0xffd880, 0.09), X + 3 + WING.len / 2, -21.5, WING.z, WING.len, WING.half * 2);
     floor(depths(0x0c4a50, 0x1f8c88, 0x8fe8d8, 0.05), 0, -61, (S + N) / 2, X * 2, S - N);
     this.root.add(new THREE.Mesh(new THREE.CircleGeometry(70, 40).rotateX(-Math.PI / 2).translate(LAIR.x, -34, LAIR.z), depths(0x4a1614, 0xb8481c, 0xffb050, 0.07)));
+  }
+
+  /** Cables, struts and a mast: nothing in this place floats. */
+  private hanging() {
+    const bar = (a: THREE.Vector3, b: THREE.Vector3, r: number, skin: Skin = 'girder') => { const d = b.clone().sub(a), l = d.length(); this.parts.push({ g: new THREE.CylinderGeometry(r, r, l, 6).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize())).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2), skin }); };
+    for (const { x0, x1, z0, z1, top, roof, thin } of HANG) {
+      const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, long = x1 - x0 > z1 - z0, i = 0.55;
+      const feet = thin ? (long ? [[x0 + 1.4, cz], [x1 - 1.4, cz]] : [[cx, z0 + 1.4], [cx, z1 - 1.4]]) : [[x0 + i, z0 + i], [x0 + i, z1 - i], [x1 - i, z0 + i], [x1 - i, z1 - i]];
+      // Four chains in to a spreader high overhead, then one fat cable the rest of the way.
+      const y = Math.min(roof - 2, top + (thin ? 7 : 13)), h = V(cx, y, cz);
+      for (const [x, z] of feet) { this.box('press', x - 0.35, top - 0.3, z - 0.35, x + 0.35, top + 0.45, z + 0.35); bar(V(x, top + 0.4, z), h, 0.09); }
+      this.box('press', cx - 0.8, y - 0.4, cz - 0.8, cx + 0.8, y + 0.8, cz + 0.8); if (roof - y > 2.5) bar(h, V(cx, roof, cz), 0.2);
+    }
+    // The three high landings lean on the wall beside them.
+    for (const p of Object.values(PERCH)) { const e = Math.sign(p.x), wall = e * HANGAR.x; for (const s of [-4.6, 4.6]) { bar(V(p.x - e * 4.6, p.y - 0.7, p.z + s), V(wall - e * 0.2, p.y - 11, p.z + s), 0.38); this.box('press', Math.min(wall, wall - e * 0.6), p.y - 12.4, p.z + s - 0.8, Math.max(wall, wall - e * 0.6), p.y - 9.8, p.z + s + 0.8); } bar(V(p.x - e * 1.4, p.y - 4, p.z - 4.6), V(p.x - e * 1.4, p.y - 4, p.z + 4.6), 0.2); }
+    // The vault stands on a leg in the hot stuff.
+    for (const [x, r] of [[161, 1.9], [168, 1.9]]) { this.parts.push({ g: new THREE.CylinderGeometry(r, r * 1.2, 25, 12).translate(x, -9.6, WING.z - 23), skin: 'pipe' }); for (const y of [2, -8]) this.parts.push({ g: new THREE.CylinderGeometry(r * 1.4, r * 1.4, 1, 12).translate(x, y, WING.z - 23), skin: 'press' }); }
   }
 
   private plumbing() {

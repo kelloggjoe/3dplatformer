@@ -31,14 +31,14 @@ export const SHIPYARD: Record<string, (q: Prop) => Drawn> = {
   /** One end of a crane: trolley, cables, hook, and four chains to the corners of the box under it. */
   sling(q) {
     const root = new THREE.Group(), dark = cel(0x24383c), must = cel(T.mustard), h = q.b;
-    for (const s of [-1, 1]) { put(root, C(0.09, 0.09, h - 5, 6), dark, [s * 0.5, 5 + (h - 5) / 2, 0]); for (const z of [-1, 1]) { const g = C(0.07, 0.07, Math.hypot(2.9, 2.2, 4.4), 5); const o = put(root, g, dark, [s * 1.45, 2.2, z * 1.1]); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-s * 2.9, 4.4, -z * 2.2).normalize()); } }
-    put(root, B(2.2, 1, 1.2), must, [0, 4.8, 0]); put(root, C(0.5, 0.5, 1.3, 12), dark, [0, 5.4, 0], [Math.PI / 2, 0, 0]); put(root, B(3.4, 1.4, 14), must, [0, h + 0.4, 0]); put(root, B(2.4, 1, 3), dark, [0, h - 0.6, 0]); fuse(root, true);
+    for (const s of [-1, 1]) { put(root, C(0.09, 0.09, h - 9.4, 6), dark, [s * 0.5, 9.4 + (h - 9.4) / 2, 0]); for (const z of [-1, 1]) { const g = C(0.07, 0.07, Math.hypot(2.9, 2.2, 8.8), 5); const o = put(root, g, dark, [s * 1.45, 4.4, z * 1.1]); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-s * 2.9, 8.8, -z * 2.2).normalize()); } }
+    put(root, B(2.2, 1, 1.2), must, [0, 9.2, 0]); put(root, C(0.5, 0.5, 1.3, 12), dark, [0, 9.8, 0], [Math.PI / 2, 0, 0]); put(root, B(3.4, 1.4, 14), must, [0, h + 0.4, 0]); put(root, B(2.4, 1, 3), dark, [0, h - 0.6, 0]); fuse(root, true);
     return { root };
   },
   /** Over a vault: red shut, amber and going round while it's open. */
   vaultlamp() {
     const root = new THREE.Group(), m = lit(0xff3a20), arm = new THREE.Group(); put(root, C(0.5, 0.65, 0.4), cel(0x24383c), [0, 0.6, 0]); put(root, new THREE.SphereGeometry(0.5, 14, 10), m, [0, 1, 0]); root.add(arm); arm.position.y = 1;
-    const ray = new THREE.MeshBasicMaterial({ color: 0xffc860, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }); for (const s of [0, Math.PI]) put(arm, C(0.2, 1.8, 7, 12, true).translate(0, -3.5, 0), ray, [0, 0, 0], [Math.PI / 2, 0, s]).castShadow = false; arm.children.forEach((o, i) => { o.rotation.set(0, 0, i ? Math.PI / 2 : -Math.PI / 2); });
+    const ray = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: 'varying float h; varying vec3 n, v; void main(){ h = uv.y; vec4 p = modelViewMatrix * vec4(position, 1.); n = normalize(normalMatrix * normal); v = normalize(-p.xyz); gl_Position = projectionMatrix * p; }', fragmentShader: 'varying float h; varying vec3 n, v; void main(){ float e = abs(dot(normalize(n), normalize(v))); gl_FragColor = vec4(1., .26, .12, .5 * h * h * smoothstep(.05, .9, e)); }' }); for (const s of [0, Math.PI]) put(arm, C(0.2, 1.1, 4.2, 24, true).translate(0, -2.1, 0), ray, [0, 0, 0], [Math.PI / 2, 0, s]).castShadow = false; arm.children.forEach((o, i) => { o.rotation.set(0, 0, i ? Math.PI / 2 : -Math.PI / 2); });
     return { root, sync: (p, t) => { m.color.setHex(p.b ? 0xffc040 : 0xff3a20); arm.visible = p.a > 0; arm.rotation.y = t * 5; } };
   },
   /** A big red switch you could only hit with both feet. */
@@ -52,6 +52,29 @@ export const SHIPYARD: Record<string, (q: Prop) => Drawn> = {
     const root = new THREE.Group(), gold = cel(0xffc52a, { emissive: 0xff9a00, emissiveIntensity: 0.55 }), wheels: THREE.Object3D[] = [];
     for (const s of [-1, 1]) { const g = new THREE.Group(); g.position.x = s * 0.42; root.add(g); put(g, new THREE.TorusGeometry(0.34, 0.07, 8, 20, Math.PI).rotateX(Math.PI / 2), gold); put(g, B(0.09, 0.09, 0.34), gold, [0, 0, -0.48]); const w = new THREE.Group(); w.position.z = -0.72; g.add(w); const star = new THREE.Shape(); for (let i = 0; i < 16; i++) { const r = i % 2 ? 0.14 : 0.32, a = (i * Math.PI) / 8; star[i ? 'lineTo' : 'moveTo'](Math.sin(a) * r, Math.cos(a) * r); } put(w, new THREE.ExtrudeGeometry(star, { depth: 0.07, bevelEnabled: false }).translate(0, 0, -0.035).rotateY(Math.PI / 2), gold); wheels.push(w); }
     root.scale.setScalar(1.5); return { root, sync: (_, t) => { root.position.y += Math.sin(t * 2) * 0.12; for (const w of wheels) w.rotation.x = t * 3; } };
+  },
+  /** Arrows on the deck, one after another, pointing at the way up. */
+  beckon(q) {
+    const root = new THREE.Group(), s = new THREE.Shape([[-1.5, -0.7], [0, 0.6], [1.5, -0.7], [1.5, 0.2], [0, 1.5], [-1.5, 0.2]].map(([x, y]) => new THREE.Vector2(x, y))), g = new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2).rotateY(Math.PI), all = [0, 1, 2, 3].map((i) => { const m = new THREE.MeshBasicMaterial({ color: 0xffd060, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }), o = new THREE.Mesh(g, m); o.position.set(0, 0.07, 0); root.add(o); return { o, m, i }; });
+    void q; return { root, sync: (p, t) => all.forEach(({ o, m, i }) => { o.position.z = 3.6 + i * p.a; m.opacity = 0.2 + 0.8 * Math.max(0, Math.sin(t * 7 - i * 0.9)) ** 2; }) };
+  },
+  /** Round the ring to swing from, as if there were only one in the world. */
+  halo() {
+    const root = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: 0xffd060, transparent: true, depthWrite: false, side: THREE.DoubleSide }), a = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.85, 36), m), b = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.6, 36), m); root.add(a, b);
+    return { root, sync: (_, t, __, cam) => { root.quaternion.copy(cam.quaternion); const u = (t * 1.1) % 1; a.scale.setScalar(1 + 0.1 * Math.sin(t * 7)); b.scale.setScalar(2.2 - u * 1.2); m.opacity = 0.9; } };
+  },
+  /** What it grew out of: an old skin, still hung along the first part of the way. */
+  shed(q) {
+    const root = new THREE.Group(), pts = q.path!.map((v) => v.clone().sub(q.pos).setY(v.y - q.pos.y - GIRTH - 0.12)), curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0), n = Math.round(curve.getLength() / 1.5), pale = cel(0xd8c49a), dark = cel(0x7a6a4a), at = new THREE.Vector3(), d = new THREE.Vector3(), z = new THREE.Vector3(0, 0, 1);
+    for (let i = 0; i <= n; i++) { curve.getPointAt(i / n, at); curve.getTangentAt(i / n, d); const k = GIRTH * (0.5 + 0.42 * Math.min(1, (i / n) * 3)), o = put(root, new THREE.TorusGeometry(k, 0.17, 6, 16), i % 3 ? pale : dark, [at.x, at.y, at.z]); o.quaternion.setFromUnitVectors(z, d); }
+    // The scales went first; the ribs and the backbone are what's left.
+    put(root, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((v) => v.clone().setY(v.y + GIRTH - 0.1)), false, 'catmullrom', 0), n * 2, 0.2, 6), cel(T.mustard)); for (const s of [0.34, -0.34]) put(root, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((v) => v.clone().setY(v.y + s * GIRTH * 2)), false, 'catmullrom', 0), n * 2, 0.1, 5), pale);
+    fuse(root, true); return { root };
+  },
+  /** The end of a very large machine. a: seconds since. */
+  blast() {
+    const root = new THREE.Group(), m = [0xffe8b0, 0xff9a30, 0xd8401c].map((c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })), balls = m.flatMap((k, j) => [0, 1, 2, 3].map((i) => { const o = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), k), a = i * 1.7 + j; root.add(o); return { o, j, d: new THREE.Vector3(Math.sin(a), 0.5 + (i % 2) * 0.5, Math.cos(a)) }; }));
+    return { root, sync: (p) => { const u = p.a; for (const { o, j, d } of balls) { const v = Math.max(0, u - j * 0.06); o.scale.setScalar(0.01 + (3 + j * 2.4) * (1 - Math.exp(-v * 5))); o.position.copy(d).multiplyScalar((2 + j * 3) * (1 - Math.exp(-v * 3))); } m.forEach((k, j) => { k.opacity = (0.8 - j * 0.2) * Math.max(0, 1 - u / (0.5 + j * 0.35)); }); } };
   },
   shuttle,
   diamondback,
@@ -93,6 +116,27 @@ function shuttle(): Drawn {
   put(g, side([[4.6, 0.7], [7.6, 0.7], [9, 1.3], [9, 2.1], [7.1, 2.4], [5.3, 4.5], [4.6, 4.5]], 5.15), cream); put(g, B(4.5, 2.1, 0.12), glass, [0, 3.38, 6.28], [-0.71, 0, 0]); for (const x of [-1.5, 0, 1.5]) put(g, B(0.16, 2.2, 0.16), cream, [x, 3.4, 6.3], [-0.71, 0, 0]); put(g, B(5.3, 0.5, 0.2), rust, [0, 1.6, 9]); for (const s of [-1, 1]) { put(g, C(0.42, 0.42, 0.3, 14).rotateX(Math.PI / 2), must, [s * 1.8, 1.65, 9.05]); put(g, C(0.3, 0.3, 0.34, 14).rotateX(Math.PI / 2), warm, [s * 1.8, 1.65, 9.08]); }
   put(g, B(2.4, 0.5, 4), must, [0, 4.9, -1]); put(g, B(0.2, 1.8, 0.2), dark, [1.5, 5.4, -2.8]); put(g, new THREE.SphereGeometry(0.2, 8, 6), red, [1.5, 6.4, -2.8]); put(g, side([[-4.3, 4.6], [-1.4, 4.7], [-3.9, 7], [-4.9, 7]], 0.3), rust, [0, 0, 0]); put(g, B(0.34, 0.5, 1.1), must, [0, 6.9, -4.3]);
   fuse(g, true);
+  // Seams, rivets, soot, a name nobody can read any more: thirty years of short trips.
+  const seam = cel(0x8d7a54), soot = cel(0x6a5a48), grime = cel(0xb89a68), steel = cel(0x6f97a0);
+  for (const s of [-1, 1]) {
+    for (const z of [-3.2, -1.2, 1.25, 2.95, 4.65]) put(g, B(0.05, 2.1, 0.06), seam, [s * 3.13, 3.35, z]); put(g, B(0.05, 0.06, 9.4), seam, [s * 3.13, 4.05, 0.6]); put(g, B(0.05, 0.06, 11), seam, [s * 3.13, 0.82, 1.2]);
+    for (let i = 0; i < 19; i++) put(g, new THREE.SphereGeometry(0.05, 5, 4), grime, [s * 3.13, 4.17, -3.8 + i * 0.5]).castShadow = false; for (let i = 0; i < 21; i++) put(g, new THREE.SphereGeometry(0.05, 5, 4), must, [s * 3.21, 1.02, -3.9 + i * 0.52]).castShadow = false;
+    // Heat has got into the paint under the pots; a patch where something once came through; a grab rail and a hatch.
+    for (const z of [-2.4, 4.4]) { put(g, B(0.05, 1.2, 1.3), soot, [s * 3.125, 2.95, z]); put(g, B(0.05, 0.7, 1.9), grime, [s * 3.12, 2.6, z]); } put(g, B(0.09, 0.7, 0.9), steel, [s * 3.14, 3.62, 5.05]); put(g, B(0.06, 0.06, 1.6), dark, [s * 3.32, 2.55, 2.1]); for (const z of [1.35, 2.85]) put(g, B(0.2, 0.06, 0.06), dark, [s * 3.24, 2.55, z]);
+    // Stencilled bars and a number.
+    for (const [z, w] of [[-0.5, 0.7], [0.1, 0.12], [0.35, 0.12], [0.6, 0.12]]) put(g, B(0.05, 0.42, w), dark, [s * 3.215, 1.45, z]);
+    // Inside: ribs, a net over the racks, straps to hang on to.
+    for (const z of [-3.4, -1.6, 0.2]) { put(g, B(0.16, 3.1, 0.2), seam, [s * 2.5, 2.7, z]); put(g, B(0.05, 0.5, 0.05), dark, [s * 1.3, 3.9, z]); put(g, new THREE.TorusGeometry(0.15, 0.035, 5, 10), must, [s * 1.3, 3.55, z]); }
+    for (let i = 0; i < 7; i++) put(g, B(0.04, 1, 0.04), dark, [s * 2.44, 3.3, -3.2 + i * 0.56]); for (let i = 0; i < 4; i++) put(g, B(0.04, 0.04, 3.4), dark, [s * 2.44, 2.85 + i * 0.3, -1.5]); for (const [z, h] of [[-2.6, 0.5], [-1.9, 0.7], [-0.7, 0.55]]) put(g, B(0.3, h, 0.6), z < -2 ? rust : steel, [s * 2.55, 2.85 + h / 2, z]);
+  }
+  for (const z of [-3.2, -1.2, 1.25, 2.95]) put(g, B(5.2, 0.05, 0.06), seam, [0, 4.72, z]); for (const z of [-3.4, -1.6, 0.2]) put(g, B(5, 0.14, 0.2), seam, [0, 4.14, z]);
+  // A grated floor with a worn strip down it, and a panel of lights by the cab door.
+  for (let i = 0; i < 12; i++) put(g, B(3.4, 0.03, 0.07), steel, [0, 1.21, -4.1 + i * 0.44]); for (const x of [-1.72, 1.72]) put(g, B(0.1, 0.05, 5.3), must, [x, 1.22, -1.6]);
+  put(g, B(1.1, 1.3, 0.16), dark, [1.7, 2.7, 1.16]); put(g, B(1.2, 0.08, 0.2), must, [1.7, 3.38, 1.16]); for (let i = 0; i < 12; i++) put(g, B(0.15, 0.15, 0.05), [warm, red, teal, lit(0x8fe0dc)][(i * 7) % 4], [1.32 + (i % 4) * 0.25, 2.4 + Math.floor(i / 4) * 0.3, 1.06]); put(g, B(0.9, 0.7, 0.06), glass, [-1.7, 2.9, 1.16]); put(g, B(0.9, 0.05, 0.16), must, [-1.7, 2.5, 1.12]); put(g, B(1.3, 0.8, 0.06), warm, [0, 2.95, 1.1]);
+  // A lattice lamp, because somebody lived in here once.
+  put(g, C(0.03, 0.03, 0.4, 5), dark, [0, 4, -1.4]); put(g, C(0.3, 0.24, 0.36, 8), warm, [0, 3.62, -1.4]); for (let i = 0; i < 8; i++) put(g, B(0.04, 0.42, 0.04), must, [Math.sin(i * 0.785) * 0.31, 3.62, -1.4 + Math.cos(i * 0.785) * 0.31]);
+  // On the roof: a vent stack, a hatch, and the tail tied down properly.
+  put(g, C(0.5, 0.6, 0.5, 12), dark, [-1.4, 5.2, 1.6]); put(g, C(0.66, 0.66, 0.12, 12), must, [-1.4, 5.46, 1.6]); put(g, C(0.8, 0.8, 0.14, 18), teal, [1.2, 4.78, 2.6]); for (const s of [-1, 1]) put(g, side([[-4.2, 4.6], [-2.6, 4.7], [-3.9, 5.6]], 0.2), must, [s * 0.32, 0, 0]);
   // Four pots on stub wings: they turn over when it wants to go up.
   const pods = [-1, 1].flatMap((s) => [-2.4, 4.4].map((z) => { put(root, B(1.9, 0.6, 1.5), must, [s * 3.9, 3.4, z]); const o = new THREE.Group(); o.position.set(s * 5, 3.4, z); root.add(o); put(o, C(0.95, 1.1, 2.6, 16, true), cel(T.rust, { side: THREE.DoubleSide })); put(o, C(1.12, 1.12, 0.3, 16), must, [0, 0.9, 0]); put(o, new THREE.SphereGeometry(0.95, 14, 6, 0, 6.3, 0, 1.57), cream, [0, 1.05, 0]); put(o, C(0.6, 0.6, 0.1, 12), dark, [0, -0.9, 0]);
     const fire = put(o, new THREE.ConeGeometry(0.8, 4.6, 12, 1, true).rotateX(Math.PI).translate(0, -3.4, 0), new THREE.MeshBasicMaterial({ color: 0xffb050, transparent: true, opacity: 0.75, depthWrite: false })), core = put(o, new THREE.ConeGeometry(0.42, 2.8, 10).rotateX(Math.PI).translate(0, -2.5, 0), lit(0xfff0c8)); fire.castShadow = core.castShadow = false; return { o, fire, core }; }));
