@@ -6,6 +6,7 @@ export class Menu {
   /** Called as a pane opens, so it can be filled in. */
   onOpen: (pane: string) => void = () => {};
   onMove: () => void = () => {};
+  onShut: () => void = () => {};
   private list = $('list');
   private pane = $('pane');
   private from: HTMLElement | null = null;
@@ -43,12 +44,16 @@ export class Menu {
     if (b instanceof HTMLInputElement && b.type === 'range') { if (d > 0) b.stepUp(); else b.stepDown(); b.dispatchEvent(new Event('input')); } else if (d < 0) this.back(); else if (!this.open) this.confirm();
   }
   show(id: string, from: HTMLElement) {
-    this.from = from; this.mark(from); this.pane.hidden = false; $('menu').classList.add('paned'); for (const s of this.pane.querySelectorAll('section')) s.hidden = s.id !== id;
+    this.onShut(); this.from = from; this.mark(from); this.pane.hidden = false; $('menu').classList.add('paned'); for (const s of this.pane.querySelectorAll('section')) s.hidden = s.id !== id;
     this.pane.scrollTop = 0; this.onOpen(id); (this.stops()[1] ?? $('paneBack')).focus({ preventScroll: true });
   }
   /** Close whatever's open. False if there was nothing to close. */
-  back() { if (!this.open) return false; this.pane.hidden = true; $('menu').classList.remove('paned'); this.from?.focus({ preventScroll: true }); return true; }
-  reset() { this.pane.hidden = true; $('menu').classList.remove('paned'); const b = $('play'); this.mark(b); b.focus({ preventScroll: true }); }
+  back() {
+    if (!this.open) return false; this.onShut();
+    // A pane opened from another goes back to it.
+    const up = this.pane.querySelector<HTMLElement>('section:not([hidden])')?.dataset.up; if (up) { this.show(up, this.from!); $('controlsBtn').focus({ preventScroll: true }); return true; }
+    this.pane.hidden = true; $('menu').classList.remove('paned'); this.from?.focus({ preventScroll: true }); return true; }
+  reset() { this.onShut(); this.pane.hidden = true; $('menu').classList.remove('paned'); const b = $('play'); this.mark(b); b.focus({ preventScroll: true }); }
   hints(d: Device, played: boolean) {
     if (d === 'keyboard' && matchMedia('(pointer: coarse)').matches) d = 'touch';
     const [a, b, c] = d === 'gamepad' ? ['L', 'A', 'B'] : ['\u2191\u2193', 'Enter', 'Esc']; if ($('hintGo').textContent !== b) { $('hintMove').textContent = a; $('hintGo').textContent = b; $('hintBack').textContent = c; }

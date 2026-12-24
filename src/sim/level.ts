@@ -72,7 +72,7 @@ export function buildLevel(): Level {
   box(-11, 0, 15, -1.4, 2.6, 16.2);
   box(-11, 0, 18.2, -1.4, 2.6, 19.4);
   box(-11, 1.15, 16.2, -1.4, 2.6, 18.2);
-  floorSign('Slide under', 'Shift', -13, 0, 17.2, EAST, 0.75);
+  floorSign('Slide under', 'Hold crouch', -13, 0, 17.2, EAST, 0.75);
 
   // Plaza spring.
   spring(8, 0, -2, 9);
@@ -137,7 +137,7 @@ export function buildLevel(): Level {
 
   // ───────────── Lasso trail ─────────────
   // A loop off the north-west corner: one swing, a chain of three, a moving hook, then a climb to the high deck.
-  floorSign('Lasso trail', 'Jump, then F', -10.4, 0, -17.6, NORTH, 0.75);
+  floorSign('Lasso trail', 'Jump, then lasso', -10.4, 0, -17.6, NORTH, 0.75);
   hook(-12, 7, -30.5);
   box(-16, -2.5, -46, -8, 0, -39);
   floorSign('Chain three', undefined, -12, 0, -42.5, NORTH, 0.9);
@@ -170,7 +170,7 @@ export function buildLevel(): Level {
     return x < 39 ? -3.8 : -3.8 + 2.3 * ((x - 39) / 8) ** 1.7;
   };
   profile(curve(slide, 6, 47, 72), -7.5, -62, -54, (d, y, s) => V(d, y, s));
-  floorSign('Slide', 'Hold Shift', 3.2, 9, -58, EAST, 1);
+  floorSign('Slide', 'Hold crouch', 3.2, 9, -58, EAST, 1);
   // Landing strip, then south: shuttle and turntable.
   box(55, -6.5, -64, 74, -4, -52);
   mover(new BoxGeometry(4.6, 0.7, 4.6), (t, b) => { b.pos.set(65, -4.35, mix(-48.6, -37.4, 0.5 - 0.56 * Math.cos(t * 1.05))); });

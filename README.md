@@ -13,6 +13,7 @@ npm run build    # one self-contained dist/index.html, works from file://
 
 - `src/sim/` is the game: a kinematic character controller, triangle collision and the level. It ticks at a fixed 120 Hz, has no rendering or DOM code, and is deterministic, so tests and bots drive it directly.
 - `src/sim/hubs/` holds the three adventure hubs and their bosses, and `src/sim/adventure.ts` the rules around them: hats, gear, hearts, saving.
+- `src/binds.ts` holds which keys, clicks and gamepad buttons do what, and the rules for changing them (Options, Change the controls). `src/input.ts` reads the devices.
 - `src/view/` draws it: interpolation, camera, procedural animation and effects. Nothing here affects the simulation.
 - `src/sim/tuning.ts` holds every feel constant. The in-game panel (Tab) edits them live, and "Copy values" exports JSON to paste back into `DEFAULTS`.
 

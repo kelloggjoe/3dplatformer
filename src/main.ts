@@ -14,9 +14,10 @@ import { DEFAULTS, type Tuning } from './sim/tuning';
 import { buildSounds, jukebox } from './ui/sounds';
 import { StoryUI, golden } from './ui/story';
 import { Menu } from './ui/menu';
-import { buildOptions, buildPanel, load, save, SETTINGS, type Settings } from './ui/panel';
+import { buildControls, buildOptions, buildPanel, load, save, SETTINGS, type Settings } from './ui/panel';
 import { OrbitCamera } from './view/camera';
-import { prompts } from './view/tumble';
+import { NAMES, prompts } from './view/tumble';
+import { first, label, layout, mend, type Kind } from './binds';
 import { Character } from './view/character';
 import type { Film } from './view/film';
 import { makeFilm } from './view/films';
@@ -51,7 +52,9 @@ const medal = (i: number, t: number) => MEDALS[courses[i].medals!.findIndex((m) 
 const hero = new Character();
 let view: SceneView, fx: Effects, fonts = false;
 const camera = new OrbitCamera();
-const input = new Input(canvas);
+const input = new Input(canvas); input.binds = mend(load('binds', null));
+// Only some browsers will say what's printed on the keys. The rest get the US names.
+(navigator as unknown as { keyboard?: { getLayoutMap?: () => Promise<Map<string, string>> } }).keyboard?.getLayoutMap?.().then((m) => { m.forEach((v, k) => { if (v.trim()) layout.set(k, v); }); applyBinds(); }).catch(() => {});
 const sound = new Sound(), music = new Music();
 document.fonts?.load('700 40px "Barlow Condensed"').catch(() => {}).finally(() => { fonts = true; view?.addSigns(); dress(); });
 
@@ -215,8 +218,10 @@ $('wipe').onclick = () => {
 };
 $('endBtn').onclick = () => { $('end').hidden = true; setPlaying(true); };
 $('pauseBtn').onclick = () => setPlaying(false);
-buildOptions($('options'), settings, () => { applySettings(); }, () => toggleTune(true));
-list.onOpen = (id) => { calm(); if (id === 'soundsPane') buildSounds($('sounds'), sound); if (id === 'optionsPane') buildOptions($('options'), settings, () => applySettings(), () => toggleTune(true)); };
+const showOptions = () => buildOptions($('options'), settings, () => applySettings(), () => toggleTune(true), () => list.show('controlsPane', $('tuneBtn')));
+showOptions(); applyBinds();
+list.onOpen = (id) => { calm(); if (id === 'soundsPane') buildSounds($('sounds'), sound); if (id === 'optionsPane') showOptions(); if (id === 'controlsPane') buildControls($('controls'), input, applyBinds); };
+list.onShut = () => input.unlisten();
 list.onMove = () => sound.play('menu');
 addEventListener('blur', () => { if (playing && panel.hidden && input.device !== 'gamepad') setPlaying(false); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && playing) setPlaying(false); sound.rest(document.hidden); });
@@ -282,6 +287,14 @@ function goHub(i: number, arrive = false) {
   announce(a, arrive ? 5.5 : 4.2);
 }
 
+/** Everywhere a key is named: the signs, the guide and the skip button. */
+function applyBinds() {
+  const b = input.binds;
+  for (const a of ['jump', 'crouch', 'dive', 'lasso'] as const) { NAMES.keyboard[a] = first(b, 'keys', a); NAMES.gamepad[a] = first(b, 'pad', a); } prompts.turn++;
+  const caps = (kind: Kind, codes: string[]) => codes.flatMap((c) => { const k = document.createElement('kbd'); k.textContent = label(kind, c); return [k, ' ']; });
+  for (const td of document.querySelectorAll<HTMLElement>('[data-act]')) { const a = td.dataset.act!; td.replaceChildren(...caps('keys', a === 'move' ? ['up', 'left', 'down', 'right'].map((q) => b.keys[q][0]) : b.keys[a])); }
+  for (const td of document.querySelectorAll<HTMLElement>('[data-pad]')) td.replaceChildren(...caps('pad', b.pad[td.dataset.pad!]));
+}
 /** Everything you've been given, sewn on. */
 function dress(who = hero, hat = true) { const g = golden(progress); who.wear(progress.patches); who.sew([1, 2, 3].map((n) => progress.met.includes(n))); who.gild(hat ? g.hat : who.gilded, g.poncho); }
 /** The very last thing found was a patch, not a hat: the golden hat still gets its moment, once everything else has had its own. */
@@ -743,7 +756,7 @@ function hud() {
   $('hud').classList.toggle('chat', !!k);
   $('touch').hidden = input.device !== 'touch' || !playing || cine || !!k;
   $('skip').hidden = !playing || !!cheer || !(film || shots[0]?.set);
-  const how = input.device === 'touch' ? '' : input.device === 'gamepad' ? 'A' : 'Space'; if (how !== reel) { reel = how; $('skipKey').textContent = how; $('skipKey').hidden = !how; }
+  const how = input.device === 'touch' ? '' : NAMES[input.device].jump; if (how !== reel) { reel = how; $('skipKey').textContent = how; $('skipKey').hidden = !how; }
   ui.talk(k);
 }
 $('menuText').textContent = rules.free ? 'Go anywhere you like. Any five hats in a hub open the way to its boss.' : 'Find any five hats in a hub to open the way to its boss.';
