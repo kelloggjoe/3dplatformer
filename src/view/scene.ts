@@ -4,7 +4,7 @@ import type { Game } from '../sim/game';
 import type { Level, Sign } from '../sim/level';
 import type { HubLevel } from '../sim/adventure';
 import { DRONE_R } from '../sim/player';
-import { chunk, quickShadows } from './chunk';
+import { chunk, quickShadows, skipHidden } from './chunk';
 import { City, coat } from './city';
 import { LEVELS, type Quality } from '../quality';
 import { Detail } from './detail';
@@ -145,12 +145,14 @@ export class SceneView {
   private detail: Detail | null = null;
 
   /** Levels come and go; the renderer is handed on from one to the next. */
-  constructor(canvas: HTMLCanvasElement, private level: Level, renderer?: THREE.WebGLRenderer) {
-    this.renderer = renderer ?? new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  constructor(canvas: HTMLCanvasElement, private level: Level, renderer?: THREE.WebGLRenderer, smooth = true) {
+    this.renderer = renderer ?? new THREE.WebGLRenderer({ canvas, antialias: smooth, powerPreference: 'high-performance' });
     // Painted ground and walls cost the most to colour in, so they wait until whatever stands in front has been drawn, then go nearest first.
     const paint = (o: THREE.Object3D) => ((o as THREE.Mesh).geometry?.getAttribute('box') ? 1 : 0);
     this.renderer.setOpaqueSort((a, b) => { const p = paint(a.object), q = paint(b.object); return a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || p - q || (p ? 0 : a.material.id - b.material.id) || a.z - b.z || a.id - b.id; });
-    quickShadows(); this.renderer.shadowMap.enabled = true;
+    // Asking each shader whether it worked makes the browser stop and wait for it.
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
+    quickShadows(); skipHidden(); this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.NoToneMapping;
     const s = this.scene;
@@ -301,7 +303,7 @@ const at = [0, 1, 2, 3, 4].map((i) => { const g = this.dot.clone(), n = g.getAtt
     const tube = new THREE.CylinderGeometry(1, 1, 1, 10, 1, true), L = level.lasers.length;
     this.cores = many(tube, new THREE.MeshBasicMaterial({ color: 0xffd9cf }), L);
     this.glows = many(tube, new THREE.MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: 0.5, depthWrite: false }), L);
-    this.ends = many(new THREE.SphereGeometry(0.16, 14, 10), base, L * 2);
+    this.ends = many(new THREE.SphereGeometry(0.16, 14, 10), base.clone(), L * 2);
 
     level.courses.flatMap((c) => c.gates).forEach((g) => {
       const m = new THREE.Mesh(new THREE.TorusGeometry(g.radius, 0.11, 12, 64), this.gateCold);
@@ -343,6 +345,21 @@ const at = [0, 1, 2, 3, 4].map((i) => { const g = this.dot.clone(), n = g.getAtt
       for (const q of [m.material].flat()) { (q as THREE.MeshBasicMaterial).map?.dispose(); q.dispose(); }
     });
     this.sun.shadow.map?.dispose();
+  }
+
+  /** Draws everything there is once, too small to see, while it's still loading. Otherwise each thing gets its shaders and
+   *  shapes made ready the first time you turn to face it, and the game stops while that happens. */
+  warm(cam: THREE.Camera) {
+    const r = this.renderer, was: [THREE.Object3D, boolean, boolean][] = [], size = r.getSize(new THREE.Vector2()), ratio = r.getPixelRatio();
+    this.scene.traverse((o) => {
+      if ((o as THREE.Light).isLight) return;
+      was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false;
+      // Both sides at once. Three would otherwise draw these twice, and set them up again each time.
+      for (const m of [(o as THREE.Mesh).material ?? []].flat()) if (m.transparent && m.side === THREE.DoubleSide) m.forceSinglePass = true;
+    });
+    this.sun.shadow.needsUpdate = true; r.setViewport(0, 0, 4 / ratio, 4 / ratio); r.render(this.scene, cam);
+    for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; }
+    r.setViewport(0, 0, size.x, size.y); r.clear(); this.sun.shadow.needsUpdate = true;
   }
 
   private quality: Quality = LEVELS[0]; private beat = 0;
@@ -433,7 +450,7 @@ const at = [0, 1, 2, 3, 4].map((i) => { const g = this.dot.clone(), n = g.getAtt
     this.pads.forEach((g, i) => { this.starts[i].visible = g.visible = !this.level.launchers[i].off; });
     this.level.rails.forEach((r, i) => { for (const o of this.rails[i]) o.visible = !r.hidden; });
     this.level.vents.forEach((v, i) => { this.winds[i][1].visible = v.on !== false; if (v.bare) this.winds[i][1].position.copy(v.pos).y += v.height / 2; this.winds[i][0].visible = !v.bare; });
-    this.props?.update(dt, alpha, game.time + alpha / 120, cam);
+    this.props?.update(dt, alpha, game.time + alpha / 120, cam, this.quality.far);
     this.pads.forEach((g) => g.children.slice(2).forEach((r, i) => {
       const t = (game.time * 0.9 + i / 3) % 1;
       r.position.y = 0.15 + t * 1.9;

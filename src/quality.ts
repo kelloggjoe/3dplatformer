@@ -2,10 +2,12 @@
 export interface Quality { /** Most pixels drawn; the picture is stretched to fit. */ pixels: number; /** Shadow map size. */ shadow: number; /** Shadows redrawn once every so many frames. */ every: number; /** How far off small scenery is still drawn. */ far: number; /** Film grain over the top, which makes the browser blend the whole page again. */ grain: boolean }
 export const LEVELS: Quality[] = [
   { pixels: Infinity, shadow: 2048, every: 1, far: 1, grain: true },
-  { pixels: 2.4e6, shadow: 2048, every: 2, far: 1, grain: true },
-  { pixels: 1.4e6, shadow: 1024, every: 2, far: 0.8, grain: false },
-  { pixels: 0.8e6, shadow: 1024, every: 3, far: 0.6, grain: false },
+  { pixels: 2.1e6, shadow: 2048, every: 2, far: 1, grain: true },
+  { pixels: 1.2e6, shadow: 1024, every: 2, far: 0.8, grain: false },
+  { pixels: 0.7e6, shadow: 1024, every: 3, far: 0.6, grain: false },
   { pixels: 0.42e6, shadow: 1024, every: 4, far: 0.45, grain: false },
+  // Only Automatic comes down this far: a browser drawing without a graphics card.
+  { pixels: 0.2e6, shadow: 512, every: 6, far: 0.35, grain: false },
 ];
 export const CHOICES = [['auto', 'Automatic'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low']] as const;
 export type Choice = (typeof CHOICES)[number][0];
@@ -26,7 +28,7 @@ export class Pace {
   feed(s: number) {
     if (this.done || s <= 0 || s > 1.5) return false;
     if (this.wait > 0) { this.wait -= s; return false; }
-    this.times.push(s); this.sum += s; if (this.times.length < 90 && (this.sum < 2 || this.times.length < 6)) return false;
+    this.times.push(s); this.sum += s; if (this.times.length < 45 && (this.sum < 1.2 || this.times.length < 6)) return false;
     // The odd hitch doesn't count.
     const t = this.times.sort((a, b) => a - b), n = Math.ceil(t.length * 0.9), mean = t.slice(0, n).reduce((a, b) => a + b, 0) / n; this.times = []; this.sum = 0;
     if (mean <= 1 / 50) return false;

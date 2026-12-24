@@ -51,4 +51,4 @@ BAKE=1 npx vitest run tests/courses
 
 ## Speed
 
-Options has a Graphics button: Automatic, High, Medium, Low. Automatic starts with a cap on how many pixels are drawn, times the frames, and steps down through `LEVELS` in `src/quality.ts` when they run late. If drawing less doesn't help, it puts the picture back. Hubs are cut into squares at load (`src/view/chunk.ts`), so what's behind you isn't drawn. Painted surfaces are drawn after everything else that's solid, and the sky after those.
+Options has a Graphics button: Automatic, High, Medium, Low. Automatic starts with a cap on how many pixels are drawn, times the frames, and steps down through `LEVELS` in `src/quality.ts` when they run late. If drawing less doesn't help, it puts the picture back. Options also shows the frame rate it last managed, and on which graphics chip. Everything in a hub is drawn once, too small to see, while it loads, so nothing is made ready mid-play. Hubs are cut into squares at load (`src/view/chunk.ts`), so what's behind you isn't drawn. Painted surfaces are drawn after everything else that's solid, and the sky after those.

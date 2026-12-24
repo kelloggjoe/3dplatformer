@@ -86,13 +86,15 @@ function enter(next: Game) {
   old?.dispose();
   strike(); chat = 0; back = 1;
   game = next;
-  view = new SceneView(canvas, next.level, old?.renderer);
+  // Smoothing every edge is set for good when drawing starts. A machine that struggled last time does without.
+  view = new SceneView(canvas, next.level, old?.renderer, LEVELS.indexOf(grade) < 3);
   view.setQuality(grade); tempo.hold();
   document.body.classList.toggle('night', next instanceof Adventure && next.hub.index === 2);
   if (fonts) view.addSigns();
   fx = new Effects(view.scene);
   fx.showArcs = settings.arcs;
   view.scene.add(hero.root, ghost);
+  view.warm(camera.cam);
   acc = 0;
 }
 
@@ -130,14 +132,19 @@ function setPlaying(on: boolean, begin = true) {
   showBest();
 }
 /** With graphics acceleration off, the browser draws everything on the processor, and no setting of ours can make up for that. */
-let soft: boolean | null = null;
-const slowBrowser = () => soft ??= (() => { try { const gl = canvas.getContext('webgl2')!, x = gl.getExtension('WEBGL_debug_renderer_info'); return /swiftshader|llvmpipe|software|basic render/i.test(String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER))); } catch { return false; } })();
+let chip: string | null = null;
+const card = () => chip ??= (() => { try { const gl = canvas.getContext('webgl2')!, x = gl.getExtension('WEBGL_debug_renderer_info'); return String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); } catch { return ''; } })();
+const slowBrowser = () => /swiftshader|llvmpipe|software|basic render/i.test(card());
+/** How it really ran, for whoever wants to know why it's slow: frames a second while playing, how much was being drawn, and on what. */
+let pacing = 0;
+const report = () => { if (!pacing) return; const c = view.renderer.domElement, on = card().replace(/^ANGLE \((.*)\)$/, '$1').replace(/\s*(Direct3D|\(0x|, D3D|, Unspecified|, OpenGL).*$/, ''); $('ran').textContent = `Ran at ${Math.round(1 / pacing)} frames a second, ${c.width} × ${c.height}, detail ${LEVELS.length - LEVELS.indexOf(grade)} of ${LEVELS.length}${on ? `, on ${on}` : ''}`; };
 function showBest() {
   const a = story();
   $('homeBtn').hidden = $('filmBtn').hidden = !a || !everPlayed || !!film;
   $('hatsBtn').hidden = !a || !everPlayed;
   if (a) ui.list(a);
   $('menuInfo').textContent = everPlayed && a ? `${a.hub.name}: ${a.found} of ${a.hub.hats.length} hats` : '';
+  report();
   if (slowBrowser()) $('menuInfo').textContent = 'Slow? Turn on your browser\'s hardware acceleration.';
   ui.hubs(progress, a ? a.hub.index : -1, (i) => { setPlaying(true, false); if (story()?.hub.index !== i || !progress.seen[i]) goHub(i); });
   $('wipe').hidden = !progress.time;
@@ -225,7 +232,7 @@ $('wipe').onclick = () => {
 };
 $('endBtn').onclick = () => { $('end').hidden = true; setPlaying(true); };
 $('pauseBtn').onclick = () => setPlaying(false);
-const showOptions = () => buildOptions($('options'), settings, () => applySettings(), () => toggleTune(true), () => applyQuality(), () => list.show('controlsPane', $('tuneBtn')));
+const showOptions = () => { buildOptions($('options'), settings, () => applySettings(), () => toggleTune(true), () => applyQuality(), () => list.show('controlsPane', $('tuneBtn'))); report(); };
 showOptions(); applyBinds();
 list.onOpen = (id) => { calm(); if (id === 'soundsPane') buildSounds($('sounds'), sound); if (id === 'optionsPane') showOptions(); if (id === 'controlsPane') buildControls($('controls'), input, applyBinds); };
 list.onShut = () => input.unlisten();
@@ -612,6 +619,7 @@ function applyQuality() {
   document.body.classList.toggle('plain', !grade.grain); view.setQuality(grade); resize();
 }
 function steady(real: number) {
+  if (playing && !document.hidden && real < 1) pacing += (real - pacing) * (pacing ? 0.02 : 1);
   if (!playing || document.hidden || settings.quality !== 'auto') { tempo.hold(0.3); return; }
   if (tempo.feed(real)) { save('pace', tempo.level); applyQuality(); }
 }
