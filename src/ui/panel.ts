@@ -28,7 +28,8 @@ export function buildOptions(root: HTMLElement, settings: Settings, onChange: ()
   const c = document.createElement('button'); c.type = 'button'; c.id = 'controlsBtn'; c.textContent = 'Change the controls'; c.onclick = controls;
   const g = document.createElement('button'), named = () => { g.textContent = `Graphics: ${(CHOICES.find(([k]) => k === settings.quality) ?? CHOICES[0])[1]}`; }; g.type = 'button'; g.id = 'graphicsBtn'; named();
   g.onclick = () => { settings.quality = CHOICES[(CHOICES.findIndex(([k]) => k === settings.quality) + 1) % CHOICES.length][0]; save('settings', settings); named(); graphics(); };
-  root.replaceChildren(c, g, row('Music', 'music', 0, 1, 0.05), row('Sound effects', 'volume', 0, 1, 0.05), row('Look sensitivity', 'sensitivity', 0.2, 3, 0.05), row('Camera follow', 'follow', 0, 1, 0.05), row('Camera distance', 'distance', 4, 14, 0.1), tick('Invert vertical look', 'invertY'), tick('Camera shake', 'shake'), b);
+  const ran = document.createElement('p'); ran.id = 'ran';
+  root.replaceChildren(c, g, ran, row('Music', 'music', 0, 1, 0.05), row('Sound effects', 'volume', 0, 1, 0.05), row('Look sensitivity', 'sensitivity', 0.2, 3, 0.05), row('Camera follow', 'follow', 0, 1, 0.05), row('Camera distance', 'distance', 4, 14, 0.1), tick('Invert vertical look', 'invertY'), tick('Camera shake', 'shake'), b);
 }
 
 /** Every action and what works it. Press one to change it. */

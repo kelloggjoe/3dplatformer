@@ -270,25 +270,34 @@ const KINDS: Record<string, (q: Prop, hub: HubLevel) => Drawn> = {
 export { KINDS, mat, mesh, ball, cube, can, cone, flat, starShape as star, INK, GOLD, CORAL, CREAM };
 export type { Drawn };
 
+const SETTLED = new Set('mite beast chimney lantern hoop hat jar teach crate bomb bone burrow bellbuoy skiff reel felt fan statue tumbler startgate finish well pond heffer antlers cowboy jalopy surge halo stake patch'.split(' '));
 /** Draws everything in a hub that isn't solid ground. */
 export class PropsView {
-  private all: { p: Prop; d: Drawn }[];
+  private all: { p: Prop; d: Drawn; r: number }[]; private view = new THREE.Frustum(); private m = new THREE.Matrix4(); private ball = new THREE.Sphere();
   constructor(scene: THREE.Scene, hub: HubLevel) {
     this.all = hub.props.map((p) => {
       const make = KINDS[p.kind];
       if (!make) throw new Error(`no drawing for ${p.kind}`);
       const d = make(p, hub);
       scene.add(d.root);
-      return { p, d };
+      // How big it is, with room for what it does. None at all means it goes where it likes, so it's always drawn.
+      const box = SETTLED.has(p.kind) ? new THREE.Box3().setFromObject(d.root) : null, r = box && !box.isEmpty() ? Math.max(...[box.min, box.max].map((v) => v.length())) * 1.3 + 2 : 0;
+      return { p, d, r: r < 40 ? r : 0 };
     });
   }
-  update(dt: number, alpha: number, t: number, cam: THREE.Camera) {
-    for (const { p, d } of this.all) {
+  update(dt: number, alpha: number, t: number, cam: THREE.Camera, far = 1) {
+    cam.updateMatrixWorld(); this.view.setFromProjectionMatrix(this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    for (const { p, d, r } of this.all) {
       d.root.visible = p.on;
       if (!p.on) continue;
       d.root.position.lerpVectors(p.prev, p.pos, alpha);
       d.root.rotation.y = p.prevYaw + Math.atan2(Math.sin(p.yaw - p.prevYaw), Math.cos(p.yaw - p.prevYaw)) * alpha;
       d.sync?.(p, t, dt, cam);
+      if (r) {
+        // Behind you and too far for its shadow to reach, or a speck.
+        const away = d.root.position.distanceTo(cam.position); this.ball.center.copy(d.root.position); this.ball.radius = r;
+        if (away > r * 150 * far || (away > 45 + r && !this.view.intersectsSphere(this.ball))) d.root.visible = false;
+      }
     }
   }
 }

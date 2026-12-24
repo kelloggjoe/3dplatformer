@@ -48,3 +48,22 @@ ${C.shadowmap_pars_fragment.slice(cut, end)}
 			}
 		${C.shadowmap_pars_fragment.slice(end)}`;
 }
+
+type Lazy = THREE.Object3D & { at?: Float64Array; on?: THREE.Object3D | null };
+/** Three works out where every part of everything is, each frame. Nothing under something hidden needs it, and neither does
+ *  anything that hasn't moved since last time. */
+export function skipHidden() {
+  const P = THREE.Object3D.prototype as THREE.Object3D & { lazy?: boolean }; if (P.lazy) return; P.lazy = true;
+  const all = P.updateMatrixWorld;
+  P.updateMatrixWorld = function (this: THREE.Object3D, force?: boolean) {
+    // Whatever moved while it was away is caught up on when it's back.
+    if (!this.visible && !force && this.parent) { this.matrixWorldNeedsUpdate = true; return; }
+    all.call(this, force);
+  };
+  P.updateMatrix = function (this: Lazy) {
+    const { position: p, quaternion: q, scale: s } = this, a = this.at;
+    if (a && this.on === this.parent && a[0] === p.x && a[1] === p.y && a[2] === p.z && a[3] === q.x && a[4] === q.y && a[5] === q.z && a[6] === q.w && a[7] === s.x && a[8] === s.y && a[9] === s.z) return;
+    const b = this.at ??= new Float64Array(10); b[0] = p.x; b[1] = p.y; b[2] = p.z; b[3] = q.x; b[4] = q.y; b[5] = q.z; b[6] = q.w; b[7] = s.x; b[8] = s.y; b[9] = s.z; this.on = this.parent;
+    this.matrix.compose(p, q, s); this.matrixWorldNeedsUpdate = true;
+  };
+}
