@@ -415,6 +415,13 @@ describe('no way round aboard ship', () => {
     const t = b.g.time; b.waitFor(() => b.g.respawns > 0 || b.p.grounded);
     expect(b.g.respawns).toBe(1); expect(b.g.time - t).toBeLessThan(1.5); expect(b.p.pos.y).toBeGreaterThan(35);
   });
+  it('gives you no hat for just turning up beside it, from anywhere', () => {
+    for (const { id } of ship().hub.hats) {
+      const b = ship(), h = b.hub.hats.find((q) => q.id === id)!; b.p.spawn(h.pos.clone().setY(h.pos.y - 1.2), 0); b.wait(0.6);
+      const y = b.p.pos.y; b.tick({ jump: true, jumpHeld: true }); b.wait(1);
+      expect(b.has(id), id).toBe(false); expect(h.jar!.c, id).toBe(0); expect(Math.abs(b.p.pos.y - y), id).toBeLessThan(0.5);
+    }
+  });
   it('has no gap in the floor behind the compactor', () => {
     const b = ship(); b.p.spawn(b.p.pos.clone().set(32, 0.3, -69), 0); for (let i = 0; i < 240; i++) b.tick({ x: 0, z: 1 });
     expect(b.p.pos.y).toBeGreaterThan(-0.5); expect(b.g.respawns).toBe(0);

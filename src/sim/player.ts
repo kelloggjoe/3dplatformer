@@ -158,6 +158,8 @@ export class Player {
   private heldCrouch = false;
   private boostCool = 0;
   private ranOn = new Vector3();
+  /** The best speed we've had in the air lately, and how long ago: a wall takes it off you before you can use it. */
+  private rush = new Vector3(); private rushT = 0;
   private from = new Vector3();
   private to = new Vector3();
   private mantleDur = 0.25;
@@ -444,9 +446,10 @@ export class Player {
 
   /** Brushing a wall at speed while pushing along it, rather than into it, turns into a run. */
   private tryWallRun(dir: Vector3, m: number): boolean {
-    const T = this.T; let sp = this.speed;
-    if (!this.gear.boots || T.wallRunTime <= 0 || m < 0.3 || sp < 6 || this.vel.y > 7 || this.vel.y < -14 || this.airTime < 0.08) return false;
-    let fx = this.vel.x / sp, fz = this.vel.z / sp;
+    const T = this.T, slow = this.speed; let sp = Math.max(slow, this.rush.length());
+    if (!this.gear.boots || T.wallRunTime <= 0 || m < 0.3 || sp < 5 || this.vel.y > 7 || this.vel.y < -14 || this.airTime < 0.08) return false;
+    const from = this.rush.length() >= slow ? this.rush : this.vel;
+    let fx = from.x / sp, fz = from.z / sp;
     for (const s of [1, -1]) for (const a of [0, 0.7]) {
       const c = Math.cos(a), k = Math.sin(a), d = new Vector3(-fz * s * c + fx * k, 0, fx * s * c + fz * k);
       const h = this.wallRay(d, 0.7, (RADIUS + 0.16) / Math.max(c, 0.5));
@@ -461,14 +464,18 @@ export class Player {
       }
       const n = h.normal.clone().setY(0).normalize(), along = sp * Math.sqrt(Math.max(0, 1 - (fx * n.x + fz * n.z) ** 2));
       const push = dir.x * n.x + dir.z * n.z;
-      if (along < (h.body.motion ? 2.5 : 5.5) || push > 0.25 || push < -0.85 || dir.x * fx + dir.z * fz < 0.4 || this.ranOn.dot(n) > 0.9) continue;
+      // Which way along it we were going. Straight at it is a slide; anything with a slant to it is a run, however hard you lean in.
+      const into = fx * n.x + fz * n.z, tx = fx - n.x * into, tz = fz - n.z * into, slant = Math.hypot(tx, tz);
+      if (along < (h.body.motion ? 2.5 : 3.6) || slant < 0.34 || push > 0.3 || (dir.x * tx + dir.z * tz) / slant < (push < -0.94 ? -0.2 : 0) || this.ranOn.dot(n) > 0.9) continue;
       if (!this.wallRay(n.clone().negate(), 1.3, RADIUS + 0.4)) continue;
       v2.copy(this.pos).y += 0.2;
       if (this.world.raycast(v2, DOWN, 0.8)) return false;
       this.wallN.copy(n); this.ranOn.copy(n);
       this.attached = h.body.motion ? h.body : null;
       if (this.attached) { this.vel.x = fx * sp; this.vel.z = fz * sp; }
+      else { this.vel.x = tx / slant * along; this.vel.z = tz / slant * along; }
       this.vel.addScaledVector(n, -(this.vel.x * n.x + this.vel.z * n.z));
+      this.rush.set(0, 0, 0);
       this.vel.y = clamp(this.vel.y, T.wallRunLift, T.wallRunLift + 1.5);
       this.base.set(0, 0, 0);
       this.chain = 0; this.dived = 0;
@@ -486,8 +493,8 @@ export class Player {
     if (this.jumpBuf > 0) return this.wallKick(dt, inp, dir, m);
     const h = this.wallRay(n.clone().negate(), 0.7, RADIUS + 0.35), sp = this.speed;
     const push = m > 0.3 ? dir.dot(n) : 1;
-    this.awayT = push > 0.6 || (m > 0.3 && sp > 0 && (dir.x * this.vel.x + dir.z * this.vel.z) / sp < -0.2) ? this.awayT + dt : 0;
-    if (!h || sp < 4 || this.stateTime > T.wallRunTime || this.awayT > 0.1 || inp.crouch) {
+    this.awayT = push > 0.75 || (m > 0.3 && sp > 0 && (dir.x * this.vel.x + dir.z * this.vel.z) / sp < -0.2) ? this.awayT + dt : 0;
+    if (!h || sp < 4 || this.stateTime > T.wallRunTime || this.awayT > 0.16 || inp.crouch) {
       // Off the end with speed intact, and still time to kick.
       this.wallT = T.wallCoyote;
       this.letGo();
@@ -961,6 +968,7 @@ export class Player {
     if (!this.guideHop(dt, dir, m) && !this.guideBounce(dt, dir, m)) this.airSteer(dt, dir, m);
     this.fly(dt, this.weight(inp), T.maxFall);
     if (this.grounded || this.state === 'steep' || this.state === 'fling') return;
+    this.rushT += dt; if (this.rushT > 0.3 || this.airTime < 0.05 || this.speed >= this.rush.length()) { this.rush.set(this.vel.x, 0, this.vel.z); this.rushT = 0; }
     if (this.tryWallRun(dir, m)) return;
     if (this.tryRail()) return;
     // Over a vent simply holding jump is enough, at any height.

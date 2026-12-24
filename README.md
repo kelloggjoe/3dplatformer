@@ -34,7 +34,7 @@ npm run build    # one self-contained dist/index.html, works from file://
 | Moving platforms bending your jumps | Above the platform you jumped from you move with it, so standing jumps land where they began. Once clear, its speed becomes yours and normal air control applies |
 | Missing a drone | The shadow marks them as landing spots, and pointing at one curves the bounce onto it |
 | Rolling | Hold crouch and press dive, as in Super Mario Odyssey. More presses add speed, letting go stands up. Crouch held through a long jump's landing, or dive on a ground pound's impact, also rolls |
-| Wall run or wall slide | Pushing along the wall at speed runs, pushing into it slides. Each run needs a new wall |
+| Wall run or wall slide | Coming at a wall with any slant to it runs, however hard you lean in. Only going straight at it (within about 20°) slides. Speed lost on touching the wall still counts for a moment. Each run needs a new wall |
 | Free wall climbing | Repeated kicks off the same wall gain less each time |
 | Judging a landing | Drop shadow and ring straight below the player |
 | Camera sickness | Ordinary jumps don't move the view; drift behind the player pauses when you steer the camera |

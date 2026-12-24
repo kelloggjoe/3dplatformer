@@ -356,14 +356,46 @@ export class Ship implements Stage {
     sofa(39.8, 27, -Math.PI / 2, 6); sofa(36, 32, Math.PI, 4.8); for (const [w, l, y, m] of [[6, 7, 0.02, rug], [5.4, 6.4, 0.03, rug2], [4.6, 5.6, 0.04, rug]] as const) put(new THREE.PlaneGeometry(w, l).rotateX(-Math.PI / 2).translate(36, y, 27.4), m, g); put(B(1.6, 0.12, 2.2, 35.8, 0.62, 27.4), cel(0x3c5c5a), g); put(B(0.5, 0.6, 0.9, 35.8, 0.3, 27.4), dark, g);
     // A set, on, showing nothing in particular.
     put(B(1.5, 1.2, 0.8, 32.4, 1.5, 32), cel(0x46625e), g); put(B(1.1, 0.8, 0.06, 32.4, 1.55, 31.58), this.lampsFor('tv', 0x9fe0d0), g); put(B(1.2, 0.9, 0.7, 32.4, 0.45, 32), base, g);
-    // Lattice lamps hung under both galleries.
-    for (const x of [34.8, -34.8]) { put(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 5).translate(x, 3.86, 27), dark, g); put(new THREE.CylinderGeometry(0.7, 0.55, 0.42, 8).translate(x, 3.4, 27), lamp, g); for (let i = 0; i < 8; i++) { const a = i * 0.785; put(B(0.07, 0.5, 0.07, x + Math.sin(a) * 0.68, 3.4, 27 + Math.cos(a) * 0.68), frame, g); } }
+    // A lattice lamp hung under the gallery.
+    for (const x of [34.8]) { put(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 5).translate(x, 3.86, 27), dark, g); put(new THREE.CylinderGeometry(0.7, 0.55, 0.42, 8).translate(x, 3.4, 27), lamp, g); for (let i = 0; i < 8; i++) { const a = i * 0.785; put(B(0.07, 0.5, 0.07, x + Math.sin(a) * 0.68, 3.4, 27 + Math.cos(a) * 0.68), frame, g); } }
+    this.hideout(g);
     // Railings, where the way in overlooks things.
     const rail = (x0: number, y: number, z0: number, x1: number, z1: number) => { const l = Math.hypot(x1 - x0, z1 - z0), a = Math.atan2(x1 - x0, z1 - z0), o = new THREE.Group(); o.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); o.rotation.y = a; g.add(o); for (const h of [0.6, 1.1]) put(B(0.09, 0.09, l, 0, h, 0), frame, o); for (let i = 0; i <= Math.round(l / 2); i++) put(B(0.09, 1.1, 0.09, 0, 0.55, -l / 2 + (i / Math.round(l / 2)) * l), frame, o); };
-    for (const e of [-1, 1]) { rail(e * 28.7, 4.8, 21.1, e * 40.9, 21.1); rail(e * 28.7, 4.8, 28.2, e * 28.7, 32.9); }
+    for (const e of [1]) { rail(e * 28.7, 4.8, 21.1, e * 40.9, 21.1); rail(e * 28.7, 4.8, 28.2, e * 28.7, 32.9); }
     // Notes on a board, a fire point, cable drums: the ordinary mess.
-    for (const [x, z, k] of [[-20, 44, 1.1], [-22.6, 43, 0.8], [38, -48, 1.2]]) { for (const s of [-1, 1]) put(new THREE.CylinderGeometry(k, k, 0.16, 16).rotateX(Math.PI / 2).translate(x, k, z + s * k * 0.55), frame, g); put(new THREE.CylinderGeometry(k * 0.7, k * 0.7, k, 14).rotateX(Math.PI / 2).translate(x, k, z), leaf, g); }
+    for (const [x, z, k] of [[-16, 45.6, 1.1], [-13.6, 45, 0.8], [38, -48, 1.2]]) { for (const s of [-1, 1]) put(new THREE.CylinderGeometry(k, k, 0.16, 16).rotateX(Math.PI / 2).translate(x, k, z + s * k * 0.55), frame, g); put(new THREE.CylinderGeometry(k * 0.7, k * 0.7, k, 14).rotateX(Math.PI / 2).translate(x, k, z), leaf, g); }
     fuse(g, true); g.traverse((o) => { (o as THREE.Mesh).receiveShadow = true; }); this.root.add(g);
+  }
+
+  /** Behind the containers by the front door: where Antlers has been living, going by the washing. */
+  private hideout(g: THREE.Group) {
+    const o = new THREE.Group(); g.add(o); const dark = cel(0x24383c), tin = cel(0x5d6f6c), wood = cel(0xa8743f), pale = cel(0xe8d9b0), rust = cel(T.rust), must = cel(T.mustard), green = cel(0x5f8a72), warm = this.glow(0xffc46a, (t) => 0.92 + Math.sin(t * 7) * 0.04), fire = this.glow(0xff7a30, (t) => 0.8 + Math.sin(t * 19) * 0.12 + Math.sin(t * 7) * 0.08), pool = new THREE.MeshBasicMaterial({ color: 0xe07a34, transparent: true, opacity: 0.13, depthWrite: false });
+    const put = (q: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, ry = 0) => { const k = new THREE.Mesh(q.rotateY(ry).translate(x, y, z), m); k.castShadow = !(m as THREE.MeshBasicMaterial).isMeshBasicMaterial; o.add(k); return k; };
+    const box = (m: THREE.Material, w: number, h: number, l: number, x: number, y: number, z: number, ry = 0) => put(new THREE.BoxGeometry(w, h, l), m, x, y, z, ry), tube = (m: THREE.Material, r0: number, r1: number, h: number, x: number, y: number, z: number, n = 12) => put(new THREE.CylinderGeometry(r0, r1, h, n), m, x, y, z);
+    const line = (a: THREE.Vector3, b: THREE.Vector3, sag: number) => new THREE.CatmullRomCurve3([0, 0.25, 0.5, 0.75, 1].map((u) => a.clone().lerp(b, u).setY(a.y + (b.y - a.y) * u - Math.sin(u * Math.PI) * sag)));
+    const cord = (c: THREE.Curve<THREE.Vector3>, r = 0.025) => put(new THREE.TubeGeometry(c, 16, r, 5), dark, 0, 0, 0);
+    // Rugs, one on top of another.
+    for (const [w, l, y, m, a] of [[9, 7, 0.02, rust, 0.08], [8.2, 6.2, 0.03, pale, 0.08], [7.4, 5.4, 0.04, rust, 0.08], [4, 5.6, 0.05, green, -0.3]] as const) put(new THREE.PlaneGeometry(w, l).rotateX(-Math.PI / 2), m, -36.4, y, 30.6, a).castShadow = false;
+    // A stove made from a drum, its pipe up the wall, a pan on top.
+    tube(tin, 0.72, 0.72, 1.3, -42.2, 0.85, 25.4, 16); for (const y of [0.35, 1.35]) put(new THREE.TorusGeometry(0.73, 0.05, 5, 18).rotateX(Math.PI / 2), dark, -42.2, y, 25.4); box(fire, 0.12, 0.42, 0.62, -41.53, 0.8, 25.4); for (const z of [-0.2, 0, 0.2]) box(dark, 0.06, 0.46, 0.05, -41.46, 0.8, 25.4 + z);
+    tube(dark, 0.17, 0.17, 9.4, -42.6, 6.2, 25.1, 10); tube(dark, 0.3, 0.3, 0.2, -42.6, 10.9, 25.1, 10); tube(dark, 0.4, 0.34, 0.14, -42, 1.58, 25.5); box(wood, 0.7, 0.06, 0.1, -41.4, 1.62, 25.7, -0.3); put(new THREE.CircleGeometry(2.8, 24).rotateX(-Math.PI / 2), pool, -40.8, 0.07, 25.8).castShadow = false;
+    // A hammock from the container to a post.
+    tube(tin, 0.12, 0.14, 3.2, -31.4, 1.6, 34.4); const sl = line(new THREE.Vector3(-29, 2.5, 26.2), new THREE.Vector3(-31.4, 2.5, 34.4), 1.35); cord(sl, 0.04);
+    { const n = 16, w = 0.75, v: number[] = [], ix: number[] = []; for (let i = 0; i <= n; i++) { const u = 0.12 + (i / n) * 0.76, c = sl.getPoint(u), k = Math.sin((i / n) * Math.PI) ** 0.5; for (const e of [-1, -0.5, 0, 0.5, 1]) v.push(c.x + e * w * k * 0.96, c.y + e * e * 0.32 * k, c.z + e * w * k * 0.28); if (i < n) for (let j = 0; j < 4; j++) { const a = i * 5 + j; ix.push(a, a + 5, a + 1, a + 1, a + 5, a + 6); } } const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); q.setIndex(ix); q.computeVertexNormals(); o.add(new THREE.Mesh(q, cel(T.mustard, { side: THREE.DoubleSide }))); }
+    // Washing: long johns, socks, a bandana.
+    const wash = line(new THREE.Vector3(-43.4, 4.3, 35.6), new THREE.Vector3(-31.4, 3.2, 34.4), 0.5); cord(wash); const hang = (u: number, w: number, h: number, m: THREE.Material, dx = 0) => { const c = wash.getPoint(u); box(m, w, h, 0.06, c.x + dx, c.y - h / 2, c.z, 0.1); };
+    hang(0.2, 0.9, 0.9, rust); for (const e of [-0.24, 0.24]) { hang(0.2, 0.38, 1.9, rust, e); hang(0.2, 0.3, 0.9, rust, e * 2.6); } for (const [u, m] of [[0.38, pale], [0.43, pale], [0.52, green]] as const) { hang(u, 0.24, 0.7, m); const c = wash.getPoint(u); box(m, 0.42, 0.2, 0.06, c.x + 0.1, c.y - 0.66, c.z, 0.1); } hang(0.64, 1, 0.8, must); hang(0.76, 1.2, 1.5, pale);
+    // A bulb on every hook he could find.
+    for (const [a, b, sag] of [[[-43.4, 5.4, 24], [-28.6, 4.9, 29], 0.7], [[-28.6, 4.9, 35], [-43.4, 5.6, 31], 0.8], [[-28.6, 4.8, 35.6], [-23.4, 4.8, 40], 0.5]] as const) { const c = line(new THREE.Vector3(...a), new THREE.Vector3(...b), sag); cord(c); for (let i = 1; i < 9; i++) { const q = c.getPoint(i / 9); tube(dark, 0.05, 0.05, 0.12, q.x, q.y - 0.06, q.z, 6); put(new THREE.SphereGeometry(0.12, 8, 6), warm, q.x, q.y - 0.2, q.z); } }
+    // A seat out of a car, a crate for a table, cards, a mug, a set with a coat hanger on it.
+    box(rust, 0.5, 1.3, 3, -43.2, 1, 30); box(rust, 1.3, 0.5, 3, -42.6, 0.5, 30); for (const z of [29.2, 30.8]) box(pale, 0.06, 0.9, 0.06, -42.92, 1.1, z); box(dark, 1.4, 0.3, 3.1, -42.6, 0.15, 30);
+    box(wood, 1.5, 0.8, 1.5, -37.4, 0.44, 32.8, 0.3); box(dark, 1.56, 0.08, 1.56, -37.4, 0.6, 32.8, 0.3); tube(must, 0.14, 0.12, 0.26, -37, 0.97, 33.1); for (let i = 0; i < 4; i++) box(pale, 0.22, 0.015, 0.32, -37.8 + i * 0.16, 0.86 + i * 0.004, 32.5, i * 0.28 - 0.3);
+    box(wood, 1.4, 1, 1.2, -36.2, 0.5, 24.3); box(green, 1.5, 1.15, 0.9, -36.2, 1.6, 24.3); box(this.lampsFor('tv', 0x9fe0d0), 1.05, 0.76, 0.06, -36.3, 1.64, 24.77); for (const e of [-1, 1]) { const k = tube(dark, 0.02, 0.02, 1, 0, 0, 0, 5); k.rotation.z = e * 0.5; k.position.set(-36.2 - e * 0.24, 2.6, 24.3); }
+    // Shelves along the side: tins, jars, a cactus that has done well.
+    for (const y of [1.2, 2.2, 3.2]) box(wood, 0.6, 0.08, 4, -28.8, y, 30.4); for (let i = 0; i < 17; i++) { const y = 1.24 + (i % 3), z = 28.7 + ((i * 7) % 12) * 0.31; tube([rust, must, green, pale][i % 4], 0.12, 0.12, 0.3 + (i % 2) * 0.1, -28.85, y + 0.18, z, 9); }
+    tube(rust, 0.4, 0.3, 0.6, -42.7, 0.3, 37.4, 10); tube(green, 0.26, 0.26, 1.5, -42.7, 1.3, 37.4, 9); for (const [e, y] of [[-1, 1.2], [1, 1.5]]) { tube(green, 0.13, 0.13, 0.6, -42.7 + e * 0.48, y + 0.28, 37.4, 7); box(green, 0.4, 0.2, 0.2, -42.7 + e * 0.3, y, 37.4); }
+    // Light under the gap, if you're looking.
+    for (const [x, z, r] of [[-36.4, 31, 6.4], [-36.4, 31, 5], [-36.4, 31, 3.4], [-26.4, 38.6, 3.4], [-26.4, 38.6, 2.4]]) put(new THREE.CircleGeometry(r, 28).rotateX(-Math.PI / 2), pool, x, 0.075 + (7 - r) * 0.004, z).castShadow = false;
   }
 
   /** What hangs in the middle of everything. You can see it from anywhere, so you always know which way is in. */
