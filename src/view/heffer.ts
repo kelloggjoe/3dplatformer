@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Prop } from '../sim/adventure';
-import { canvas, cel, fuse, taper } from './paint';
+import { canvas, cel, weld, taper } from './paint';
 
 type V3 = [number, number, number];
 /** Alex Heffer: dungarees, straw hat, a bucket to sit on, and all the time in the world. */
@@ -34,7 +34,7 @@ export function heffer() {
   const lids = [-1, 1].map((s) => { const e = new THREE.Group(); e.position.set(s * 0.165, 0.13, 0.25); e.rotation.y = s * 0.36; head.add(e); put(e, ball(9, 7), eye, [0, 0, 0], [0.085, 0.095, 0.07]); const pupil = put(e, ball(7, 5), ink, [0, -0.015, 0.055], [0.045, 0.045, 0.025]), lid = put(e, new THREE.SphereGeometry(1, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), s > 0 ? black : white, [0, 0, 0], [0.095, 0.105, 0.085]); return { lid, pupil }; });
   const hat = new THREE.Group(); hat.position.set(0, 0.32, -0.02); hat.rotation.set(-0.12, 0, -0.08); head.add(hat); const brim = can(0.56, 0.5, 0.05, 18), bp = brim.getAttribute('position'); for (let i = 0; i < bp.count; i++) { const x = bp.getX(i), z = bp.getZ(i); bp.setY(i, bp.getY(i) - Math.hypot(x, z) ** 2 * 0.24 + Math.sin(Math.atan2(x, z) * 5) * 0.02); } brim.computeVertexNormals(); put(hat, brim, straw, [0, 0.04, 0]); put(hat, can(0.23, 0.29, 0.25, 12), straw, [0, 0.16, 0]); put(hat, can(0.295, 0.3, 0.07, 12), band, [0, 0.08, 0]);
   const arms = [-1, 1].map((s) => { const a = new THREE.Group(), b = new THREE.Group(); a.position.set(s * 0.47, 0.84, 0.02); b.position.set(0, -0.34, 0); body.add(a); a.add(b); put(a, can(0.13, 0.12, 0.4), hide, [0, -0.15, 0]); put(b, can(0.115, 0.095, 0.34), white, [0, -0.13, 0]); put(b, can(0.095, 0.125, 0.14, 7), black, [0, -0.34, 0]); return { a, b, s }; });
-  fuse(root, false, lids.flatMap((q) => [q.lid, q.pupil]));
+  weld(root, lids.flatMap((q) => [q.lid, q.pupil]));
 
   const now = { r: [-0.5, -0.25, -1.0], l: [-0.5, 0.25, -1.0], nod: 0, turn: 0, lid: 0.35 };
   return { root, sync: (p: Prop, t: number, dt: number) => {

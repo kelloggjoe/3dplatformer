@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { HubLevel } from '../sim/adventure';
 import { dress, type Skin } from '../sim/hubs/kit';
 import { circle, crag, facet, join, type Pt } from '../sim/hubs/crag';
-import { BRUSHES, canvas, cel, dice, fuse, glsl, painted, taper } from './paint';
+import { BRUSHES, canvas, cel, dice, diceTex, fuse, glsl, painted, taper } from './paint';
 import { LAMPS } from '../sim/hubs/well';
 import { brink, CACTI, FLOOR, floor, height, LAND, PEN, POND, RING, rocks, WRECK } from '../sim/hubs/canyon';
 import type { Stage } from './stage';
@@ -185,8 +185,8 @@ export function surface() {
 
 function heavens() {
   const s = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 20), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, uniforms: { t: clock },
-    vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { t: clock, uDice: diceTex },
+    vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position.z = gl_Position.w; }',
     fragmentShader: `varying vec3 d; uniform float t; ${BRUSHES}
       float h3(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5); }
       vec3 air(float y) { vec3 c = mix(${glsl(0x2f5d92)}, ${glsl(F.indigo)}, smoothstep(.3, .85, y)); c = mix(${glsl(F.turq)}, c, smoothstep(.03, .4, y)); return mix(${glsl(F.haze)}, c, smoothstep(-.06, .12, y)); }
@@ -218,7 +218,8 @@ function heavens() {
         #include <colorspace_fragment>
       }`,
   }));
-  s.renderOrder = -12; s.frustumCulled = false;
+  // Last of the solid things and as far off as can be, so only the sky you can see gets painted.
+  s.renderOrder = 50; s.frustumCulled = false;
   return s;
 }
 
@@ -265,7 +266,7 @@ export class Frontier implements Stage {
     // Inside the walls it's the ground you walk on. Outside, only scenery.
     for (let i = 0; i < p.count; i += 3) { const x = (p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3, z = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3; if (x > LAND.x0 && x < LAND.x1 && z > LAND.z0 && z < LAND.z1) continue; for (let k = 0; k < 3; k++) out.push(p.getX(i + k), FLOOR - 0.4, p.getZ(i + k)); }
     const flat0 = floor(), have = flat0.getAttribute('position').array; const sea = new THREE.BufferGeometry(); sea.setAttribute('position', new THREE.Float32BufferAttribute([...have, ...out], 3)); sea.computeVertexNormals();
-    const sand = cel(0xffffff); sand.onBeforeCompile = (s) => {
+    const sand = cel(0xffffff); sand.onBeforeCompile = (s) => { s.uniforms.uDice = diceTex;
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vP; ${BRUSHES}`).replace('#include <color_fragment>', `#include <color_fragment>
         float n = soft(vP.xz * .02) * .6 + soft(vP.xz * .06) * .4; vec3 c = mix(${glsl(F.sun)}, ${glsl(0xd98246)}, smoothstep(.4, .62, n)); c = mix(c, ${glsl(F.sand)}, smoothstep(.6, .72, soft(vP.xz * .013 + 9.)) * .7);

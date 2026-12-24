@@ -10,8 +10,9 @@ const B = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d), C
 const INK = 0x2a1c30, CREAM = 0xfff0d2, RED = 0xe2402c, GOLD = 0xffc53a, WOOD = 0xb07a48;
 
 /** Which buttons the picture boards show. Set by whoever reads the controls. */
-export const prompts = { device: 'keyboard' as 'keyboard' | 'gamepad' | 'touch' };
-const KEYS = {
+export const prompts = { device: 'keyboard' as 'keyboard' | 'gamepad' | 'touch', turn: 0 };
+/** What each button is called. `turn` goes up when these change, and the boards repaint. */
+export const NAMES = {
   keyboard: { jump: 'Space', crouch: 'Shift', dive: 'E', lasso: 'F', roll: '' },
   gamepad: { jump: 'A', crouch: 'LT', dive: 'X', lasso: 'Y', roll: '' },
   touch: { jump: 'Jump', crouch: '', dive: 'Dive', lasso: 'Lasso', roll: 'Roll' },
@@ -35,13 +36,13 @@ function him(x: X, a: number, b: number, turn = 0, squash = 1, reach = false) {
 }
 function weed(x: X, a: number, b: number, r: number) { x.lineWidth = 5; for (let i = 0; i < 7; i++) { x.strokeStyle = i % 2 ? '#a8713c' : '#c89050'; x.beginPath(); x.ellipse(a, b, r, r * (0.3 + (i % 3) * 0.3), i * 0.9, 0, 7); x.stroke(); } for (let i = 0; i < 3; i++) line(x, 5, '#2a1c30aa', a - r - 14 - i * 6, b - r * 0.5 + i * r * 0.5, a - r - 46 + i * 5, b - r * 0.5 + i * r * 0.5); }
 function key(x: X, a: number, b: number, s: string) {
-  if (!s) return; x.font = '700 48px system-ui, sans-serif'; const w = Math.max(76, x.measureText(s).width + 38);
+  if (!s) return; let z = 48; x.font = `700 ${z}px system-ui, sans-serif`; z *= Math.min(1, 116 / x.measureText(s).width); x.font = `700 ${z}px system-ui, sans-serif`; const w = Math.max(76, x.measureText(s).width + 38);
   x.fillStyle = '#2a1c30'; x.beginPath(); x.roundRect(a - w / 2, b - 34, w, 78, 16); x.fill(); x.fillStyle = '#ffffff'; x.beginPath(); x.roundRect(a - w / 2 + 4, b - 32, w - 8, 64, 12); x.fill();
   x.fillStyle = '#2a1c30'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(s, a, b + 2);
 }
 const arrow = (x: X, a: number, b: number) => { line(x, 9, '#2a1c30', a - 16, b, a + 14, b); line(x, 9, '#2a1c30', a, b - 14, a + 16, b, a, b + 14); };
-function lesson(x: X, n: number, d: keyof typeof KEYS) {
-  const K = KEYS[d];
+function lesson(x: X, n: number, d: keyof typeof NAMES) {
+  const K = NAMES[d];
   x.fillStyle = '#fbe6bd'; x.fillRect(0, 0, 768, 384); x.fillStyle = '#e9b98a'; x.fillRect(0, 262, 768, 8);
   if (n === 0) {
     // Crouch, dive, and you're a tumbleweed, under a door.
@@ -197,7 +198,7 @@ export const TUMBLE: Record<string, (q: Prop) => Drawn> = {
     // The back: battens, a brace, the gaps between the boards, and a patch where one split.
     for (const y of [-0.85, 0.85]) put(still, B(4.7, 0.2, 0.08), dark, [0, up + y, -0.12]); put(still, B(3.6, 0.16, 0.07), dark, [0, up, -0.12], [0, 0, 0.46]); for (const y of [-0.43, 0, 0.43]) put(still, B(4.86, 0.035, 0.02), cel(0x4a3040), [0, up + y, -0.085]); put(still, B(0.9, 0.5, 0.05), cel(0x8a9088), [1.4, up - 0.3, -0.13], [0, 0, 0.12]); fuse(still);
     const c = canvas(768, 384, (x) => lesson(x, n, prompts.device)), face = put(root, new THREE.PlaneGeometry(4.6, 2.3), new THREE.MeshBasicMaterial({ map: c }), [0, up, 0.1]); face.castShadow = false;
-    let shown = prompts.device;
-    return { root, sync: () => { if (shown === prompts.device) return; shown = prompts.device; const x = (c.image as HTMLCanvasElement).getContext('2d')!; x.clearRect(0, 0, 768, 384); lesson(x, n, shown); c.needsUpdate = true; } };
+    let shown = prompts.device, turn = prompts.turn;
+    return { root, sync: () => { if (shown === prompts.device && turn === prompts.turn) return; shown = prompts.device; turn = prompts.turn; const x = (c.image as HTMLCanvasElement).getContext('2d')!; x.clearRect(0, 0, 768, 384); lesson(x, n, shown); c.needsUpdate = true; } };
   },
 };

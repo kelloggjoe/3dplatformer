@@ -13,6 +13,7 @@ npm run build    # one self-contained dist/index.html, works from file://
 
 - `src/sim/` is the game: a kinematic character controller, triangle collision and the level. It ticks at a fixed 120 Hz, has no rendering or DOM code, and is deterministic, so tests and bots drive it directly.
 - `src/sim/hubs/` holds the three adventure hubs and their bosses, and `src/sim/adventure.ts` the rules around them: hats, gear, hearts, saving.
+- `src/binds.ts` holds which keys, clicks and gamepad buttons do what, and the rules for changing them (Options, Change the controls). `src/input.ts` reads the devices.
 - `src/view/` draws it: interpolation, camera, procedural animation and effects. Nothing here affects the simulation.
 - `src/sim/tuning.ts` holds every feel constant. The in-game panel (Tab) edits them live, and "Copy values" exports JSON to paste back into `DEFAULTS`.
 
@@ -47,3 +48,7 @@ Four timed courses live in `src/sim/courses.ts`. Each is a chain of sections suc
 ```bash
 BAKE=1 npx vitest run tests/courses
 ```
+
+## Speed
+
+Options has a Graphics button: Automatic, High, Medium, Low. Automatic starts with a cap on how many pixels are drawn, times the frames, and steps down through `LEVELS` in `src/quality.ts` when they run late. If drawing less doesn't help, it puts the picture back. Hubs are cut into squares at load (`src/view/chunk.ts`), so what's behind you isn't drawn. Painted surfaces are drawn after everything else that's solid, and the sky after those.

@@ -1,16 +1,7 @@
+import { norm, stock, type Action, type Button, type Kind } from './binds';
 import type { Intent } from './sim/player';
 
 export type Device = 'keyboard' | 'gamepad' | 'touch';
-type Button = 'jump' | 'crouch' | 'dive' | 'lasso';
-
-const KEYS: Record<string, Button> = {
-  Space: 'jump', KeyJ: 'jump',
-  ShiftLeft: 'crouch', ShiftRight: 'crouch', KeyC: 'crouch', KeyK: 'crouch',
-  KeyE: 'dive', KeyL: 'dive',
-  KeyF: 'lasso', KeyI: 'lasso',
-};
-const PAD: Record<number, Button> = { 0: 'jump', 1: 'dive', 2: 'dive', 3: 'lasso', 4: 'crouch', 5: 'crouch', 6: 'crouch', 7: 'crouch' };
-
 /** Merges keyboard, mouse, gamepad and touch into one intent plus a camera look delta. */
 export class Input {
   device: Device = matchMedia('(pointer: coarse)').matches ? 'touch' : 'keyboard';
@@ -18,6 +9,7 @@ export class Input {
   locked = false;
   sensitivity = 1;
   invertY = false;
+  binds = stock();
   /** Raw stick in camera space: x right, y forward. */
   stick = { x: 0, y: 0 };
   held: Record<Button, boolean> = { jump: false, crouch: false, dive: false, lasso: false };
@@ -25,7 +17,7 @@ export class Input {
   onCommand: (c: string) => void = () => {};
 
   private keys = new Set<string>();
-  private mouse = new Set<Button>();
+  private listening: { kind: Kind; got: (code: string | null) => void } | null = null;
   private touchHeld = new Set<Button>();
   private touchRoll = false;
   private pressed: Record<Button, boolean> = { jump: false, crouch: false, dive: false, lasso: false };
@@ -43,6 +35,7 @@ export class Input {
   private touchStick = { x: 0, y: 0 };
 
   constructor(surface: HTMLElement) {
+    this.overhear();
     addEventListener('keydown', (e) => {
       const typing = (e.target as HTMLElement).matches?.('input[type=text],textarea,select');
       if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -50,19 +43,17 @@ export class Input {
       // In a menu Tab does what Tab does.
       if (e.code === 'Tab' && !this.enabled) return;
       if (e.code === 'Tab' || e.code === 'Backquote') { e.preventDefault(); if (!e.repeat) this.onCommand('tune'); return; }
-      if (e.code === 'Escape' || e.code === 'KeyP') { if (!e.repeat) this.onCommand('pause'); return; }
+      const code = norm(e.code), act = this.find('keys', code);
+      if (e.code === 'Escape') { if (!e.repeat) this.onCommand('pause'); return; }
+      // In a menu, keys the menu itself uses stay the menu's.
+      if (act === 'pause' && !this.enabled && !/^(Enter|Space|Arrow.*|Key[WS])$/.test(code)) { if (!e.repeat) this.onCommand('pause'); return; }
       if (!this.enabled) return;
-      if (/^(Space|Arrow)/.test(e.code)) e.preventDefault();
+      if (act || /^(Space|Arrow)/.test(code)) e.preventDefault();
       if (e.repeat) return;
-      this.device = 'keyboard';
-      this.keys.add(e.code);
-      const b = KEYS[e.code];
-      if (b) this.pressed[b] = true;
-      if (e.code === 'KeyR') this.onCommand('restart');
-      if (e.code === 'KeyT') this.onCommand('trial');
-      if (e.code === 'KeyQ') this.onCommand('recenter');
+      this.keys.add(code);
+      this.act(act);
     });
-    addEventListener('keyup', (e) => this.keys.delete(e.code));
+    addEventListener('keyup', (e) => this.keys.delete(norm(e.code)));
     addEventListener('blur', () => this.clear());
     surface.addEventListener('contextmenu', (e) => e.preventDefault());
 
@@ -78,14 +69,13 @@ export class Input {
       if (!this.locked) { this.drag = e.pointerId; this.dragAt = { x: e.clientX, y: e.clientY }; surface.setPointerCapture(e.pointerId); }
     });
     // Mouse events, because pointer events don't report a second button pressed while one is held.
-    const mouseButton = (e: MouseEvent): Button => (e.button === 2 ? 'crouch' : e.button === 1 ? 'lasso' : 'dive');
     surface.addEventListener('mousedown', (e) => {
       if (!this.enabled || !this.locked) return;
       e.preventDefault();
-      this.mouse.add(mouseButton(e));
-      this.pressed[mouseButton(e)] = true;
+      this.keys.add(`Mouse${e.button}`);
+      this.act(this.find('keys', `Mouse${e.button}`));
     });
-    addEventListener('mouseup', (e) => this.mouse.delete(mouseButton(e)));
+    addEventListener('mouseup', (e) => this.keys.delete(`Mouse${e.button}`));
     // Coalesced lock movement arrives on the document, not the surface.
     addEventListener('pointermove', (e) => {
       if (!this.enabled) return;
@@ -116,6 +106,34 @@ export class Input {
     addEventListener('pointercancel', up);
   }
 
+  private find(kind: Kind, code: string): Action | undefined { const b = this.binds[kind]; for (const a in b) if (b[a].includes(code)) return a as Action; return undefined; }
+  private act(a?: Action) {
+    if (a === 'jump' || a === 'crouch' || a === 'dive' || a === 'lasso') { if (this.enabled) this.pressed[a] = true; }
+    else if (a === 'pause' || a === 'restart' || a === 'trial' || a === 'recenter') this.onCommand(a);
+  }
+
+  /** The next key, click or pad button goes to `got` and nowhere else. Null if they thought better of it. */
+  listen(kind: Kind, got: (code: string | null) => void) { this.unlisten(); this.listening = { kind, got }; }
+  unlisten() { this.hear(null); }
+  private hear(code: string | null) { const l = this.listening; this.listening = null; l?.got(code); }
+  /** Ahead of everything else on the page, so a key being chosen doesn't also do its old job. */
+  private overhear() {
+    const eat = (e: Event) => { e.preventDefault(); e.stopImmediatePropagation(); }; let up = '', clicks = 0, finger = false;
+    addEventListener('pointerdown', (e) => { finger = e.pointerType === 'touch'; }, true);
+    addEventListener('keydown', (e) => {
+      if (!this.listening) return; eat(e); if (e.repeat) return; up = e.code;
+      if (e.code === 'Escape') this.hear(null); else if (this.listening.kind === 'keys') this.hear(norm(e.code));
+    }, true);
+    // Letting go of Space would press whatever has the focus.
+    addEventListener('keyup', (e) => { if (up && e.code === up) { up = ''; eat(e); } }, true);
+    addEventListener('mousedown', (e) => {
+      if (!this.listening || (e.target as HTMLElement).closest?.('[data-listen]')) return; eat(e); clicks = performance.now();
+      this.hear(this.listening.kind === 'keys' && !finger ? `Mouse${e.button}` : null);
+    }, true);
+    for (const k of ['click', 'auxclick', 'contextmenu'] as const) addEventListener(k, (e) => { if (clicks && performance.now() - clicks < 700) { eat(e); if (k !== 'contextmenu') clicks = 0; } }, true);
+    addEventListener('blur', () => this.unlisten());
+  }
+
   bindTouchButton(el: HTMLElement, b: Button) {
     el.addEventListener('pointerdown', (e) => { e.preventDefault(); this.device = 'touch'; this.pressed[b] = true; this.touchHeld.add(b); el.setPointerCapture(e.pointerId); });
     for (const t of ['pointerup', 'pointercancel'] as const) el.addEventListener(t, () => this.touchHeld.delete(b));
@@ -135,7 +153,7 @@ export class Input {
 
   clear() {
     this.touchRoll = false;
-    this.keys.clear(); this.mouse.clear(); this.touchHeld.clear(); this.padHeld.clear();
+    this.keys.clear(); this.touchHeld.clear(); this.padHeld.clear();
     this.pressed = { jump: false, crouch: false, dive: false, lasso: false };
     this.lookX = this.lookY = 0;
     this.moveTouch = null; this.drag = null;
@@ -148,12 +166,13 @@ export class Input {
 
   /** Reads devices once per frame. Returns the camera look delta in radians. */
   poll(dt: number): { x: number; y: number } {
-    const k = this.keys, on = (...c: string[]) => (c.some((x) => k.has(x)) ? 1 : 0);
-    let x = on('KeyD') - on('KeyA'), y = on('KeyW') - on('KeyS');
+    const k = this.keys, on = (a: Action) => (this.binds.keys[a].some((c) => k.has(c)) ? 1 : 0), spare = (c: string) => (k.has(c) && !this.find('keys', c) ? 1 : 0);
+    let x = on('right') - on('left'), y = on('up') - on('down');
     let lx = this.lookX, ly = this.lookY;
     this.lookX = this.lookY = 0;
-    lx += (on('ArrowRight') - on('ArrowLeft')) * 2.6 * dt;
-    ly += (on('ArrowDown') - on('ArrowUp')) * 1.5 * dt;
+    // The arrows turn the camera, unless they've been given something else to do.
+    lx += (spare('ArrowRight') - spare('ArrowLeft')) * 2.6 * dt;
+    ly += (spare('ArrowDown') - spare('ArrowUp')) * 1.5 * dt;
 
     const pad = this.pad();
     if (pad) {
@@ -168,14 +187,12 @@ export class Input {
       let used = !!(s.x || s.y || cl);
       this.padHeld.clear();
       pad.buttons.forEach((b, i) => {
-        const now = b.pressed || b.value > 0.4, was = this.padWas[i] ?? false;
-        if (PAD[i] && now) this.padHeld.add(PAD[i]);
+        const now = b.pressed || b.value > 0.4, was = this.padWas[i] ?? false, act = this.find('pad', String(i));
+        if (act && now) this.padHeld.add(act as Button);
+        if (now && !was && this.listening) { this.padWas[i] = now; used = true; this.hear(i === 9 || this.listening.kind !== 'pad' ? null : String(i)); return; }
         if (now && !was) {
           used = true;
-          if (PAD[i] && this.enabled) this.pressed[PAD[i]] = true;
-          if (i === 9) this.onCommand('pause');
-          if (i === 8) this.onCommand('trial');
-          if (i === 11) this.onCommand('recenter');
+          if (i === 9) this.onCommand('pause'); else if (this.enabled) this.act(act);
           if (i === 0 && !this.enabled) this.onCommand('confirm');
           if (i === 1 && !this.enabled) this.onCommand('back');
         }
@@ -183,10 +200,10 @@ export class Input {
       });
       // In a menu the stick steps through the list, and keeps stepping if you hold it.
       const lean = s.y > 0.5 ? -1 : s.y < -0.5 ? 1 : 0; this.repeat -= dt;
-      if (!this.enabled && lean && (lean !== this.leant || this.repeat <= 0)) { this.repeat = lean !== this.leant ? 0.38 : 0.13; this.onCommand(lean < 0 ? 'up' : 'down'); }
+      if (!this.enabled && !this.listening && lean && (lean !== this.leant || this.repeat <= 0)) { this.repeat = lean !== this.leant ? 0.38 : 0.13; this.onCommand(lean < 0 ? 'up' : 'down'); }
       this.leant = lean;
       const side = s.x > 0.5 ? 1 : s.x < -0.5 ? -1 : 0; this.sideRepeat -= dt;
-      if (!this.enabled && side && !lean && (side !== this.sided || this.sideRepeat <= 0)) { this.sideRepeat = side !== this.sided ? 0.38 : 0.09; this.onCommand(side < 0 ? 'left' : 'right'); }
+      if (!this.enabled && !this.listening && side && !lean && (side !== this.sided || this.sideRepeat <= 0)) { this.sideRepeat = side !== this.sided ? 0.38 : 0.09; this.onCommand(side < 0 ? 'left' : 'right'); }
       this.sided = side;
       if (used) this.device = 'gamepad';
     } else this.padHeld.clear();
@@ -198,7 +215,7 @@ export class Input {
     const l = Math.hypot(x, y);
     this.stick = l > 1 ? { x: x / l, y: y / l } : { x, y };
     for (const b of ['jump', 'crouch', 'dive', 'lasso'] as Button[]) {
-      this.held[b] = this.mouse.has(b) || this.touchHeld.has(b) || this.padHeld.has(b) || [...k].some((c) => KEYS[c] === b);
+      this.held[b] = !!on(b) || this.touchHeld.has(b) || this.padHeld.has(b);
     }
     this.held.crouch ||= this.touchRoll;
     const sens = this.sensitivity;

@@ -69,14 +69,14 @@
     <table>
       <thead><tr><th></th><th>Keyboard, mouse</th><th>Gamepad</th></tr></thead>
       <tbody>
-        <tr><th>Move, look</th><td><kbd>WASD</kbd> Mouse or arrows</td><td>Sticks</td></tr>
-        <tr><th>Jump</th><td><kbd>Space</kbd></td><td><kbd>A</kbd></td></tr>
-        <tr><th>Crouch</th><td><kbd>Shift</kbd> <kbd>C</kbd> Right click</td><td>Triggers, bumpers</td></tr>
-        <tr><th>Dive</th><td><kbd>E</kbd> Click</td><td><kbd>X</kbd></td></tr>
-        <tr><th>Lasso</th><td><kbd>F</kbd> Middle click</td><td><kbd>Y</kbd></td></tr>
+        <tr><th>Move, look</th><td><span data-act="move"></span> Mouse or arrows</td><td>Sticks</td></tr>
+        <tr><th>Jump</th><td data-act="jump"></td><td data-pad="jump"></td></tr>
+        <tr><th>Crouch</th><td data-act="crouch"></td><td data-pad="crouch"></td></tr>
+        <tr><th>Dive</th><td data-act="dive"></td><td data-pad="dive"></td></tr>
+        <tr><th>Lasso</th><td data-act="lasso"></td><td data-pad="lasso"></td></tr>
         <tr><th>Roll</th><td>Hold crouch, press dive</td><td>Same</td></tr>
-        <tr><th>Camera behind</th><td><kbd>Q</kbd></td><td>Right stick press</td></tr>
-        <tr><th>Hub entrance, retry</th><td><kbd>R</kbd></td><td><kbd>View</kbd></td></tr>
+        <tr><th>Camera behind</th><td data-act="recenter"></td><td data-pad="recenter"></td></tr>
+        <tr><th>Hub entrance, retry</th><td data-act="restart"></td><td data-pad="trial"></td></tr>
         <tr><th>Tuning panel</th><td><kbd>Tab</kbd></td><td></td></tr>
       </tbody>
     </table>
@@ -99,6 +99,7 @@
     </section>
     <section id="practicePane" hidden><h2>Practice</h2><p>A yard to try every move in, and four timed courses.</p><div id="courses"></div></section>
     <section id="optionsPane" hidden><h2>Options</h2><div id="options"></div></section>
+    <section id="controlsPane" data-up="optionsPane" hidden><h2>Controls</h2><div id="controls"></div></section>
     <section id="soundsPane" hidden><h2>Sounds</h2><div id="sounds"></div></section>
   </div>
   <footer><span id="menuInfo"></span><span class="hint"><kbd id="hintMove"></kbd> Select</span><span class="hint"><kbd id="hintGo"></kbd> Confirm</span><span class="hint" id="hintOut" hidden><kbd id="hintBack"></kbd> Back</span><span class="tap">Tap to select</span></footer>

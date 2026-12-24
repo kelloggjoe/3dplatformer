@@ -14,9 +14,11 @@ import { DEFAULTS, type Tuning } from './sim/tuning';
 import { buildSounds, jukebox } from './ui/sounds';
 import { StoryUI, golden } from './ui/story';
 import { Menu } from './ui/menu';
-import { buildOptions, buildPanel, load, save, SETTINGS, type Settings } from './ui/panel';
+import { buildControls, buildOptions, buildPanel, load, save, SETTINGS, type Settings } from './ui/panel';
 import { OrbitCamera } from './view/camera';
-import { prompts } from './view/tumble';
+import { NAMES, prompts } from './view/tumble';
+import { FIXED, LEVELS, Pace, sharpness } from './quality';
+import { first, label, layout, mend, type Kind } from './binds';
 import { Character } from './view/character';
 import type { Film } from './view/film';
 import { makeFilm } from './view/films';
@@ -51,7 +53,10 @@ const medal = (i: number, t: number) => MEDALS[courses[i].medals!.findIndex((m) 
 const hero = new Character();
 let view: SceneView, fx: Effects, fonts = false;
 const camera = new OrbitCamera();
-const input = new Input(canvas);
+const tempo = new Pace(load('pace', 1)); let grade = LEVELS[settings.quality === 'auto' ? tempo.level : FIXED[settings.quality]];
+const input = new Input(canvas); input.binds = mend(load('binds', null));
+// Only some browsers will say what's printed on the keys. The rest get the US names.
+(navigator as unknown as { keyboard?: { getLayoutMap?: () => Promise<Map<string, string>> } }).keyboard?.getLayoutMap?.().then((m) => { m.forEach((v, k) => { if (v.trim()) layout.set(k, v); }); applyBinds(); }).catch(() => {});
 const sound = new Sound(), music = new Music();
 document.fonts?.load('700 40px "Barlow Condensed"').catch(() => {}).finally(() => { fonts = true; view?.addSigns(); dress(); });
 
@@ -82,6 +87,7 @@ function enter(next: Game) {
   strike(); chat = 0; back = 1;
   game = next;
   view = new SceneView(canvas, next.level, old?.renderer);
+  view.setQuality(grade); tempo.hold();
   document.body.classList.toggle('night', next instanceof Adventure && next.hub.index === 2);
   if (fonts) view.addSigns();
   fx = new Effects(view.scene);
@@ -103,7 +109,7 @@ const panel = $('panel'), menu = $('menu');
 
 function setPlaying(on: boolean, begin = true) {
   const first = on && !everPlayed;
-  playing = on;
+  playing = on; if (on) tempo.hold(0.8);
   input.enabled = on;
   input.clear();
   menu.hidden = on;
@@ -123,12 +129,16 @@ function setPlaying(on: boolean, begin = true) {
   }
   showBest();
 }
+/** With graphics acceleration off, the browser draws everything on the processor, and no setting of ours can make up for that. */
+let soft: boolean | null = null;
+const slowBrowser = () => soft ??= (() => { try { const gl = canvas.getContext('webgl2')!, x = gl.getExtension('WEBGL_debug_renderer_info'); return /swiftshader|llvmpipe|software|basic render/i.test(String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER))); } catch { return false; } })();
 function showBest() {
   const a = story();
   $('homeBtn').hidden = $('filmBtn').hidden = !a || !everPlayed || !!film;
   $('hatsBtn').hidden = !a || !everPlayed;
   if (a) ui.list(a);
   $('menuInfo').textContent = everPlayed && a ? `${a.hub.name}: ${a.found} of ${a.hub.hats.length} hats` : '';
+  if (slowBrowser()) $('menuInfo').textContent = 'Slow? Turn on your browser\'s hardware acceleration.';
   ui.hubs(progress, a ? a.hub.index : -1, (i) => { setPlaying(true, false); if (story()?.hub.index !== i || !progress.seen[i]) goHub(i); });
   $('wipe').hidden = !progress.time;
   $('courses').replaceChildren(...courses.map((c, i) => {
@@ -215,8 +225,10 @@ $('wipe').onclick = () => {
 };
 $('endBtn').onclick = () => { $('end').hidden = true; setPlaying(true); };
 $('pauseBtn').onclick = () => setPlaying(false);
-buildOptions($('options'), settings, () => { applySettings(); }, () => toggleTune(true));
-list.onOpen = (id) => { calm(); if (id === 'soundsPane') buildSounds($('sounds'), sound); if (id === 'optionsPane') buildOptions($('options'), settings, () => applySettings(), () => toggleTune(true)); };
+const showOptions = () => buildOptions($('options'), settings, () => applySettings(), () => toggleTune(true), () => applyQuality(), () => list.show('controlsPane', $('tuneBtn')));
+showOptions(); applyBinds();
+list.onOpen = (id) => { calm(); if (id === 'soundsPane') buildSounds($('sounds'), sound); if (id === 'optionsPane') showOptions(); if (id === 'controlsPane') buildControls($('controls'), input, applyBinds); };
+list.onShut = () => input.unlisten();
 list.onMove = () => sound.play('menu');
 addEventListener('blur', () => { if (playing && panel.hidden && input.device !== 'gamepad') setPlaying(false); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && playing) setPlaying(false); sound.rest(document.hidden); });
@@ -282,6 +294,14 @@ function goHub(i: number, arrive = false) {
   announce(a, arrive ? 5.5 : 4.2);
 }
 
+/** Everywhere a key is named: the signs, the guide and the skip button. */
+function applyBinds() {
+  const b = input.binds;
+  for (const a of ['jump', 'crouch', 'dive', 'lasso'] as const) { NAMES.keyboard[a] = first(b, 'keys', a); NAMES.gamepad[a] = first(b, 'pad', a); } prompts.turn++;
+  const caps = (kind: Kind, codes: string[]) => codes.flatMap((c) => { const k = document.createElement('kbd'); k.textContent = label(kind, c); return [k, ' ']; });
+  for (const td of document.querySelectorAll<HTMLElement>('[data-act]')) { const a = td.dataset.act!; td.replaceChildren(...caps('keys', a === 'move' ? ['up', 'left', 'down', 'right'].map((q) => b.keys[q][0]) : b.keys[a])); }
+  for (const td of document.querySelectorAll<HTMLElement>('[data-pad]')) td.replaceChildren(...caps('pad', b.pad[td.dataset.pad!]));
+}
 /** Everything you've been given, sewn on. */
 function dress(who = hero, hat = true) { const g = golden(progress); who.wear(progress.patches); who.sew([1, 2, 3].map((n) => progress.met.includes(n))); who.gild(hat ? g.hat : who.gilded, g.poncho); }
 /** The very last thing found was a patch, not a hat: the golden hat still gets its moment, once everything else has had its own. */
@@ -558,10 +578,9 @@ function telemetry() {
 
 // ───────────────────────────── Loop ─────────────────────────────
 
-const rate = { sharp: 2, from: 2, was: 0, sum: 0, n: 0, done: false };
 function resize() {
   const w = innerWidth, h = innerHeight;
-  view.renderer.setPixelRatio(Math.min(devicePixelRatio, rate.sharp));
+  view.renderer.setPixelRatio(sharpness(grade, w, h, devicePixelRatio));
   view.renderer.setSize(w, h, false);
   camera.cam.aspect = w / h;
   // Keep the player centred in what's left of the screen beside the tuning panel.
@@ -570,7 +589,7 @@ function resize() {
   camera.cam.updateProjectionMatrix();
 }
 addEventListener('resize', resize);
-resize();
+applyQuality();
 
 const drawn = new Vector3();
 
@@ -587,17 +606,18 @@ function tick() {
   for (const e of game.events.splice(0)) { react(e); if (game !== now) return; }
 }
 
-/** Keeps the pace up on slower machines: when frames run late for a second or so, it draws a little less sharply. If that doesn't help, sharpness wasn't the trouble, and it goes back. */
+/** Works out how much to draw, from the player's choice or from how the frames are running. */
+function applyQuality() {
+  const level = settings.quality === 'auto' ? tempo.level : FIXED[settings.quality]; grade = LEVELS[level];
+  document.body.classList.toggle('plain', !grade.grain); view.setQuality(grade); resize();
+}
 function steady(real: number) {
-  if (!playing || film || real >= 0.1 || rate.done) { rate.sum = rate.n = 0; return; }
-  rate.sum += real; if (++rate.n < 90) return; const mean = rate.sum / rate.n; rate.sum = rate.n = 0;
-  if (rate.was && mean > rate.was * 0.93) { rate.sharp = rate.from; rate.done = true; resize(); return; }
-  rate.was = 0; const now = Math.min(devicePixelRatio, rate.sharp);
-  if (mean > 1 / 52 && now > 1) { rate.from = rate.sharp; rate.was = mean; rate.sharp = Math.max(1, now - 0.35); resize(); }
+  if (!playing || document.hidden || settings.quality !== 'auto') { tempo.hold(0.3); return; }
+  if (tempo.feed(real)) { save('pace', tempo.level); applyQuality(); }
 }
 function frame(now: number) {
   requestAnimationFrame(frame);
-  const real = Math.min(0.1, Math.max(0, (now - last) / 1000)); steady(real);
+  const since = Math.max(0, (now - last) / 1000), real = Math.min(0.1, since); steady(since);
   last = now;
   step = real; update(real);
   band(real);
@@ -743,7 +763,7 @@ function hud() {
   $('hud').classList.toggle('chat', !!k);
   $('touch').hidden = input.device !== 'touch' || !playing || cine || !!k;
   $('skip').hidden = !playing || !!cheer || !(film || shots[0]?.set);
-  const how = input.device === 'touch' ? '' : input.device === 'gamepad' ? 'A' : 'Space'; if (how !== reel) { reel = how; $('skipKey').textContent = how; $('skipKey').hidden = !how; }
+  const how = input.device === 'touch' ? '' : NAMES[input.device].jump; if (how !== reel) { reel = how; $('skipKey').textContent = how; $('skipKey').hidden = !how; }
   ui.talk(k);
 }
 $('menuText').textContent = rules.free ? 'Go anywhere you like. Any five hats in a hub open the way to its boss.' : 'Find any five hats in a hub to open the way to its boss.';

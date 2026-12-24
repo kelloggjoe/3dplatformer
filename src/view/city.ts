@@ -6,7 +6,7 @@ import type { HubLevel } from '../sim/adventure';
 import { dress, type Skin } from '../sim/hubs/kit';
 import { ALLEY, front, TOWN } from '../sim/hubs/hub3';
 import { THRONE } from '../sim/hubs/vulture';
-import { COIN, CREST, N, billboard, canvas, cards, cel, css, emblem, neon, fuse, bandit, shopWindow, thin, PROUD } from './paint';
+import { COIN, CREST, N, billboard, canvas, cards, cel, css, emblem, neon, fuse, diceTex, bandit, shopWindow, thin, PROUD } from './paint';
 import type { Stage } from './stage';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -41,7 +41,7 @@ export function surface(tint = 0, back = 0) {
   cardArt.value ??= cards();
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, {
-      uT: clock, uCards: cardArt, uHaze: { value: lin(N.haze) }, uTint: { value: tint }, uBack: { value: back },
+      uT: clock, uDice: diceTex, uCards: cardArt, uHaze: { value: lin(N.haze) }, uTint: { value: tint }, uBack: { value: back },
       uSignP: { value: SIGNS.slice(0, 8).map((q) => q.at) }, uSignC: { value: SIGNS.slice(0, 8).map((q) => lin(q.tint)) },
     });
     s.vertexShader = s.vertexShader
@@ -56,9 +56,10 @@ export function surface(tint = 0, back = 0) {
         float h1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
         float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         // Blocky brushwork that melts away before it can shimmer.
-        float grain(vec2 p, float n) { vec2 q = p * n; return mix(h2(floor(q)) - .5, 0., smoothstep(.35, 1.1, max(fwidth(q.x), fwidth(q.y)))); }
+        uniform highp sampler2D uDice;
+        float grain(vec2 p, float n) { vec2 q = p * n; return mix(texelFetch(uDice, ivec2(floor(q)) & 255, 0).r - .5, 0., smoothstep(.35, 1.1, max(fwidth(q.x), fwidth(q.y)))); }
         float brush(vec2 p) { return grain(p, 1.3) * .5 + grain(p, 5.) * .5; }
-        float soft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + 1.), f.x), f.y); }
+        float soft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return textureLod(uDice, (i + f + .5) / 256., 0.).r; }
         float stripe(float x, float w) { float f = fwidth(x) + 1e-4, d = abs(fract(x - .5) - .5); return (1. - smoothstep(w, w + f, d)) * (1. - smoothstep(.3, .9, f)); }
         float f1(float x) { return fwidth(x); }
         float ring(float r, float at, float w) { float f = fwidth(r) + 1e-4; return 1. - smoothstep(w, w + f, abs(r - at)); }
@@ -305,9 +306,9 @@ const airs = () => ({ top: { value: lin(N.night) }, mid: { value: lin(0x24125a) 
 function heavens() {
   const sky = new THREE.Group(), back = (o: THREE.Mesh, k: number) => { o.renderOrder = k; o.frustumCulled = false; sky.add(o); return o; };
   back(new THREE.Mesh(new THREE.SphereGeometry(200, 32, 20), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
+    side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: { t: clock, ...airs() },
-    vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position.z = gl_Position.w; }',
     fragmentShader: `varying vec3 d; uniform float t; ${HEAVEN}
       float h(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5); }
       void main(){
@@ -326,7 +327,7 @@ function heavens() {
         gl_FragColor = vec4(c, 1.);
         #include <colorspace_fragment>
       }`,
-  })), -12);
+  })), 50);
   // The colony is a wheel, and we live on the inside of the tyre. Axis east-west, so the Strip runs up into the sky ahead.
   const R = 92, wide = 62, mid = 74, rand = rnd(77);
   const map = canvas(512, 2048, (x) => {
@@ -339,21 +340,23 @@ function heavens() {
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   const town = new THREE.CylinderGeometry(R, R, wide, 72, 1, true).rotateZ(Math.PI / 2); map.rotation = Math.PI / 2; map.repeat.set(1, 2);
   // The low part of the wheel dissolves into whatever the sky is doing behind it.
-  const faded = (m: THREE.MeshBasicMaterial) => { m.onBeforeCompile = (s) => {
+  // Drawn after the real world and squeezed up against the far end, so it's always behind, however near it really is.
+  const faded = (m: THREE.MeshBasicMaterial, far = 0.02) => { m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, airs());
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vD;').replace('#include <project_vertex>', `#include <project_vertex>
       vec4 at = vec4(transformed, 1.);
       #ifdef USE_INSTANCING
       at = instanceMatrix * at;
       #endif
-      vD = (modelMatrix * at).xyz - cameraPosition;`);
+      vD = (modelMatrix * at).xyz - cameraPosition;
+      gl_Position.z = gl_Position.w - (gl_Position.w - gl_Position.z) * ${far.toFixed(3)};`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vD; ${HEAVEN}`).replace('#include <opaque_fragment>', 'float up = normalize(vD).y; outgoingLight = mix(heaven(up), outgoingLight, smoothstep(-.02, .34, up) * .96);\n#include <opaque_fragment>');
-  }; return m; };
+  }; m.customProgramCacheKey = () => `faded${far}`; return m; };
   const wheel = new THREE.Group(); wheel.position.y = mid; sky.add(wheel);
   const put = (o: THREE.Mesh, k: number) => { o.renderOrder = k; o.frustumCulled = false; wheel.add(o); return o; };
-  put(new THREE.Mesh(town, faded(new THREE.MeshBasicMaterial({ map, side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false }))), -11);
+  put(new THREE.Mesh(town, faded(new THREE.MeshBasicMaterial({ map, side: THREE.BackSide, depthWrite: false, fog: false }), 0)), 51);
   // Towers standing in off the tyre, all leaning toward the middle.
-  const towers = put(new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), faded(new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false, depthWrite: true })), 420) as unknown as THREE.Mesh, -10) as THREE.InstancedMesh, o = new THREE.Object3D();
+  const towers = put(new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), faded(new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false, depthWrite: true })), 420) as unknown as THREE.Mesh, 52) as THREE.InstancedMesh, o = new THREE.Object3D();
   for (let i = 0; i < 420; i++) { const a = rand() * Math.PI * 2, h = 2 + rand() ** 3 * 13; o.position.set((rand() - 0.5) * wide * 0.94, Math.cos(a) * (R - h / 2), Math.sin(a) * (R - h / 2)); o.rotation.set(a, 0, 0); o.scale.set(1.2 + rand() * 2.2, h, 1.2 + rand() * 2.2); o.updateMatrix(); towers.setMatrixAt(i, o.matrix); towers.setColorAt(i, lin([0x2a1660, 0x341c70, 0x221050, 0x40246e][i % 4])); }
   // Steel: rims, spokes across, and bracing. This is what holds the sky up.
   const steel: THREE.BufferGeometry[] = [], bar = (a: THREE.Vector3, b: THREE.Vector3, w: number) => { const l = a.distanceTo(b); const g = new THREE.BoxGeometry(w, l, w); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize())); g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); steel.push(g); };
@@ -363,9 +366,7 @@ function heavens() {
     for (const s of [-1, 1]) { const x = (s * wide) / 2; bar(on(x, a), on(x, b), 1.6); bar(on(x, a, R - 9), on(x, b, R - 9), 1); bar(on(x, a), on(x, b, R - 9), 0.5); bar(on(x, b, R - 9), on(x, b), 0.6); }
     if (i % 3 === 0) { bar(on(-wide / 2, a, R - 9), on(wide / 2, a, R - 9), 1.5); bar(on(-wide / 2, a, R - 13), on(wide / 2, a, R - 13), 0.7); for (let k = 0; k < 6; k++) bar(on(-wide / 2 + (k * wide) / 6, a, R - (k % 2 ? 9 : 13)), on(-wide / 2 + ((k + 1) * wide) / 6, a, R - (k % 2 ? 13 : 9)), 0.45); }
   }
-  put(new THREE.Mesh(mergeGeometries(steel)!, faded(new THREE.MeshBasicMaterial({ color: 0x4a3488, fog: false }))), -9);
-  // All of that is a backdrop: the real world is drawn over it, however near it really is.
-  wheel.children[wheel.children.length - 1].onAfterRender = (r) => r.clearDepth();
+  put(new THREE.Mesh(mergeGeometries(steel)!, faded(new THREE.MeshBasicMaterial({ color: 0x4a3488, fog: false }))), 53);
   return { sky, wheel };
 }
 
