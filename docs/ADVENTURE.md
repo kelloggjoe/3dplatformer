@@ -127,7 +127,7 @@ Antlers Pearson gives out three more, for the back of the poncho: Broadway hocke
 Both start talking when you walk up. Jump, dive, lasso or a tap goes to the next line.
 
 - **Antlers Pearson** (`src/sim/antlers.ts`), a deer in a trench coat, hides once in each hub: behind crates between the town cliff and the hill road, round the back of the containers under Sunport's old town, and in a back alley off the Strip. The clue is the jingling, which gets louder as you get near. What he says goes by how many times you've met, not by hub.
-- **Alex Heffer** (`src/sim/heffer.ts`), a cow on a bucket, sits by the way into every hub. Each visit is one riddle about one hat you haven't got, going round the list. Hats you lack the gear for come last. With every hat found, and Antlers not, the riddle is about Antlers.
+- **Alex Heffer** (`src/sim/heffer.ts`), a cow on a bucket with a laptop on his knees, sits by the way into every hub. In the three main hubs he first says he's busy finishing his shitty game. Then each visit is one riddle about one hat you haven't got, going round the list. Hats you lack the gear for come last. With every hat found, and Antlers not, the riddle is about Antlers.
 
 ## Films
 
