@@ -529,8 +529,7 @@ export class City implements Stage {
     this.ships = new THREE.InstancedMesh(mergeGeometries(truck)!, cel(0xffffff, { vertexColors: true, emissive: 0x302040 }), 14);
     this.ships.frustumCulled = false; root.add(this.ships);
 
-    // ── Vent fans turning on the walls, and steam off the roofs ──
-    for (const [x, y, z, yaw] of [[24, 4, -24, 0.4], [-28.5, -3, 30, 2.2]] as const) { const g = new THREE.Group(), f = new THREE.Group(); g.add(new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.35, 6, 18), post), f); for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.7, 2.1, 0.1), post); b.position.set(Math.sin(i * 1.571) * 1.05, Math.cos(i * 1.571) * 1.05, 0); b.rotation.set(0, 0.4, -i * 1.571); f.add(b); } g.position.set(x, y - 8, z); g.rotation.y = yaw; root.add(g); this.fans.push(f); }
+    // ── Steam off the roofs ──
     this.smoke = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: 0x8a5aa8, transparent: true, opacity: 0.13, depthWrite: false }), 40); this.smoke.frustumCulled = false; root.add(this.smoke);
     root.traverse((o) => { if (!(o as THREE.Mesh).isMesh) return; o.matrixAutoUpdate = true; });
   }
