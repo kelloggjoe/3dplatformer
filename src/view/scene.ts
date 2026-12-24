@@ -4,6 +4,7 @@ import type { Game } from '../sim/game';
 import type { Level, Sign } from '../sim/level';
 import type { HubLevel } from '../sim/adventure';
 import { DRONE_R } from '../sim/player';
+import { StillShadows } from './shadows';
 import { chunk, quickShadows, skipHidden } from './chunk';
 import { City, coat } from './city';
 import { LEVELS, type Quality } from '../quality';
@@ -100,7 +101,7 @@ export class SceneView {
   private drones: THREE.Group[] = [];
   private pads: THREE.Group[] = [];
   renderer: THREE.WebGLRenderer;
-  sun = new THREE.DirectionalLight(0xfff0d8, 2.7);
+  sun = new THREE.DirectionalLight(0xfff0d8, 2.7); readonly shadows: StillShadows;
   private movers: THREE.Mesh[] = [];
   private springs: THREE.Group[] = [];
   private gates: THREE.Mesh[] = [];
@@ -180,8 +181,7 @@ export class SceneView {
       const rim = new THREE.DirectionalLight(stage.sun.rim, 1.1); rim.position.set(-30, 18, -40); s.add(rim);
     }
     const cam = this.sun.shadow.camera;
-    cam.left = cam.bottom = -26; cam.right = cam.top = 26; cam.near = 1; cam.far = 110;
-    this.sun.shadow.mapSize.set(2048, 2048);
+    cam.near = 1; cam.far = 110; this.shadows = new StillShadows(this.renderer, s, this.sun, hub?.index !== 0); this.shadows.resize(2048);
     this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.07;
     this.sun.castShadow = true;
     s.add(this.sun, this.sun.target);
@@ -344,7 +344,7 @@ const at = [0, 1, 2, 3, 4].map((i) => { const g = this.dot.clone(), n = g.getAtt
       if (!m.geometry.userData.shared) m.geometry.dispose();
       for (const q of [m.material].flat()) { (q as THREE.MeshBasicMaterial).map?.dispose(); q.dispose(); }
     });
-    this.sun.shadow.map?.dispose();
+    this.shadows.dispose();
   }
 
   /** Draws everything there is once, too small to see, while it's still loading. Otherwise each thing gets its shaders and
@@ -366,7 +366,7 @@ const at = [0, 1, 2, 3, 4].map((i) => { const g = this.dot.clone(), n = g.getAtt
   /** Called with whatever the player, or their machine, has settled on. */
   setQuality(q: Quality) {
     this.quality = q; const s = this.sun.shadow; s.autoUpdate = false; s.needsUpdate = true;
-    if (s.mapSize.x !== q.shadow) { s.mapSize.set(q.shadow, q.shadow); s.map?.dispose(); s.map = null; }
+    this.shadows.resize(q.shadow);
   }
 
   /** Signs draw text to canvases, so they wait for the font. */
@@ -512,10 +512,7 @@ const at = [0, 1, 2, 3, 4].map((i) => { const g = this.dot.clone(), n = g.getAtt
       this.ring.scale.setScalar(1 + Math.min(1.2, drop * 0.09));
     }
 
-    // Snap the shadow frustum to whole texels so shadow edges don't crawl.
-    const texel = 52 / this.quality.shadow, S = (v: number) => Math.round(v / texel) * texel;
-    this.sun.target.position.set(S(pos.x), S(pos.y), S(pos.z));
-    this.sun.position.copy(this.sun.target.position).add(new THREE.Vector3(18, 44, 22));
+    this.shadows.follow(pos);
     // The map and where it was drawn from change together, so skipping a turn leaves everything still in the right place.
     if (++this.beat % this.quality.every === 0) this.sun.shadow.needsUpdate = true;
     who.value.set(pos.x, pos.y + 0.9, pos.z);
