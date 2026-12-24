@@ -7,7 +7,7 @@ import { fightTrain } from './boss2';
 import { fightVulture } from './boss3';
 import { hub2, patch2, vent } from './routes2';
 import { hub3, patch3 } from './routes3';
-import { hub4, patch4 } from './routes4';
+import { flyTo, hub4, open, patch4 } from './routes4';
 import { fightSnake } from './boss4';
 import { DOWN } from '../src/sim/hubs/dropship';
 import type { Bull } from '../src/sim/hubs/bull';
@@ -397,4 +397,26 @@ describe('the golden prizes', () => {
   it.each([0, 1, 2])('holds both back while a poncho patch is missing in hub %i', (i) => { const p = all(); p.met[i] = 0; expect(golden(p)).toEqual({ hat: false, poncho: false }); });
   it.each([0, 1, 2])('holds the hat back while a hat patch is missing in hub %i', (i) => { const p = all(); p.patches[i] = false; expect(golden(p).hat).toBe(false); });
   it('holds the hat back for any one missing hat', () => { for (const id of PROPER.flat()) expect(golden({ ...all(), hats: PROPER.flat().filter((h) => h !== id) }).hat).toBe(false); });
+});
+
+/** The hard ways are the only ways. */
+describe('no way round aboard ship', () => {
+  const ship = () => new Rider(3, { bosses: [true, true, true] }), up = (b: Rider) => { b.path([-2, 8], [-14, -4], [-14.5, -34]); b.pad(-14, -52); };
+  it('keeps the last burner of The Whole Works out until its drones have been hit', () => {
+    const b = ship(); up(b); b.settle(-33, -59); b.runTo(at(-30.4, -57)); b.jump(-14, -42); open(b, at(-14, -42)); flyTo(b, -14, -42, 1);
+    expect(() => vent(b, -14, -42, 45)).toThrow(/no lift/);
+  });
+  it('gives Meltdown all the gas, so the reactor vent is no way across', () => {
+    const b = ship(); b.path([6, 8], [30, 14.6], [38, 3], [48, -22]); b.settle(52, -33); b.pound(); b.runTo(at(52, -12)); b.runTo(at(57.6, -10)); b.jump(67, -10); open(b, at(67, -10));
+    expect(() => vent(b, 67, -10, 20)).toThrow();
+  });
+  it('puts you back on the landing if you come off the high rails', () => {
+    const b = ship(), r = b.hub.rails[0]; up(b); b.settle(-32, -63); b.runTo(at(-30.4, -63.4)); b.jump(-26, -63.6); b.board(r); b.ride(r, 12); b.jump(0, -40);
+    const t = b.g.time; b.waitFor(() => b.g.respawns > 0 || b.p.grounded);
+    expect(b.g.respawns).toBe(1); expect(b.g.time - t).toBeLessThan(1.5); expect(b.p.pos.y).toBeGreaterThan(35);
+  });
+  it('has no gap in the floor behind the compactor', () => {
+    const b = ship(); b.p.spawn(b.p.pos.clone().set(32, 0.3, -69), 0); for (let i = 0; i < 240; i++) b.tick({ x: 0, z: 1 });
+    expect(b.p.pos.y).toBeGreaterThan(-0.5); expect(b.g.respawns).toBe(0);
+  });
 });

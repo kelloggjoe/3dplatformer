@@ -36,7 +36,7 @@ the boss gate straight on. A freighter hangs over the middle, in view from every
 | Ring | Space Walk | rail, swing, rail, drones, rail, outside the hull |
 | Ring | The Whole Works | rail, two wall runs, swing, drones, vent, glide onto the freighter |
 
-A fall puts you back where the chain began. No chain takes more than about fifteen seconds.
+Come off the high ring and you are back on the landing you left in under a second; the wings and the underdeck put you back at the front of the hat you were trying. No chain takes more than about fifteen seconds.
 
 ## Boss: Diamondback
 A mechanical rattlesnake that lives in the pipes. Attacks: a lunge down a marked lane, a tail sweep to jump, a shock through marked

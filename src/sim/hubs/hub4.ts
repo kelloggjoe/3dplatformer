@@ -14,7 +14,7 @@ export type Wall = (hall: Hall, x0: number, y0: number, z0: number, x1: number, 
 /** The hangar: half its width, south and north walls, ceiling. */
 export const HANGAR = { x: 44, s: 48, n: -76, top: 66 };
 /** The opening in its floor, and the shaft in its corner: x0, x1, z0, z1. */
-export const HOLE = [-9, 9, -30, -6] as const, SHAFT = [27, 38, -67, -57] as const;
+export const HOLE = [-9, 9, -30, -6] as const, SHAFT = [26.9, 37.9, -66, -58] as const;
 /** Side halls: how far they reach, half their width, middle, floor and ceiling. */
 export const WING = { len: 128, half: 36, z: -10, door: 16, high: 28 };
 /** Three landings high up in the corners of the hangar. */
@@ -138,12 +138,21 @@ function ring(k: HubKit) {
   const f = k.frame(-37.9, 36, 31, NORTH);
   f.rail([-0.4, 0.6, 0.9], [12, 0, 1.4], [24, 0, 3.2]);
   k.paint('vault');
-  f.block(27, 39, 2.1, 3.3, -4, 11); f.block(37.5, 49.5, -3.3, -2.1, -2, 15);
+  f.block(27, 39, 2.1, 4.4, -4, 11); f.block(37.5, 49.5, -4.4, -2.1, -2, 15);
   f.scuff(28.4, 38, 2.1, 4.4, 5.2); f.scuff(38.4, 48.4, -2.1, 7.4, 8.2);
   f.hook(57.5, 1.6, 15.4);
-  f.drone(68, 6, 9.6); f.drone(69.4, 12.4, 10);
-  const v = V(-14, 14, -42); k.vent(v.x, v.y, v.z, 2.3, 34, 13).bare = true;
-  k.hat({ id: 'works', name: 'The Whole Works', hint: 'You can see the end of this one from the front door: it is on the roof of the freighter. The way there starts in the south-west corner, up high.', solve: 'From the south-west landing ride the rail north, run both walls, lasso the ring, bounce on two drones, open the poncho over the vent and glide to the roof of the freighter.' },
+  const last = [f.drone(68, 6, 9.6), f.drone(69.4, 12.4, 10)];
+  // The last burner only lights for someone who came the long way round.
+  const v = V(-14, 14, -42), burner = k.vent(v.x, v.y, v.z, 2.3, 34, 13); burner.bare = true; burner.on = false;
+  // Come off up here and you go straight back to the landing you left, not to the hangar floor and a long walk.
+  const rails = new Set(k.rails); let up = false;
+  k.scripts.push((a) => {
+    const p = a.p, q = p.pos;
+    if (p.rail && rails.has(p.rail)) up = true; else if (p.grounded || p.state === 'fling') { up = false; if (burner.on) burner.on = false; }
+    if (last.some((d) => q.distanceTo(d.home) < 2.8)) { if (!burner.on) a.say('poof', v); burner.on = true; }
+    if (up && p.state !== 'glide' && !burner.on && q.y < (q.z > HANGAR.s + 3 ? 34 : 25)) { up = false; a.respawn(); } else if (burner.on && p.state !== 'glide' && q.y < 11) { burner.on = up = false; a.respawn(); }
+  });
+  k.hat({ id: 'works', name: 'The Whole Works', hint: 'You can see the end of this one from the front door: it is on the roof of the freighter. The way there starts in the south-west corner, up high.', solve: 'From the south-west landing ride the rail north, run both walls, lasso the ring, bounce on two drones to light the last burner, open the poncho over it and glide to the roof of the freighter.' },
     HULK.at.clone().add(V(0, 1.3, -6)), PERCH.sw.clone());
 }
 export { WEST };

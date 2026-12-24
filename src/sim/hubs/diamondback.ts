@@ -15,6 +15,8 @@ const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 /** How far the deck reaches. */
 export const DECK = 16;
 /** The snake: joints along its body, metres between them, and how thick it is. */
+/** How far a joint may sit off the line between its neighbours: a bend about four metres across. */
+const BEND = 0.055;
 export const JOINTS = 116, LINK = 0.62, GIRTH = 1.35;
 /** How far the hatch on its head can be hit from. */
 export const HATCH = 2.7;
@@ -37,7 +39,10 @@ export class Diamondback implements Boss {
   hp = 3;
   tip = 'Dodge until it overheats and lies still, get onto its back, ride to its head and ground pound the hatch';
   start: Vector3; facing = Math.PI;
-  tall = true; roams = true;
+  tall = true;
+  /** Up and about, the camera keeps ahead of it. Lying down, look straight at the way up, and be quick. */
+  get roams() { return this.st !== 'lie'; }
+  get alert() { return this.st === 'lie' && this.t < 2.2; }
   focus = new Vector3();
   st: State = 'rest';
   /** Where its head is. */
@@ -61,7 +66,8 @@ export class Diamondback implements Boss {
   private s = 0;
   private trail: Vector3[] = [];
   private body: Vector3[] = [];
-  private snake: Prop; private lane: Prop; private tail: Prop; private floor: Prop;
+  private snake: Prop; private lane: Prop; private tail: Prop; private floor: Prop; private beckon: Prop; private halo: Prop; private sheds: Prop[]; private blast: Prop;
+  private loose: Vector3[] = [];
   private ribs: Body; private rise = 0;
   private gone = false;
 
@@ -91,6 +97,9 @@ export class Diamondback implements Boss {
     this.lane = k.prop('lane', c, DECK * 2 + 8, 0, false); this.lane.c = 1.35;
     this.tail = k.prop('tail', c, DECK, 0, false);
     this.floor = k.prop('charge', c, DECK, 0, false);
+    this.beckon = k.prop('beckon', c, 1, 0, false); this.halo = k.prop('halo', c, 1, 0, false); this.blast = k.prop('blast', c, 1, 0, false);
+    // It is long, but not that long: the start of each ride goes over what it left behind last time.
+    this.sheds = this.backs.map((r) => { const cut = r.length - JOINTS * LINK + 7, s = k.prop('shed', c, 1, 0, false), n = Math.max(2, Math.ceil(cut / 2)); s.path = Array.from({ length: n + 1 }, (_, i) => { r.at((Math.max(6, cut) * i) / n, tmp, tan); return tmp.clone(); }); return s; });
     this.coil();
     k.scripts.push((a) => { if (a.mode !== 'fight') this.idle(); });
   }
@@ -143,6 +152,8 @@ export class Diamondback implements Boss {
     }
     this.head.copy(to);
     for (let n = 0; n < 6; n++) { const l = this.head.distanceTo(this.trail[0]); if (l < LINK) break; this.trail.unshift(this.trail[0].clone().lerp(this.head, LINK / l)); this.trail.length = Math.min(this.trail.length, JOINTS + 3); }
+    // Nothing that thick folds flat: any bend that is too tight eases out behind the head.
+    const T = this.trail; for (let i = 1; i < Math.min(T.length - 1, 34); i++) { const a = T[i - 1], b = T[i], d = T[i + 1], x = (a.x + d.x) / 2 - b.x, y = (a.y + d.y) / 2 - b.y, z = (a.z + d.z) / 2 - b.z, l = Math.hypot(x, y, z); if (l > BEND) { const k = ((l - BEND) / l) * 0.35; b.x += x * k; b.y += y * k; b.z += z * k; } }
     this.spread();
   }
   /** Set off along a line of points from wherever it is. */
@@ -165,7 +176,7 @@ export class Diamondback implements Boss {
   private clear() {
     for (const r of this.backs) r.hidden = true;
     this.hook.off = this.far.off = true; this.vent.on = false; this.rise = 0; this.ribs.off = true;
-    this.lane.on = this.tail.on = this.floor.on = false; this.charge = 0; this.snake.c = 0;
+    this.lane.on = this.tail.on = this.floor.on = this.beckon.on = this.halo.on = this.blast.on = false; for (const s of this.sheds) s.on = false; this.charge = 0; this.snake.c = 0;
   }
   reset(a: Adventure) {
     a.stage = null; this.gone = false; this.clear(); this.coil(); this.step = 0;
@@ -259,7 +270,7 @@ export class Diamondback implements Boss {
       }
       case 'lay':
         if (this.follow(40)) {
-          this.go('lie'); this.back.hidden = false; a.say('strain', this.head); a.say('poof', this.head);
+          this.go('lie'); this.back.hidden = false; this.sheds[ph].on = this.back.length > JOINTS * LINK + 8; a.say('strain', this.head); a.say('poof', this.head);
           if (ph === 0) this.hook.off = false; else if (ph === 1) this.vent.on = true; else { this.far.off = false; this.ribs.off = false; }
         }
         break;
@@ -269,6 +280,7 @@ export class Diamondback implements Boss {
         const home = Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < DECK + 1 && p.pos.y < c.y + 3;
         // Look for the way up first, then where it leads.
         if (home) this.focus.copy(ph === 0 ? this.hook.pos : ph === 1 ? this.vent.pos : V(c.x - DECK - 8, c.y + 5, c.z)); else this.focus.copy(this.hatch[ph]);
+        { const h = this.halo; h.on = ph !== 1 && p.state !== 'grind' && !p.hook; if (h.on) { h.pos.copy((ph ? this.far : this.hook).pos); h.prev.copy(h.pos); } const b = this.beckon, v = ph === 0 ? this.hook.pos : ph === 1 ? this.vent.pos : tmp.set(c.x - 30, c.y, c.z); b.on = home; b.yaw = b.prevYaw = Math.atan2(v.x - c.x, v.z - c.z); b.a = ph === 1 ? 1.7 : 2.9; }
         if (Math.floor(this.t * 1.6) !== Math.floor((this.t - TICK) * 1.6)) a.say('strain', this.head);
         this.touch(a);
         // Nobody gets thrown off halfway along.
@@ -282,12 +294,13 @@ export class Diamondback implements Boss {
       case 'down': {
         // Every joint lets go at once.
         if (this.t < 1) { this.yaw += Math.sin(this.t * 40) * 0.03; this.pitch = Math.sin(this.t * 23) * 0.3; }
-        const fall = Math.max(0, this.t - 0.9);
-        for (const [i, q] of this.body.entries()) q.y -= Math.max(0, fall - i * 0.004) * 22 * TICK;
+        // From the tail up: each goes its own way.
+        if (now(TICK)) this.loose = this.body.map((_, i) => V(Math.sin(i * 2.4) * (2 + (i % 5)), 4 + ((i * 7) % 6), Math.cos(i * 1.7) * (2 + (i % 4))));
+        for (const [i, q] of this.body.entries()) { const t = this.t - 0.5 - (1 - i / JOINTS) * 1; if (t < 0) continue; const v = this.loose[i], k = i < 6 ? 0.15 : 1; q.x += v.x * k * TICK; q.z += v.z * k * TICK; q.y += (v.y * k - t * 24) * TICK; }
         this.head.copy(this.body[0]);
         this.rise = Math.max(0, this.rise - TICK); if (!this.rise) this.ribs.off = true;
         if (this.t < 2.4 && Math.floor(this.t * 5) !== Math.floor((this.t - TICK) * 5)) { const q = this.body[Math.floor(this.t * 37) % JOINTS]; a.say('poof', q); if (this.t < 1) a.say('strain', q); }
-        if (now(1.5)) a.say('boom', this.P(Math.PI, 20, -2));
+        if (now(1.5)) { a.say('boom', this.hatch[2]); const b = this.blast; b.pos.copy(this.head).y += 1; b.prev.copy(b.pos); b.on = true; } if (this.blast.on) { this.blast.a = this.t - 1.5; if (this.blast.a > 1.4) this.blast.on = false; }
         if (this.t > 3 && a.mode === 'fight') { this.clear(); this.gone = true; this.snake.on = false; a.win(); }
         break;
       }
@@ -297,7 +310,7 @@ export class Diamondback implements Boss {
 
   /** Off the deck and back into the pit. */
   private leave() { const a = Math.atan2(this.head.x - this.c.x, this.head.z - this.c.z); this.along([this.P(a + 0.35, 20, 5), this.P(a + 0.7, 25, 0), this.P(a + 1.1, 25.5, -5)]); this.go('slip'); }
-  private quiet() { this.back.hidden = true; this.hook.off = this.far.off = true; this.vent.on = false; if (this.phase === 2) { this.rise = 0; this.ribs.off = true; } }
+  private quiet() { this.back.hidden = true; this.beckon.on = this.halo.on = false; for (const s of this.sheds) s.on = false; this.hook.off = this.far.off = true; this.vent.on = false; if (this.phase === 2) { this.rise = 0; this.ribs.off = true; } }
 
   private next(a: Adventure, done = false) {
     if (done) { this.step++; if (this.st !== 'lunge' || this.step >= PLAN[this.phase].length) { this.go('prowl'); return; } }

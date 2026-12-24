@@ -414,6 +414,8 @@ const at = [0, 1, 2, 3, 4].map((i) => { const g = this.dot.clone(), n = g.getAtt
     this.loop.quaternion.copy(this.rope.quaternion);
   }
 
+  /** Aboard ship a dead gate shows only its two posts: at that speed a thin line reads as a live one. */
+  private get aboard() { return (this.level as HubLevel).index === 3; }
   private drawLasers(game: Game, near: THREE.Vector3) {
     const d = this.dummy, v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
     let n = 0;
@@ -423,9 +425,9 @@ const at = [0, 1, 2, 3, 4].map((i) => { const g = this.dot.clone(), n = g.getAtt
       d.position.addVectors(l.a, l.b).multiplyScalar(0.5);
       d.quaternion.setFromUnitVectors(up, v.divideScalar(len));
       // Switched-off beams leave a hair-thin line, so the pattern can be read before it bites.
-      const w = on ? 0.045 : 0.008;
+      const quiet = this.aboard && !on; const w = on ? 0.045 : quiet ? 0 : 0.008;
       d.scale.set(w, len, w); d.updateMatrix(); this.cores.setMatrixAt(n, d.matrix);
-      const g = on ? 0.12 + Math.sin(game.time * 22 + n) * 0.015 : 0.015;
+      const g = on ? 0.12 + Math.sin(game.time * 22 + n) * 0.015 : quiet ? 0 : 0.015;
       d.scale.set(g, len, g); d.updateMatrix(); this.glows.setMatrixAt(n, d.matrix);
       d.scale.setScalar(1);
       d.position.copy(l.a); d.updateMatrix(); this.ends.setMatrixAt(n * 2, d.matrix);
