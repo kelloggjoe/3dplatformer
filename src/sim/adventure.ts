@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { AGAIN, type Folk, type Line, MEETINGS, PACE, type Stranger, type Talk } from './antlers';
-import { DONE, HELLO, JINGLE, RIDDLES } from './heffer';
+import { BUSY, DONE, HELLO, JINGLE, RIDDLES } from './heffer';
 import type { Body } from './collision';
 import { Game, TICK } from './game';
 import type { Level } from './level';
@@ -295,7 +295,8 @@ export class Adventure extends Game {
     if (this.asked < 0) this.asked = Math.floor(this.progress.time);
     const left = hats.filter((h) => !this.has(h)), pick = left.filter(able).length ? left.filter(able) : left, h = pick[this.asked++ % Math.max(1, pick.length)];
     const say: Line[] = h ? [{ mood: 'muse', text: RIDDLES[h.id] }] : met[index] ? DONE : [{ mood: 'muse', text: JINGLE }];
-    this.talk = { who: guide, lines: greeted[index] ? say : [...HELLO[index], ...say], i: 0, t: 0, meeting: 0, gift: false };
+    const busy = BUSY[index];
+    this.talk = { who: guide, lines: greeted[index] ? (busy ? [busy, ...say] : say) : [...HELLO[index], ...say], i: 0, t: 0, meeting: 0, gift: false };
     greeted[index] = true;
   }
   /** Finish the line, or go on to the next. */

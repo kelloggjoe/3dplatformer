@@ -5,10 +5,17 @@ export const HEFFER = 'Alex Heffer';
 
 /** First words in each hub. */
 export const HELLO: Line[][] = [
-  [{ mood: 'look', text: 'Mm. A hat with legs. Alex Heffer. I\'m a cow.' }, { mood: 'muse', text: 'I know where every golden hat is. I\'ll tell you, too. Just not so you\'d understand it.' }],
-  [{ mood: 'look', text: 'You made it to the sea. I walked. Don\'t ask me how.' }],
-  [{ mood: 'look', text: 'Bright here at night. Nobody will let me graze. It\'s all carpet.' }],
+  [{ mood: 'look', text: 'Hang on. I\'m working on finishing my shitty game.' }, { mood: 'look', text: 'Mm. A hat with legs. Alex Heffer. I\'m a cow.' }, { mood: 'muse', text: 'I know where every golden hat is. I\'ll tell you, too. Just not so you\'d understand it.' }],
+  [{ mood: 'look', text: 'One second. Still working on finishing my shitty game.' }, { mood: 'look', text: 'You made it to the sea. I walked. Don\'t ask me how.' }],
+  [{ mood: 'look', text: 'Shh. I\'m this close to finishing my shitty game.' }, { mood: 'look', text: 'Bright here at night. Nobody will let me graze. It\'s all carpet.' }],
   [{ mood: 'look', text: 'You found everything, so they gave you a spaceship. I found a corridor. We\'re both here.' }],
+];
+/** What he's up to, before every riddle after the first. He has nothing to finish aboard the ship. */
+export const BUSY: (Line | null)[] = [
+  { mood: 'look', text: 'Still finishing my shitty game.' },
+  { mood: 'look', text: 'I fixed one bug in my shitty game. Now there are four.' },
+  { mood: 'look', text: 'My shitty game is nearly finished. It was nearly finished last year, too.' },
+  null,
 ];
 /** One riddle for each hat. */
 export const RIDDLES: Record<string, string> = {

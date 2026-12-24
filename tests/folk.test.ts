@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { MEETINGS } from '../src/sim/antlers';
-import { HELLO, RIDDLES } from '../src/sim/heffer';
+import { BUSY, HELLO, RIDDLES } from '../src/sim/heffer';
 import { rules } from '../src/sim/adventure';
 import { Rider } from './rider';
 
@@ -18,12 +18,13 @@ describe.each([0, 1, 2])('hub %i', (i) => {
     b.a.progress.hats.push(...ids.slice(0, ids.length - 2));
     visit(b, g.pos);
     const first = listen(b); expect(first.slice(0, -1)).toEqual(HELLO[i].map((l) => l.text));
+    expect(first[0]).toContain('finishing my shitty game');
     const asked = [first.at(-1)];
-    for (let n = 0; n < 2; n++) { const d = b.toward(g.pos.x, g.pos.z), p = b.p.pos; b.go(p.x - d.x * 20, p.z - d.z * 20, () => p.distanceTo(g.pos) > 5.4); visit(b, g.pos); asked.push(...listen(b)); }
+    for (let n = 0; n < 2; n++) { const d = b.toward(g.pos.x, g.pos.z), p = b.p.pos; b.go(p.x - d.x * 20, p.z - d.z * 20, () => p.distanceTo(g.pos) > 5.4); visit(b, g.pos); const [work, clue, ...more] = listen(b); expect([work, more]).toEqual([BUSY[i]!.text, []]); asked.push(clue); }
     expect(new Set(asked)).toEqual(new Set(ids.slice(-2).map((id) => RIDDLES[id])));
     b.a.progress.hats.push(...ids.slice(-2));
     const d = b.toward(g.pos.x, g.pos.z), p = b.p.pos; b.go(p.x - d.x * 20, p.z - d.z * 20, () => p.distanceTo(g.pos) > 5.4); visit(b, g.pos);
-    expect(listen(b)[0]).toContain('jingling');
+    expect(listen(b).at(-1)).toContain('jingling');
   });
 
   it('Antlers Pearson can be walked up to, and gives his patch once', () => {
