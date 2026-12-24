@@ -189,6 +189,8 @@ const LITTER: { count: number; kinds: Kind[]; crease: number; depth: number }[] 
   { count: 1250, crease: 0x0c0428, depth: 0.62, kinds: [
     { make: card, share: 0.3, on: [S.street, S.carpet, S.felt], scale: [0.9, 1.2] }, { make: chips, share: 0.14, on: [S.street, S.carpet, S.felt] }, { make: gravel([0x5a4a8a, 0x3e3268, 0x7a6aa8]), share: 0.18, on: [S.street] }, { make: tin(0x24c8b8), share: 0.06, on: [S.street] }, { make: cup, share: 0.07, wall: true, on: [S.street] },
     { make: paper, share: 0.1, on: [S.street] }, { make: bottle(0x2a9a7a), share: 0.07, wall: true, on: [S.street] }, { make: tuft([0x4a8a7a, 0x3a6a78, 0x6aa88a], 0.36, 5), share: 0.08, wall: true, on: [S.street] } ] },
+  { count: 700, crease: 0x0a1c22, depth: 0.6, kinds: [
+    { make: gravel([0x8a8a78, 0x4c625e, 0xb89a5a]), share: 0.24, on: [S.plate, S.walk] }, { make: tin(0xc8952e), share: 0.12, wall: true, on: [S.plate] }, { make: paper, share: 0.12, on: [S.plate] }, { make: bottle(0x3f7a6a), share: 0.12, wall: true, on: [S.plate] }, { make: cup, share: 0.1, wall: true, on: [S.plate] }, { make: coil, share: 0.12, wall: true, on: [S.plate], scale: [0.8, 1.3] } ] },
 ];
 
 /** Leave out what nobody can see: undersides, backs against a wall, and the edges of anything paper thin. */

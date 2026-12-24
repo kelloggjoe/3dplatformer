@@ -1,4 +1,5 @@
 import { BoxGeometry, Quaternion, SphereGeometry, Vector3 } from 'three';
+import { dropship } from './dropship';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clean } from '../builder';
 import type { HubLevel, Stake } from '../adventure';
@@ -251,6 +252,7 @@ export function buildHub1(): HubLevel {
   const way = k.rail([0, 9, -104], [0, 9.6, -110], [0, 13, -122], [6, 17, -150], [26, 20, -200], [60, 26, -260], [100, 40, -340]);
   way.hidden = true;
   const rematch = k.stake(V(-7, 8, -90), (a) => a.begin(), false, 'gong');
+  dropship(k, V(15, 0, 36), EAST);
   return k.finish({
     index: 0, name: 'The Golden Frontier', spawn: V(0, 0, 55), spawnFacing: NORTH, killY: -30, boss,
     arena: { pos: c, radius: R - 2.5, name: 'Bull Ring', zoom: 13.5 },

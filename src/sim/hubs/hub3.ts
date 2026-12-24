@@ -1,4 +1,5 @@
 import { BoxGeometry, CylinderGeometry, Vector3 } from 'three';
+import { dropship } from './dropship';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { HubLevel } from '../adventure';
 import { clean } from '../builder';
@@ -335,6 +336,7 @@ export function buildHub3(): HubLevel {
   k.scripts.push((a) => { gate.a = a.door; gate.b = a.lamps < 0 ? a.found : a.lamps; there.off = a.door < 1; back.off = a.mode !== 'explore'; });
   const rematch = k.stake(c.clone().add(V(5, 0, 4)), (a) => a.begin(), false, 'gong');
   let over = false;
+  dropship(k, V(-10, 0, 18), WEST);
   return k.finish({
     index: 2, name: 'The Lonesome Strip', spawn: V(0, 0, 34), spawnFacing: NORTH, killY: -40, boss,
     arena: { pos: c, radius: 14, name: 'Penthouse', zoom: 13.5 },

@@ -12,6 +12,8 @@ import { buildLevel } from './sim/level';
 import { IDLE, type GameEvent } from './sim/player';
 import { DEFAULTS, type Tuning } from './sim/tuning';
 import { buildSounds, jukebox } from './ui/sounds';
+import { BONUS } from './sim/found';
+import { DOWN } from './sim/hubs/dropship';
 import { StoryUI, golden } from './ui/story';
 import { Menu } from './ui/menu';
 import { buildControls, buildOptions, buildPanel, load, save, SETTINGS, type Settings } from './ui/panel';
@@ -284,7 +286,7 @@ function fade(to: number, secs: number) { const f = $('fade'); f.style.transitio
 /** In a little, and round a little: a camera on a crane, not on a stick. */
 const drift = (from: Vector3, look: Vector3, way: number) => { const d = look.clone().sub(from); return from.clone().addScaledVector(d, 0.14).add(new Vector3(-d.z, 0, d.x).multiplyScalar(0.13 * way)).setY(from.y + d.y * 0.14 + Math.min(2, d.length() * 0.04)); };
 function goHub(i: number, arrive = false) {
-  leaving = false; cheer = null; near = 0; hero.cheer(0, -1, drawn, 0);
+  leaving = hero.gone = false; hero.root.visible = true; cheer = null; near = 0; hero.cheer(0, -1, drawn, 0);
   shots = [];
   $('banner').classList.remove('on'); depart();
   const a = new Adventure(buildHub(i), tuning, progress);
@@ -293,6 +295,8 @@ function goHub(i: number, arrive = false) {
   resetView(a.hub.spawnFacing);
   camera.zoom = a.hub.arena.zoom;
   fade(1, 0); requestAnimationFrame(() => fade(0, 0.6));
+  // The ship has no film. Getting there is the film.
+  if (i === BONUS) { progress.seen[i] = true; if (!progress.ship && progress.from === undefined) arrive = true; }
   if (!progress.seen[i]) return roll();
   if (arrive) {
     const t = a.hub.tour;
@@ -310,7 +314,7 @@ function applyBinds() {
   for (const td of document.querySelectorAll<HTMLElement>('[data-pad]')) td.replaceChildren(...caps('pad', b.pad[td.dataset.pad!]));
 }
 /** Everything you've been given, sewn on. */
-function dress(who = hero, hat = true) { const g = golden(progress); who.wear(progress.patches); who.sew([1, 2, 3].map((n) => progress.met.includes(n))); who.gild(hat ? g.hat : who.gilded, g.poncho); }
+function dress(who = hero, hat = true) { const g = golden(progress); who.wear(progress.patches); who.sew([1, 2, 3].map((n) => progress.met.includes(n))); who.gild(hat ? g.hat : who.gilded, g.poncho); who.spur(!!progress.bosses[BONUS]); }
 /** The very last thing found was a patch, not a hat: the golden hat still gets its moment, once everything else has had its own. */
 let owed = false;
 
@@ -411,7 +415,7 @@ const announce = (a: Adventure, hold: number) => arrive(a.hub.index, hold, (n) =
 function openGate(a: Adventure) {
   const g = a.hub.gate.pos, P = (x: number, y: number, z: number) => new Vector3(g.x + x, g.y - 3 + y, g.z + z), at = (was: number, now: number, t: number) => was < t && now >= t;
   a.held = true; a.lamps = 0;
-  const earth = new Color([0xdca878, 0xd8ccb8, 0x9a88b4][a.hub.index]);
+  const earth = new Color([0xdca878, 0xd8ccb8, 0x9a88b4, 0x6f8f90][a.hub.index]);
   const dust = (n: number, v: number, s: number) => { const was = fx.tint; fx.tint = earth; for (let i = 0; i < n; i++) fx.puff(P(((i + Math.random()) / n - 0.5) * 9.4, 0.15 + Math.random() * 0.3, 0.6), new Vector3((Math.random() - 0.5) * v, 0.5 + Math.random() * v * 0.5, v * (0.3 + Math.random() * 0.7)), s * (0.5 + Math.random()), 0.5 + Math.random() * 0.5); fx.tint = was; };
   shoot(
     { set: 'gate', from: P(-5.6, 7, 6.4), to: P(3.2, 8, 7.2), look: P(-3.4, 9, 0), pan: P(2.6, 9.1, 0), hold: 2.5, act: (w, t) => { for (let i = 0; i < 5; i++) if (at(w, t, 0.45 + i * 0.34)) { a.lamps = i + 1; sound.play('star', '', i + 1); fx.burst(P((i - 2) * 1.7, 9.6, 0.9), i === 4 ? 22 : 9, i === 4 ? 7 : 4, 0.13); if (i === 4) jolt = 0.7; } } },
@@ -474,7 +478,25 @@ function storyBeat(e: GameEvent, a: Adventure) {
     case 'crumble': camera.shake(0.4); break;
     case 'poof': fx.burst(e.pos.clone().setY(e.pos.y + 1), 40, 9, 0.35); break;
     case 'win': keep(); break;
-    case 'gear': hero.onMove('Triple jump'); fx.burst(e.pos, 26, 8, 0.16); hitStop = 0.5; keep(); break;
+    case 'gear': hero.onMove('Triple jump'); dress(hero, false); fx.burst(e.pos, 26, 8, 0.16); hitStop = 0.5; keep(); break;
+    // Down through the clouds, once, and round behind you so you see where it lands.
+    case 'ship': {
+      const d = a.hub.dock!, S = Math.sin(d.yaw), C = Math.cos(d.yaw), P = (f: number, r: number, u: number) => new Vector3(d.pos.x + S * f - C * r, d.pos.y + u, d.pos.z + C * f + S * r);
+      const eye = p.pos.clone().setY(p.pos.y + 2.2), way = d.pos.clone().sub(eye).setY(0).normalize(); eye.addScaledVector(way, -3.4);
+      shoot({ from: eye, look: P(-46, 0, 34), pan: P(-6, 0, 9), hold: DOWN * 0.52, live: true }, { from: P(-13, 7.5, 2.2), to: P(-12.4, 7, 2.6), look: P(0, 0, 10), pan: P(0, 0, 2.4), hold: DOWN * 0.48 + 2.1, live: true });
+      break;
+    }
+    case 'board': {
+      if (leaving) break;
+      leaving = hero.gone = true; hero.root.visible = false;
+      const d = a.hub.dock!, S = Math.sin(d.yaw), C = Math.cos(d.yaw), P = (f: number, r: number, u: number) => new Vector3(d.pos.x + S * f - C * r, d.pos.y + u, d.pos.z + C * f + S * r), home = a.hub.index === BONUS;
+      shoot(home ? { from: P(-14, 6.5, 3), to: P(-15, 6, 4), look: P(0, 0, 3), pan: P(4, 0, 6), hold: 9, live: true } : { from: P(-13, 9, 2.6), to: P(-14.5, 8.6, 1.6), look: P(0, 0, 2.6), pan: P(18, 0, 26), hold: 9, live: true });
+      if (!home) progress.from = a.hub.index;
+      keep();
+      setTimeout(() => { if (game === a) fade(1, 0.7); }, 2700);
+      setTimeout(() => { if (game === a) goHub(home ? progress.from ?? 0 : BONUS, !home); }, 3450);
+      break;
+    }
     case 'leave': {
       if (leaving) break;
       leaving = true;
@@ -669,6 +691,7 @@ function update(real: number) {
   hitStop = Math.max(0, hitStop - real);
   if (cheer && playing) { const was = cheer.t; cheer.t += real; if (!cheer.what && was < Character.ON && cheer.t >= Character.ON) hatsOn(); if (cheer.t > CHEER || (cheer.t > 1.8 && input.skip())) { cheer = null; input.drain(); hero.reset(p); hero.cheer(0, -1, drawn, 0); } }
   if (owed && playing && !cheer && !shot && !a?.talk && p.grounded) { owed = false; if (!hero.gilded) celebrate(p.pos, 0); }
+  if (a) a.quiet = !film && !struck && !cheer && !shot && !owed && !near;
   const frozen = !!shot && !shot.live || !!cheer;
   const dt = playing && !frozen ? real * settings.timeScale * (hitStop > 0 ? 0.06 : 1) : 0;
   if (playing && frozen) a?.idle(real);

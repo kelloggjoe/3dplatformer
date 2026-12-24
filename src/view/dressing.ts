@@ -74,6 +74,10 @@ const ducts: Make = () => { const c = 0x5a4c92, d = 0x3a2e6a; return [{ g: B(0.4
 const vent: Make = () => [{ g: C(0.2, 0.2, 0.6, 8).translate(0, 0.3, 0), c: 0x6a5aa2 }, { g: C(0.12, 0.34, 0.2, 8).translate(0, 0.72, 0), c: 0x8a7ac2 }, { g: C(0.26, 0.26, 0.06, 8).translate(0, 0.03, 0), c: 0x3a2e6a }];
 const pigeon: Make = (r) => gull(r).map((b) => ({ ...b, g: b.g.scale(0.72, 0.72, 0.72), c: ({ 0xfaf4ea: 0x7a7ab0, 0x8a94a4: 0x5a5a92, 0xf0a030: 0xe87a8a } as Record<number, number>)[b.c] ?? b.c }));
 
+// ── The Long Haul ──
+const toolbox: Make = (r) => { const c = r() < 0.5 ? 0xa8452c : 0x3f8480; return [{ g: B(0.8, 0.36, 0.38, 0, 0.18, 0.28), c }, { g: B(0.84, 0.08, 0.42, 0, 0.39, 0.28), c: 0xd29a34 }, { g: B(0.4, 0.05, 0.05, 0, 0.52, 0.28), c: 0x10252b }, ...[-1, 1].map((s) => ({ g: B(0.05, 0.12, 0.05, s * 0.18, 0.47, 0.28), c: 0x10252b }))]; };
+const gascan: Make = (r) => { const c = [0xc8952e, 0x3f8480, 0xa8452c][Math.floor(r() * 3)]; return [0, 0.36].slice(0, 1 + Math.round(r())).flatMap((x) => [{ g: C(0.16, 0.16, 1.05, 10).translate(x - 0.18, 0.55, 0.22), c }, { g: new THREE.SphereGeometry(0.16, 10, 5, 0, 6.3, 0, 1.57).translate(x - 0.18, 1.07, 0.22), c }, { g: C(0.05, 0.05, 0.16, 6).translate(x - 0.18, 1.27, 0.22), c: 0x10252b }, { g: C(0.17, 0.17, 0.08, 10).translate(x - 0.18, 0.85, 0.22), c: 0xead9b0 }]); };
+
 const bird: Kind = { make: gull, share: 0.025, on: [S.quay, S.pier, S.cargo, S.deck], gap: 2.2, scale: [0.9, 1.2] };
 /** For each hub: how many, and what. */
 export const DRESS: { count: number; kinds: Kind[] }[] = [
@@ -89,4 +93,7 @@ export const DRESS: { count: number; kinds: Kind[] }[] = [
     { make: hydrant, share: 0.04, wall: true, face: true, on: [S.street], gap: 12 }, { make: bags, share: 0.07, wall: true, face: true, on: [S.street], gap: 5 }, { make: news, share: 0.05, wall: true, face: true, on: [S.street], gap: 9 }, { make: cone, share: 0.03, wall: true, on: [S.street], gap: 7 }, { make: manhole(0x4a3e78, 0x2a2050), share: 0.06, on: [S.street], gap: 9 }, { make: grate(0x4a3e78, 0x1c1438), share: 0.06, wall: true, face: true, on: [S.street], gap: 7 },
     { make: stain(0x3c3068), share: 0.06, on: [S.street], gap: 5, scale: [0.8, 1.9] }, { make: arrow(0x7a6aa6), share: 0.02, on: [S.street], gap: 16, wide: 1.2 }, { make: zebra(0x7a6aa6), share: 0.03, on: [S.street], gap: 24, wide: 3, square: true }, { make: lane(0x9a7a50), share: 0.04, on: [S.street], gap: 13, wide: 5, square: true }, { make: pigeon, share: 0.02, on: [S.street, S.deco, S.steel], gap: 2 }, { make: vent, share: 0.06, on: [S.deco, S.steel], gap: 6 },
     { make: cooler(0x6a5aa2, 0x2a2050), share: 0.12, on: [S.deco], rise: [3.2, 20], gap: 3.6, snap: 'gap' }, { make: ducts, share: 0.05, on: [S.street], rise: [3.4, 14], gap: 6 }, { make: tube(0xff5a9a), share: 0.05, on: [S.deco, S.street], rise: [3, 8], gap: 8 }, { make: tube(0x3af0e0), share: 0.05, on: [S.deco, S.street], rise: [3, 8], gap: 8 }, { make: dish(0x8a7ac2, 0x3a2e6a), share: 0.05, on: [S.deco], rise: [6, 24], gap: 6, snap: 'gap' } ] },
+  { count: 260, kinds: [
+    { make: stain(0x4c6a64), share: 0.2, on: [S.plate], gap: 5, scale: [0.8, 2] }, { make: grate(0x5f7c76, 0x16363d), share: 0.1, on: [S.plate], gap: 7 }, { make: cone, share: 0.08, wall: true, on: [S.plate], gap: 7 }, { make: toolbox, share: 0.12, wall: true, face: true, on: [S.plate], gap: 6 }, { make: gascan, share: 0.12, wall: true, face: true, on: [S.plate], gap: 5 },
+    { make: ducts, share: 0.1, on: [S.press], rise: [2.6, 9], gap: 6 } ] },
 ];

@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Adventure, Boss, Hat, HubLevel, Patch, Prop, Stake } from '../adventure';
 import { type Folk, PEARSON, type Stranger } from '../antlers';
 import { HEFFER } from '../heffer';
+import type { Dock } from './dropship';
 import { Builder, clean } from '../builder';
 import { Body, Collider } from '../collision';
 import type { Laser } from '../laser';
@@ -56,6 +57,7 @@ export class Frame {
 export const SKIN = { street: 0, felt: 1, chip: 2, deco: 3, wood: 4, steel: 5, card: 6, dice: 7, roulette: 8, carpet: 9, door: 10, brass: 11,
   rock: 20, road: 21, timber: 22, shack: 23, adobe: 24, hull: 25, crate: 26, tank: 27, arena: 28, fence: 29, poster: 30, mast: 31, gate: 32,
   deck: 40, flats: 41, cargo: 42, vat: 43, tower: 44, ad: 45, shutter: 46, pier: 47, hot: 48, car: 49, flyover: 50, lid: 51, turntable: 52, quay: 53,
+  plate: 60, walk: 61, freight: 62, duct: 63, core: 64, girder: 65, chute: 66, vault: 67, hulk: 68, press: 69, bulk: 70, pipe: 71, rib: 72,
   /** Solid, but not drawn: something in the view stands here. */
   clear: 99 } as const;
 export type Skin = keyof typeof SKIN;
@@ -144,6 +146,8 @@ export class HubKit extends Builder {
     return b;
   }
   fences: Body[] = [];
+  /** Where the ride to the ship puts down. */
+  dock?: Dock;
 
   /** A banked-free road along a curve, with curbs that bounce a roll back in. */
   road(points: Vector3[], half: number, thick = 2, curb = 0.9) {
@@ -193,7 +197,7 @@ export class HubKit extends Builder {
       ground: new Body(new Collider(solid)), groundGeometry,
       movers: this.movers, springs: this.springs, hooks: this.hooks, vents: this.vents, rails: this.rails, lasers: this.lasers,
       drones: this.drones, launchers: this.launchers, signs: this.signs, scuffs: this.scuffs, courses: [], fences: this.fences,
-      hats: this.hats, props: this.props, stakes: this.stakes, scripts: this.scripts, patch: this.badge, stranger: this.shady, guide: this.cow, ...rest,
+      hats: this.hats, props: this.props, stakes: this.stakes, scripts: this.scripts, patch: this.badge, stranger: this.shady, guide: this.cow, dock: this.dock, ...rest,
     };
   }
 }

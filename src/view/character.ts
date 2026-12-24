@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, RepeatWrapping, SRGBColorSpace, Sprite, SpriteMaterial, TorusGeometry, Vector3 } from 'three';
+import { Box3, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, ExtrudeGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, RepeatWrapping, Shape, SRGBColorSpace, Sprite, SpriteMaterial, TorusGeometry, Vector2, Vector3 } from 'three';
 import cloth from '../../assets/character/poncho.png?inline';
 import model from './character-model.json';
 import { patchArt } from './antlers';
@@ -32,6 +32,8 @@ export interface Stance { at: P3; yaw: number; tilt: P3; head: P3; drop: number;
  * at a glance without a rig, and nothing here feeds back into the simulation.
  */
 export class Character {
+  /** Aboard something, and not to be drawn. */
+  gone = false;
   root = new Group();
   private spin = new Group();
   private body = new Group();
@@ -78,9 +80,9 @@ export class Character {
     };
     add('body');
     this.head = add('head');
-    // Room on the crown for a patch from each hub: one behind, one on either side.
-    this.patches = [0, 1, 2].map((i) => {
-      const g = badge(i), a = Math.PI + [0, 1.25, -1.25][i], holder = new Group();
+    // Room on the crown for a patch from each hub: one behind, one on either side, and the last one out in front.
+    this.patches = [0, 1, 2, 3].map((i) => {
+      const g = badge(i), a = Math.PI + [0, 1.25, -1.25, Math.PI][i], holder = new Group();
       g.scale.setScalar(0.24);
       g.position.set(0, 0.525, 0.262);
       g.rotation.x = -0.12;
@@ -92,7 +94,7 @@ export class Character {
     });
     this.plate();
     this.hands.push(add('hand_R'), add('hand_L'));
-    this.feet.push(add('foot_R'), add('foot_L'));
+    this.feet.push(add('foot_R'), add('foot_L')); this.jingle();
     this.buildPoncho();
     this.buildTwigs();
     // The pivot sits at the waist so flips turn around the body's centre.
@@ -118,6 +120,20 @@ export class Character {
   /** The prizes: a hat of gold for finding everything, and a poncho of gold for all three of its patches. */
   gilded = false; private gold = false;
   private heads: BufferGeometry[] = []; private shell!: Mesh; private cloth!: MeshStandardMaterial; private glints: { o: Sprite; hat: boolean; at: number }[] = [];
+  /** Off the Diamondback: a gold strap round each heel and a wheel behind it. */
+  private spurs: Object3D[] = []; private wheels: Object3D[] = [];
+  private jingle() {
+    const gold = new MeshStandardMaterial({ color: 0xffc52a, emissive: 0xb86000, emissiveIntensity: 0.35, roughness: 0.38, metalness: 0.2 }); this.mats.push(gold);
+    for (const f of this.feet) {
+      const box = new Box3().setFromBufferAttribute((f as Mesh).geometry.getAttribute('position') as BufferAttribute), g = new Object3D(), w = (box.max.x - box.min.x) / 2, back = box.min.z, y = box.min.y + (box.max.y - box.min.y) * 0.42;
+      const strap = new Mesh(new TorusGeometry(w * 1.02, 0.016, 6, 16, Math.PI).rotateX(Math.PI / 2).rotateY(Math.PI).scale(1, 1.6, 1), gold); strap.rotation.y = 0; strap.position.set((box.min.x + box.max.x) / 2, y, back + w * 0.98);
+      const pin = new Mesh(new BoxGeometry(0.03, 0.03, 0.09), gold); pin.position.set(strap.position.x, y, back - 0.045);
+      const pts: Vector2[] = []; for (let i = 0; i < 12; i++) { const r = i % 2 ? 0.034 : 0.085, a = (i * Math.PI) / 6; pts.push(new Vector2(Math.sin(a) * r, Math.cos(a) * r)); }
+      const wheel = new Mesh(new ExtrudeGeometry(new Shape(pts), { depth: 0.02, bevelEnabled: false }).translate(0, 0, -0.01).rotateY(Math.PI / 2), gold); wheel.position.set(strap.position.x, y, back - 0.11);
+      for (const m of [strap, pin, wheel]) { m.castShadow = true; g.add(m); } g.visible = false; f.add(g); this.spurs.push(g); this.wheels.push(wheel);
+    }
+  }
+  spur(on: boolean) { for (const g of this.spurs) g.visible = on; }
   gild(hat: boolean, poncho: boolean) {
     this.gilded = hat; (this.head as Mesh).geometry = this.heads[hat ? 1 : 0]; this.shell.visible = hat; if (poncho === this.gold) return; this.gold = poncho;
     this.cloth.roughness = poncho ? 0.38 : 0.88; this.cloth.metalness = poncho ? 0.2 : 0; this.cloth.emissive.setHex(poncho ? 0xb86000 : 0); this.cloth.emissiveIntensity = 0.3; this.stitch();
@@ -288,7 +304,7 @@ export class Character {
   }
 
   setOpacity(o: number) {
-    this.root.visible = o > 0.02;
+    this.root.visible = o > 0.02 && !this.gone;
     for (const m of this.mats) { m.transparent = o < 0.99; m.opacity = o; m.depthWrite = o > 0.5; }
   }
 
@@ -469,7 +485,7 @@ export class Character {
     const k = 1 - Math.exp(-rate * dt);
     for (let i = 0; i < 2; i++) {
       this.hands[i].position.lerp(tmp.set(...H[i]), k);
-      this.feet[i].position.lerp(tmp.set(...F[i]), k);
+      this.feet[i].position.lerp(tmp.set(...F[i]), k); this.wheels[i].rotation.x = this.phase * TAU * 2;
     }
   }
 }

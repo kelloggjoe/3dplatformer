@@ -1,4 +1,5 @@
 import { BoxGeometry, CylinderGeometry, Vector3 } from 'three';
+import { dropship } from './dropship';
 import type { HubLevel } from '../adventure';
 import { Rail } from '../rail';
 import { clean } from '../builder';
@@ -304,6 +305,7 @@ export function buildHub2(): HubLevel {
   const wind = k.vent(c.x, c.y, c.z, 2.6, 46, 13);
   wind.on = false;
   const rematch = k.stake(c.clone().add(V(9, 0, 6)), (a) => a.begin(), false, 'gong');
+  dropship(k, V(13, 0, 32), EAST);
   return k.finish({
     index: 1, name: 'Sunport', spawn: V(0, 0, 36), spawnFacing: NORTH, killY: -15.4, boss,
     arena: { pos: c, radius: 14, name: 'Turntable', zoom: 14 },

@@ -15,9 +15,9 @@ const BOOK: Record<string, Entry[]> = {
     ['hat', 'Golden hat'], ['thunk', 'New hat lands on his head'], ['patch', 'Secret patch'], ['pinned', 'Patch from Antlers'], ['gear', 'New gear, boss beaten (gear, win)'], ['open', 'Hat appears, gate is open (open, reveal)'], ['clunk', 'Bolts on the boss gate'], ['grindOpen', 'Boss gate opening'], ['star', 'One step of a set', pw(['1', 1], ['2', 2], ['3', 3], ['4', 4], ['5', 5])],
     ['bell', 'Pounding a post, winning a race'], ['note', 'Harbor bells', pw(['1', 0], ['2', 1], ['3', 2], ['4', 3])], ['tick', 'Switches, countdowns'], ['clock', 'Timer', pw(['Normal', 1], ['Last 5 s', 0])], ['pop', 'Red button'], ['warn', 'Danger, time running out'],
     ['strain', 'Boulder, tearing at the train'], ['splash', 'Water', pw(['Small', 0.4], ['Big', 1])], ['smash', 'Windows, crates'], ['crumble', 'Floor gives way, boss stunned (crumble, bossStun)'], ['poof', 'Smoke'], ['boom', 'Explosion'], ['zap', 'Beam'], ['respawn', 'Back after a fall'],
-    ['leave', 'Leaving a hub'], ['start', 'Race starts'], ['gate', 'Time trial ring', pw(['First', 0.1], ['Last', 1])], ['finish', 'Time trial done'],
+    ['leave', 'Leaving a hub'], ['ship', 'The dropship comes down'], ['board', 'Climbing aboard'], ['start', 'Race starts'], ['gate', 'Time trial ring', pw(['First', 0.1], ['Last', 1])], ['finish', 'Time trial done'],
   ],
-  Bosses: [['begin', 'Fight starts'], ['windup', 'Attack coming'], ['charge', 'Bull charges'], ['screech', 'Vulture'], ['wind', 'Gusts, the twister'], ['horn', 'Train horn'], ['boost', 'Speed arrows'], ['bossHit', 'Boss loses a heart'], ['hurt', 'You lose a heart'], ['lose', 'Fight lost']],
+  Bosses: [['begin', 'Fight starts'], ['windup', 'Attack coming'], ['charge', 'Bull charges'], ['screech', 'Vulture'], ['wind', 'Gusts, the twister'], ['horn', 'Train horn'], ['boost', 'Speed arrows'], ['bossHit', 'Boss loses a heart'], ['hurt', 'You lose a heart'], ['lose', 'Fight lost'], ['rattle', 'Diamondback, about to do something'], ['hiss', 'Diamondback strikes']],
   'Characters and menu': [['talk', 'Conversation starts'], ['mumble', 'Antlers talking', pw(['Low', 1], ['High', 2])], ['moo', 'Alex Heffer, the cows'], ['jingle', 'Antlers\' bells'], ['menu', 'Menu']],
   Films: [
     ['bass', 'Band', pw(['Play', 82])], ['chord', 'Band', pw(['Play', 262])], ['key', 'Band', pw(['Play', 523])], ['reed', 'Band', pw(['Play', 440])], ['clink', 'Glasses'], ['glug', 'Drinking'], ['slurp', 'Noodles'], ['hic', 'Hiccup'], ['whip', 'Fast movement'], ['squeak', 'Small comic movement'],
@@ -25,7 +25,7 @@ const BOOK: Record<string, Entry[]> = {
   ],
 };
 /** Hub, then whether it's the boss's. */
-const TUNES: [string, string, number, boolean][] = [['Rings at Noon', 'Hub 1', 0, false], ['Longhorn Law', 'The Bull', 0, true], ['Platform Seven', 'Hub 2', 1, false], ['Rush Hour Riot', 'The Outlaw Train', 1, true], ['House Edge', 'Hub 3', 2, false], ['Carrion Call', 'The Vulture', 2, true]];
+const TUNES: [string, string, number, boolean][] = [['Rings at Noon', 'Hub 1', 0, false], ['Longhorn Law', 'The Bull', 0, true], ['Platform Seven', 'Hub 2', 1, false], ['Rush Hour Riot', 'The Outlaw Train', 1, true], ['House Edge', 'Hub 3', 2, false], ['Carrion Call', 'The Vulture', 2, true], ['Starboard Blue', 'Bonus hub', 3, false], ['Diamondback', 'The Diamondback', 3, true]];
 
 /** What's on the jukebox, if anything. */
 export const jukebox: { on: { hub: number; boss: boolean } | null } = { on: null };

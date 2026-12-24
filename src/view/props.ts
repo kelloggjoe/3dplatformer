@@ -6,6 +6,7 @@ import { champion, keg } from './bull';
 import { car, thief } from './outlaw';
 import { block, line } from './race';
 import { EXTRA } from './extras';
+import { SHIPYARD } from './shipyard';
 import { TUMBLE } from './tumble';
 import { bill, canvas } from './paint';
 import { teamArt } from './patches';
@@ -44,9 +45,9 @@ export function starShape(r = 0.4, inner = 0.45, points = 5) {
 }
 /** One badge per hub, a New York club on each. Shared by the pickup and the player's hat. */
 export function badge(i: number) {
-  const g = new THREE.Group(), rim = mat([0x0f2347, 0xf26a21, 0xc5ccd3][i], { roughness: 0.9 }), art = canvas(256, 256, (x) => { x.scale(2.56, 2.56); teamArt(x, i); }); art.anisotropy = 8;
+  const g = new THREE.Group(), rim = mat([0x0f2347, 0xf26a21, 0xc5ccd3, 0xd79a2b][i], { roughness: 0.9 }), piece = i === 3 ? 6 : i, art = canvas(256, 256, (x) => { x.scale(2.56, 2.56); teamArt(x, piece); }); art.anisotropy = 8;
   // Drawn again once the lettering has arrived.
-  void document.fonts?.load('700 40px "Barlow Condensed"').then(() => { const x = (art.image as HTMLCanvasElement).getContext('2d')!; x.setTransform(2.56, 0, 0, 2.56, 0, 0); teamArt(x, i); art.needsUpdate = true; }).catch(() => {});
+  void document.fonts?.load('700 40px "Barlow Condensed"').then(() => { const x = (art.image as HTMLCanvasElement).getContext('2d')!; x.setTransform(2.56, 0, 0, 2.56, 0, 0); teamArt(x, piece); art.needsUpdate = true; }).catch(() => {});
   const face = new THREE.MeshStandardMaterial({ map: art, roughness: 0.85, emissive: 0xffffff, emissiveMap: art, emissiveIntensity: 0.18 }), m = (geo: THREE.BufferGeometry, k: THREE.Material, z = 0) => { const o = new THREE.Mesh(geo, k); o.position.z = z; o.castShadow = true; g.add(o); return o; };
   m(new THREE.CylinderGeometry(0.5, 0.5, 0.08, 28).rotateX(Math.PI / 2), rim); m(new THREE.TorusGeometry(0.5, 0.03, 8, 32), rim, 0.02);
   m(new THREE.CircleGeometry(0.5, 32), face, 0.045); m(new THREE.CircleGeometry(0.5, 32).rotateY(Math.PI), face, -0.045);
@@ -79,7 +80,7 @@ const laneMat = () => new THREE.ShaderMaterial({
 });
 
 const KINDS: Record<string, (q: Prop, hub: HubLevel) => Drawn> = {
-  ...EXTRA, ...TUMBLE,
+  ...EXTRA, ...TUMBLE, ...SHIPYARD,
   hat(q) {
     const seen = new THREE.Vector3();
     const root = new THREE.Group(), spin = new THREE.Group(), gold = mat(0xffc21f, { roughness: 0.25, metalness: 0.25, emissive: 0xff9d00, emissiveIntensity: 0.35 }), band = mat(CORAL);

@@ -6,6 +6,8 @@ import { Game, TICK } from './game';
 import type { Level } from './level';
 import { IDLE, type GameEvent, type Intent } from './player';
 import type { Tuning } from './tuning';
+import { BONUS } from './found';
+import type { Dock } from './hubs/dropship';
 
 /** Anything drawn that isn't part of the solid world. The view knows how to build each `kind`. */
 export interface Prop {
@@ -99,6 +101,8 @@ export interface HubLevel extends Level {
   exit: { open: (a: Adventure, on: boolean) => void; gone: (a: Adventure) => boolean; how: string };
   /** Camera positions for the arrival flyover: from, looking at. */
   tour: [Vector3, Vector3][];
+  /** Where the ride to and from the ship comes down. */
+  dock?: Dock;
 }
 
 export interface Progress { hats: string[]; bosses: boolean[]; patches: boolean[]; hub: number; time: number; falls: number; done: boolean;
@@ -107,8 +111,10 @@ export interface Progress { hats: string[]; bosses: boolean[]; patches: boolean[
   /** Hubs where Alex Heffer has said hello. */
   greeted: boolean[];
   /** Which hubs' opening films have been shown. */
-  seen: boolean[] }
-export const fresh = (): Progress => ({ hats: [], bosses: [false, false, false], patches: [false, false, false], hub: 0, time: 0, falls: 0, done: false, met: [0, 0, 0], greeted: [false, false, false], seen: [false, false, false] });
+  seen: boolean[];
+  /** The ride to the ship has turned up, and which hub it last took you from. */
+  ship?: boolean; from?: number }
+export const fresh = (): Progress => ({ hats: [], bosses: [false, false, false], patches: [false, false, false, false], hub: 0, time: 0, falls: 0, done: false, met: [0, 0, 0, 0], greeted: [false, false, false, false], seen: [false, false, false, false] });
 export const NEEDED = 5;
 /** While `free` is on, every hub is open from the start, with whatever gear it expects you to have. A boss still wants to see five hats. */
 export const rules = { free: true };
@@ -130,6 +136,10 @@ export class Adventure extends Game {
   flat = false;
   /** Straight into the fight, without the boss's entrance. */
   quick = false;
+  /** Nothing is on that shouldn't be interrupted: no film, no fanfare. */
+  quiet = true;
+  /** Aboard, and gone. */
+  away = false;
   /** 0 shut, 1 open. */
   door = 0;
   open = false;
@@ -156,7 +166,7 @@ export class Adventure extends Game {
 
   constructor(public hub: HubLevel, tuning: Tuning, public progress: Progress) {
     super(hub, tuning);
-    this.player.gear = { boots: progress.bosses[0] || (rules.free && hub.index > 0), poncho: progress.bosses[1] || (rules.free && hub.index > 1) };
+    this.player.gear = { boots: progress.bosses[0] || (rules.free && hub.index > 0) || hub.index === BONUS, poncho: progress.bosses[1] || (rules.free && hub.index > 1) || hub.index === BONUS };
     this.open = this.found >= NEEDED;
     this.door = this.open ? 1 : 0;
     hub.fence.off = true;
@@ -273,7 +283,7 @@ export class Adventure extends Game {
     }
   }
   private meet() {
-    const s = this.hub.stranger, { met } = this.progress, i = this.hub.index, first = !met[i], meeting = met[i] || Math.max(...met) + 1; s.prop.c = meeting; s.prop.b = first ? 0 : 1;
+    const s = this.hub.stranger, { met } = this.progress, i = this.hub.index, first = !met[i], meeting = i === BONUS ? 4 : met[i] || Math.max(...met.slice(0, BONUS)) + 1; s.prop.c = meeting; s.prop.b = first ? 0 : 1;
     this.talk = { who: s, lines: first ? MEETINGS[meeting - 1] : [AGAIN[meeting - 1]], i: 0, t: 0, meeting, gift: first };
   }
   /** The patch changes hands, once. Only then does it count as having met. */
@@ -294,7 +304,7 @@ export class Adventure extends Game {
     if (k.t * PACE < k.lines[k.i].text.length) { k.t = k.lines[k.i].text.length / PACE; return; }
     if (k.lines[k.i].mood === 'give') this.pin();
     k.i++; k.t = 0;
-    if (k.i >= k.lines.length) this.talk = null;
+    if (k.i >= k.lines.length) { this.talk = null; if (k.gift) this.progress.met[this.hub.index] = k.meeting; }
   }
 
   /** So many of the things that lift a hat's glass are done. Lights round the foot of it keep count. */

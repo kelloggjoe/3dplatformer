@@ -162,6 +162,7 @@ Two themes a hub, one for walking about and one for the boss (`src/music.ts`). E
 | The Golden Frontier | Rings at Noon | Longhorn Law |
 | Sunport | Platform Seven | Rush Hour Riot |
 | The Lonesome Strip | House Edge | Carrion Call |
+| The Long Haul | Starboard Blue | Diamondback |
 
 ## The menu
 

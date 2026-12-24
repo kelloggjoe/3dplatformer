@@ -1,13 +1,14 @@
 import type { Adventure, Progress } from '../sim/adventure';
 import { HEARTS, NEEDED, rules } from '../sim/adventure';
 import { PACE, PEARSON, type Talk } from '../sim/antlers';
+import { BONUS, count, golden, IDS, PROPER, TOTAL } from '../sim/found';
+export { count, golden, IDS };
 
-import { HUB_COUNT } from '../sim/hubs';
-import { TEAMS } from '../view/patches';
+import { HATS, TEAMS } from '../view/patches';
 
 const $ = (id: string) => document.getElementById(id)!;
 const el = (tag: string, cls = '', text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
-export const HUB_NAMES = ['The Golden Frontier', 'Sunport', 'The Lonesome Strip'];
+export const HUB_NAMES = ['The Golden Frontier', 'Sunport', 'The Lonesome Strip', 'The Long Haul'];
 const GEAR = { boots: 'spur boots', poncho: 'poncho' };
 export const clockText = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -74,7 +75,7 @@ export class StoryUI {
       return li;
     });
     const i = a.hub.index, li = el('li', a.progress.patches[i] ? 'got patch' : 'patch'), t = el('div');
-    t.append(el('b', '', a.progress.patches[i] ? TEAMS[i] : 'Patch'), el('span', '', a.progress.patches[i] ? 'Sewn onto your hat.' : 'Every hub hides one patch for your hat, somewhere hard to reach.'));
+    t.append(el('b', '', a.progress.patches[i] ? HATS[i] : 'Patch'), el('span', '', a.progress.patches[i] ? 'Sewn onto your hat.' : 'Every hub hides one patch for your hat, somewhere hard to reach.'));
     li.append(el('i'), t);
     $('hatTitle').textContent = `${a.hub.name}: ${a.found} of ${a.hub.hats.length} hats`;
     // How the boss and the gear work, for anyone who looks.
@@ -82,16 +83,16 @@ export class StoryUI {
     m.append(el('b', '', a.beaten ? gear.name : boss.name), el('span', '', a.beaten ? `${gear.how}. ${exit.how}.` : a.open || a.mode === 'fight' ? `${boss.tip}.` : `Any five hats open the ${arena.name}.`));
     more.append(el('i'), m);
     const met = !!a.progress.met[i], deer = el('li', met ? 'got patch' : 'patch'), d = el('div'); d.append(el('b', '', met ? PEARSON : 'Poncho patch'), el('span', '', met ? `The ${TEAMS[3 + i]}, sewn onto your poncho. Don't worry about it.` : a.hub.stranger.clue)); deer.append(el('i'), d);
-    $('hatList').replaceChildren(...found, li, deer, more);
+    $('hatList').replaceChildren(...found, li, ...(i < PROPER ? [deer] : []), more);
   }
 
   /** Hub buttons for the menu. */
   hubs(p: Progress, current: number, pick: (i: number) => void) {
     $('hubs').replaceChildren(...HUB_NAMES.map((name, i) => {
-      const b = el('button') as HTMLButtonElement, locked = (!rules.free && i > p.hub) || i >= HUB_COUNT, n = count(p, i);
+      const b = el('button') as HTMLButtonElement, locked = i === BONUS ? !rules.free && !p.ship && !golden(p).hat : !rules.free && i > p.hub, n = count(p, i);
       b.type = 'button'; b.disabled = locked;
       b.append(el('b', '', name), el('span', `medal${n === IDS[i].length ? ' gold' : ''}`, locked ? 'Locked' : `${n} of ${IDS[i].length} hats`));
-      b.append(el('small', '', locked ? `Beat ${['', 'the Bull', 'the Outlaw Train'][i]} to get here` : [p.bosses[i] ? 'Boss beaten' : n >= NEEDED ? 'Boss waiting' : 'Boss gate shut', p.patches[i] ? 'patch found' : ''].filter(Boolean).join(', ')));
+      b.append(el('small', '', locked ? i === BONUS ? 'Find everything in the first three to get here' : `Beat ${['', 'the Bull', 'the Outlaw Train'][i]} to get here` : [p.bosses[i] ? 'Boss beaten' : n >= NEEDED ? 'Boss waiting' : 'Boss gate shut', p.patches[i] ? 'patch found' : ''].filter(Boolean).join(', ')));
       if (i === current) b.setAttribute('aria-current', 'true');
       b.onclick = () => pick(i);
       return b;
@@ -99,7 +100,7 @@ export class StoryUI {
   }
 
   finish(p: Progress) {
-    const total = IDS.reduce((s, _, i) => s + count(p, i), 0), n = p.patches.filter(Boolean).length + p.met.filter(Boolean).length;
+    const total = IDS.slice(0, PROPER).reduce((s, _, i) => s + count(p, i), 0), n = [...p.patches.slice(0, PROPER), ...p.met.slice(0, PROPER)].filter(Boolean).length;
     $('endHats').textContent = `${total} of ${TOTAL}`;
     $('endPatches').textContent = `${n} of 6`;
     $('endTime').textContent = clockText(p.time);
@@ -107,14 +108,3 @@ export class StoryUI {
     $('endText').textContent = total === TOTAL && n === 6 ? 'Every hat and every patch. The golden hat is yours.' : 'The Vulture is out of business and the sky is quiet. Find every hat and every patch and your own hat turns to gold.';
   }
 }
-
-/** Which hats belong to which hub, so the menu can count without building one. */
-export const IDS = [
-  ['tower', 'closing', 'wheel', 'fly', 'pound', 'well', 'spurs', 'herd', 'boulder', 'hare', 'dive', 'bones', 'quick', 'swing', 'window', 'derby', 'stash'],
-  ['lanes', 'shutters', 'rustler', 'water', 'spark', 'tank', 'updraft', 'skiffs', 'express', 'care', 'bells', 'crane', 'drain', 'pane'],
-  ['flight', 'faithful', 'drop', 'stars', 'tour', 'under', 'point', 'sevens', 'felt', 'roller', 'die', 'neon', 'eye', 'jalopy'],
-];
-const TOTAL = IDS.flat().length;
-/** What finding everything earns: gold cloth for all three poncho patches, and a gold hat for every hat and every patch there is. */
-export const golden = (p: Progress) => { const poncho = [1, 2, 3].every((n) => p.met.includes(n)); return { poncho, hat: poncho && p.patches.every(Boolean) && IDS.every((l, i) => count(p, i) === l.length) }; };
-export const count = (p: Progress, i: number) => p.hats.filter((h) => IDS[i].includes(h)).length;
