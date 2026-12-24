@@ -25,7 +25,7 @@ const BOOK: Record<string, Entry[]> = {
   ],
 };
 /** Hub, then whether it's the boss's. */
-const TUNES: [string, string, number, boolean][] = [['Rings at Noon', 'Hub 1', 0, false], ['Longhorn Law', 'The Bull', 0, true], ['Platform Seven', 'Hub 2', 1, false], ['Rush Hour Riot', 'The Outlaw Train', 1, true], ['House Edge', 'Hub 3', 2, false], ['Carrion Call', 'The Vulture', 2, true], ['The Long Haul', 'Bonus hub', 3, false], ['Diamondback', 'The Diamondback', 3, true]];
+const TUNES: [string, string, number, boolean][] = [['Rings at Noon', 'Hub 1', 0, false], ['Longhorn Law', 'The Bull', 0, true], ['Platform Seven', 'Hub 2', 1, false], ['Rush Hour Riot', 'The Outlaw Train', 1, true], ['House Edge', 'Hub 3', 2, false], ['Carrion Call', 'The Vulture', 2, true], ['Starboard Blue', 'Bonus hub', 3, false], ['Diamondback', 'The Diamondback', 3, true]];
 
 /** What's on the jukebox, if anything. */
 export const jukebox: { on: { hub: number; boss: boolean } | null } = { on: null };

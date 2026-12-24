@@ -137,7 +137,7 @@ function ring(k: HubKit) {
   // The Whole Works: one of everything, no floor.
   const f = k.frame(-37.9, 36, 31, NORTH);
   f.rail([-0.4, 0.6, 0.9], [12, 0, 1.4], [24, 0, 3.2]);
-  k.paint('girder');
+  k.paint('vault');
   f.block(27, 39, 2.1, 3.3, -4, 11); f.block(37.5, 49.5, -3.3, -2.1, -2, 15);
   f.scuff(28.4, 38, 2.1, 4.4, 5.2); f.scuff(38.4, 48.4, -2.1, 7.4, 8.2);
   f.hook(57.5, 1.6, 15.4);
