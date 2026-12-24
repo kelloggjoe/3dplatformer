@@ -36,6 +36,10 @@ the boss gate straight on. A freighter hangs over the middle, in view from every
 | Ring | Space Walk | rail, swing, rail, drones, rail, outside the hull |
 | Ring | The Whole Works | rail, two wall runs, swing, drones, vent, glide onto the freighter |
 
+Every hat is under glass until its own chain has been done, in order, in one go (`trial` in `hub4b.ts`). Landing or falling starts it again, and the lights round the foot show how far you got. So gliding or jumping over from another hat gets you nothing. A test drops in on all twelve to make sure.
+
+Antlers lives behind the containers west of the front door. The way in is round the back.
+
 Come off the high ring and you are back on the landing you left in under a second; the wings and the underdeck put you back at the front of the hat you were trying. No chain takes more than about fifteen seconds.
 
 ## Boss: Diamondback

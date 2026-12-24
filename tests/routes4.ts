@@ -103,13 +103,13 @@ export const hub4: Record<string, (b: Rider) => void> = {
     b.runTo(at(-30.4, -63.4)); b.jump(-26, -63.6); b.board(r[0]);
     b.ride(r[0], r[0].length - 12); b.hop(at(0.5, 0.86), r[1]);
     const leap = (i: number, u: number) => { b.ride(r[i], r[i].length * u - p.speed * 0.25); const t = p.vel.clone().normalize(); b.tick({ x: t.x, z: t.z, jump: true, jumpHeld: true }); for (let n = 0; p.rail !== r[i]; n++) { if (n > 200 || p.grounded) b.fail('lost the rail'); const v = p.vel; const m = Math.hypot(v.x, v.z); b.tick({ x: v.x / m, z: v.z / m, jumpHeld: true }); } b.held0(); };
-    leap(1, 0.45); b.ride(r[1], r[1].length - 7); b.hop(at(-0.86, 0.5), r[2]); leap(2, 0.42); leap(2, 0.72); b.rideOff(r[2]); b.go(38, 40, () => p.grounded); b.take('ring');
+    leap(1, 0.45); b.ride(r[1], r[1].length - 7); b.hop(at(-0.86, 0.5), r[2]); leap(2, 0.42); leap(2, 0.72); b.rideOff(r[2]); b.go(10.6, 18.4, () => p.grounded); b.take('ring');
   },
   walk(b) {
     const p = b.p, r = b.hub.rails, h = hooks(b, 0), d = drones(b, 0, 1); b.path([6, 26], [12, 28]); b.pad(15, 28); b.settle(36, 37);
     b.runTo(at(36, 43)); b.jump(36, 48); b.board(r[3]); b.rideOff(r[3]); b.jump(h[0].x, h[0].z);
     b.swing(h, at(-10, 78)); b.board(r[4]); b.ride(r[4], r[4].length - 1.2); b.jump(d[0].home.x, d[0].home.z); bounces(b, d);
-    b.go(-34.6, 64, () => p.rail === r[5], { jumpHeld: true }, 400); b.held0(); b.rideOff(r[5]); b.go(-38, 39, () => p.grounded); b.take('walk');
+    b.go(-34.6, 64, () => p.rail === r[5], { jumpHeld: true }, 400); b.held0(); b.rideOff(r[5]); b.go(-17, 33.4, () => p.grounded); b.take('walk');
   },
   works(b) {
     const p = b.p, r = b.hub.rails, w = frame(-37.9, 31, NORTH), h = hooks(b, 1), d = drones(b, 2, 3); b.path([-6, 26], [-12, 28]); b.pad(-15, 28); b.settle(-37.9, 36);

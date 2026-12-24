@@ -1,8 +1,8 @@
 import { BoxGeometry, Vector3 } from 'three';
 import { dropship } from './dropship';
-import type { HubLevel } from '../adventure';
+import type { Adventure, HubLevel } from '../adventure';
 import { Diamondback } from './diamondback';
-import { engine, cargo, underdeck } from './hub4b';
+import { cargo, engine, HANG, ledge, ran, swung, trial, underdeck } from './hub4b';
 import { EAST, HubKit, NORTH, SOUTH, V, WEST } from './kit';
 
 /** Walls, floors and ceilings of the ship itself: solid here, drawn by the view. Which hall each belongs to picks its colour. */
@@ -28,7 +28,7 @@ export const LAIR = V(0, 10, -150);
 /** The Long Haul: everything you have learned, indoors. */
 export function buildHub4(): HubLevel {
   const k = new HubKit(), { box, launcher } = k, { x: X, s: S, n: N, top: T } = HANGAR;
-  SHELL.length = 0;
+  SHELL.length = HANG.length = 0;
   const wall: Wall = (hall, x0, y0, z0, x1, y1, z1) => { SHELL.push({ min: V(x0, y0, z0), max: V(x1, y1, z1), hall }); k.paint('clear'); box(x0, y0, z0, x1, y1, z1); };
 
   // ───────────── The hangar ─────────────
@@ -49,14 +49,20 @@ export function buildHub4(): HubLevel {
   // North: the way to whatever lives in the pipes.
   wall('hangar', -X, 0, N - 3, -4.5, T, N); wall('hangar', 4.5, 0, N - 3, X, T, N); wall('hangar', -4.5, 7, N - 3, 4.5, T, N);
 
-  // Something to climb on the way past: stairs up to a gallery either side of the front door, crates under them.
+  // Something to climb on the way past: stairs up to a gallery on the east side of the front door.
   k.paint('walk');
-  for (const e of [-1, 1]) {
+  for (const e of [1]) {
     for (let i = 0; i < 12; i++) box(e > 0 ? 19 + i * 0.8 : -19 - (i + 1) * 0.8, 0, 24, e > 0 ? 19 + (i + 1) * 0.8 : -19 - i * 0.8, 0.4 * (i + 1), 27.4);
     box(e > 0 ? 28.6 : -41, 4.1, 21, e > 0 ? 41 : -28.6, 4.8, 33);
   }
   k.paint('freight');
   for (const [x, z, w, h, l] of [[-24, -40, 3, 5, 8], [-24, -40.6, 2.4, 9.6, 5], [-17, -44, 2.6, 5, 7], [22, 10, 3, 5, 8], [24, 0, 2.6, 5, 6.4], [21, -38, 3, 5, 7]]) box(x - w, h > 6 ? 5 : 0, z - l / 2, x + w, h, z + l / 2);
+  // West side: containers nobody has claimed, stacked round a corner. From the front it is just cargo. There is a way in at the back,
+  // and a way over the top if you like climbing.
+  for (const [x0, x1, z0, z1, y0, y1] of [[-44, -32, 19, 23.4, 0, 5], [-31.6, -26, 19, 23.4, 0, 5], [-43, -31, 19.2, 23.2, 5, 9.8], [-28.4, -24, 23.8, 35.8, 0, 5], [-28, -24.2, 24.6, 33.6, 5, 9.8], [-23.4, -18.8, 33.4, 44.4, 0, 5]]) box(x0, y0, z0, x1, y1, z1);
+  k.paint('clear'); for (const [x0, z0, x1, z1, h] of [[-43.5, 28.4, -41.9, 31.6, 0.75], [-38.2, 32, -36.6, 33.6, 0.84], [-43, 24.6, -41.4, 26.2, 1.5], [-37, 23.6, -35.4, 24.9, 2.2], [-29.2, 28.4, -28.4, 32.4, 3.3], [-31.55, 34.25, -31.25, 34.55, 3.2], [-43.1, 37, -42.3, 37.8, 2]]) box(x0, 0, z0, x1, h, z1);
+  k.paint('freight');
+  k.crate(V(-23.9, 0, 21.2), 2.4, undefined, 0.1); k.crate(V(-42.4, 0, 45.8), 2, undefined, 0.2);
   k.crate(V(-12, 0, 20), 2.2, undefined, 0.3); k.crate(V(-14.6, 0, 18.4), 2.2, undefined, -0.1); k.crate(V(13, 0, -44), 2.4, undefined, 0.5); k.crate(V(35, 0, 22), 2.4, undefined, 0.2);
 
   // The freighter, in for repairs since before anyone can remember.
@@ -93,7 +99,7 @@ export function buildHub4(): HubLevel {
   const rematch = k.stake(c.clone().add(V(6, 0, 9)), (a) => a.begin(), false, 'gong');
 
   k.guide(V(6.4, 0, 14), -0.9);
-  k.stranger(V(-40.4, 0, 30), 0.6, 'Under the west gallery by the front door, in the corner behind the stairs.');
+  k.stranger(V(-39.6, 0, 29.4), 0.9, 'West of the front door, behind the stacked containers. Somebody has made a home in there. The way in is round the back.');
 
   dropship(k, V(0, 0, 38.4), SOUTH, true);
   return k.finish({
@@ -118,21 +124,23 @@ function ring(k: HubKit) {
   // Ring Road: once round the north and east walls, changing rails where one runs out.
   rail([-29.4, 36.9, -63.6], [-16, 38, -66.6], [0, 38.6, -67], [14, 36.4, -67]);
   rail([-6, 37.2, -62.4], [8, 37.6, -62.4], [22, 38.6, -62], [33, 38, -57], [38.6, 36.6, -46], [39, 35.6, -32], [39, 35.4, -22]);
-  rail([34.2, 36, -30], [34, 38.4, -14], [36, 41.4, 2], [37.6, 39.6, 16], [36.4, 37, 31.4]);
+  rail([34.2, 36, -30], [34, 38.4, -14], [36, 41.4, 2], [34.4, 43.4, 13], [27, 44.8, 18], [17.4, 45, 18.4]);
   // Something is always sparking up here. Jump it.
   const across = (r: number, u: number) => { const q = V(0, 0, 0), t = V(0, 0, 0), l = k.rails[r]; l.at(l.length * u, q, t); const d = Math.hypot(t.x, t.z); laser(V(q.x - (t.z / d) * 2.2, q.y + 0.75, q.z + (t.x / d) * 2.2), V(q.x + (t.z / d) * 2.2, q.y + 0.75, q.z - (t.x / d) * 2.2)); };
   across(1, 0.45); across(2, 0.42); across(2, 0.72);
-  k.hat({ id: 'ring', name: 'Ring Road', hint: 'High on the hangar walls a rail runs round from corner to corner. It does not run all the way.', solve: 'Take the pad on the north-west of the hangar floor up to the first landing. Ride east, hop to the inside rail before the first one stops, jump the sparks, hop back in, and ride down to the south-east landing.' },
-    PERCH.se.clone().add(V(2.6, 1.3, 2)), PERCH.nw.clone());
+  k.paint('walk'); const nest = k.frame(10.6, 44, 18.4, WEST), roost = k.frame(-17, 41, 33.4, EAST); ledge(nest, HANGAR.top, 0, 0, 0, 8, 8, 0.8); ledge(roost, HANGAR.top, 0, 0, 0, 8, 8, 0.8);
+  const on = (i: number) => (a: Adventure) => a.p.rail === k.rails[i];
+  trial(k, k.hat({ id: 'ring', name: 'Ring Road', hint: 'High on the hangar walls a rail runs round from corner to corner. It does not run all the way.', solve: 'Take the pad on the north-west of the hangar floor up to the first landing. Ride east, hop to the inside rail before the first one stops, jump the sparks, hop back in, and ride round to the little platform hung from the roof.' },
+    V(8.8, 45.3, 18.4), PERCH.nw.clone()), [on(0), on(1), on(2)]);
 
   // Space Walk: out through the wall and back in again.
   rail([36, 36.9, 44.6], [36, 38, 56], [31, 40, 68], [20, 42, 76], [10, 42.6, 78]);
-  hook(1.6, 50.6, 78.4);
+  const far = hook(1.6, 50.6, 78.4);
   rail([-6.6, 42, 78], [-13, 43.2, 77.4], [-19, 44.4, 76]);
   drone(-25.4, 45, 74.6); drone(-31, 45.4, 71.4);
-  rail([-33.8, 45.8, 67.6], [-36.4, 43.4, 56], [-36, 37, 43.6]);
-  k.hat({ id: 'walk', name: 'Space Walk', hint: 'From the south-east landing a rail goes straight out through the hull. Somebody must have needed the air.', solve: 'Ride out through the port, jump off the end and lasso the ring, land on the next rail, bounce across two drones and ride the last rail back in to the south-west landing.' },
-    PERCH.sw.clone().add(V(-2.6, 1.3, 2)), PERCH.se.clone());
+  rail([-33.8, 45.8, 67.6], [-36.4, 44.8, 56], [-36, 43.4, 47], [-31.6, 42.6, 38], [-23.6, 42, 34]);
+  trial(k, k.hat({ id: 'walk', name: 'Space Walk', hint: 'From the south-east landing a rail goes straight out through the hull. Somebody must have needed the air.', solve: 'Ride out through the port, jump off the end and lasso the ring, land on the next rail, bounce across two drones and ride the last rail back in to the platform hung over the hangar.' },
+    V(-15.4, 42.3, 33.4), PERCH.se.clone()), [on(3), swung(far), on(4), on(5)]);
 
   // The Whole Works: one of everything, no floor.
   const f = k.frame(-37.9, 36, 31, NORTH);
@@ -140,7 +148,7 @@ function ring(k: HubKit) {
   k.paint('vault');
   f.block(27, 39, 2.1, 4.4, -4, 11); f.block(37.5, 49.5, -4.4, -2.1, -2, 15);
   f.scuff(28.4, 38, 2.1, 4.4, 5.2); f.scuff(38.4, 48.4, -2.1, 7.4, 8.2);
-  f.hook(57.5, 1.6, 15.4);
+  const loop = f.hook(57.5, 1.6, 15.4);
   const last = [f.drone(68, 6, 9.6), f.drone(69.4, 12.4, 10)];
   // The last burner only lights for someone who came the long way round.
   const v = V(-14, 14, -42), burner = k.vent(v.x, v.y, v.z, 2.3, 34, 13); burner.bare = true; burner.on = false;
@@ -152,7 +160,7 @@ function ring(k: HubKit) {
     if (last.some((d) => q.distanceTo(d.home) < 2.8)) { if (!burner.on) a.say('poof', v); burner.on = true; }
     if (up && p.state !== 'glide' && !burner.on && q.y < (q.z > HANGAR.s + 3 ? 34 : 25)) { up = false; a.respawn(); } else if (burner.on && p.state !== 'glide' && q.y < 11) { burner.on = up = false; a.respawn(); }
   });
-  k.hat({ id: 'works', name: 'The Whole Works', hint: 'You can see the end of this one from the front door: it is on the roof of the freighter. The way there starts in the south-west corner, up high.', solve: 'From the south-west landing ride the rail north, run both walls, lasso the ring, bounce on two drones to light the last burner, open the poncho over it and glide to the roof of the freighter.' },
-    HULK.at.clone().add(V(0, 1.3, -6)), PERCH.sw.clone());
+  trial(k, k.hat({ id: 'works', name: 'The Whole Works', hint: 'You can see the end of this one from the front door: it is on the roof of the freighter. The way there starts in the south-west corner, up high.', solve: 'From the south-west landing ride the rail north, run both walls, lasso the ring, bounce on two drones to light the last burner, open the poncho over it and glide to the roof of the freighter.' },
+    HULK.at.clone().add(V(0, 1.3, -6)), PERCH.sw.clone()), [on(6), ran(f, 25, 52), swung(loop), () => burner.on !== false]);
 }
 export { WEST };
